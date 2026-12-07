@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Cubing Time Machine – historical WCA rankings and records</title>
+  <meta name="description" content="The top 100 of every WCA speedcubing event, single and average, as it stood on any day in history – for the world, every continent and every country – with record histories and more.">
+  <meta property="og:title" content="Cubing Time Machine">
+  <meta property="og:description" content="WCA rankings and records as they stood on any day in history: world, continental and national top 100, single and average.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/app.js adds their stylesheet
+       once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
+  <link rel="preconnect" href="https://cdn.cubing.net">
+  <link rel="stylesheet" href="css/styles.css">
+
+  <script src="js/theme.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#results">Skip to the results</a>
+
+  <header class="masthead">
+    <div class="wrap">
+      <div class="masthead-row">
+        <h1>
+          <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
+            <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
+            <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
+          </svg>
+          Cubing Time Machine
+        </h1>
+        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
+      </div>
+      <p class="tagline">Official WCA rankings and records as they stood on any day in history – for the world, every continent and every country.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <noscript><div class="alert">This page needs JavaScript to rebuild the rankings in your browser.</div></noscript>
+    <div id="alert" class="alert" role="alert" hidden></div>
+
+    <!-- ───────────── What to show ───────────── -->
+    <section class="controls" aria-label="Choose event, region and result type">
+      <div class="field">
+        <h2 class="field-label" id="events-label">Event</h2>
+        <div id="events" class="events" role="radiogroup" aria-labelledby="events-label"></div>
+      </div>
+
+      <div class="field-row">
+        <div class="field field-region">
+          <h2 class="field-label" id="region-label">Region</h2>
+          <div class="region-controls">
+            <div class="choice" role="radiogroup" aria-labelledby="region-label">
+              <label class="choice-item"><input type="radio" name="level" value="world" checked><span>World</span></label>
+              <label class="choice-item"><input type="radio" name="level" value="continent"><span>Continent</span></label>
+              <label class="choice-item"><input type="radio" name="level" value="country"><span>Country</span></label>
+            </div>
+            <select id="continent" class="select" aria-label="Continent" hidden></select>
+            <select id="country" class="select" aria-label="Country" hidden></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <h2 class="field-label" id="type-label">Result</h2>
+          <div class="choice" role="radiogroup" aria-labelledby="type-label">
+            <label class="choice-item"><input type="radio" name="type" value="single" checked><span>Single</span></label>
+            <label class="choice-item"><input type="radio" name="type" value="average"><span>Average</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── When ───────────── -->
+    <section class="when" aria-label="Choose the date">
+      <div class="field field-date">
+        <label class="field-label" for="date">Date</label>
+        <div class="date-controls">
+          <div class="stepper">
+            <button id="step-back" class="btn btn-square" type="button" aria-label="Go back one step">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
+            </button>
+            <input id="date" class="date-input" type="date" required>
+            <button id="step-forward" class="btn btn-square" type="button" aria-label="Go forward one step">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
+            </button>
+          </div>
+          <label class="inline-select">
+            <span>Step</span>
+            <select id="step-unit" class="select">
+              <option value="day">1 day</option>
+              <option value="week">1 week</option>
+              <option value="month" selected>1 month</option>
+              <option value="year">1 year</option>
+            </select>
+          </label>
+          <button id="latest" class="btn" type="button" title="Jump to the newest data">Latest</button>
+          <span class="play-group">
+            <button id="play" class="btn btn-play" type="button" title="Play history forward from the selected date">
+              <svg class="icon-play" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 4v16l14-8z" fill="currentColor"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>
+              <span id="play-label">Play</span>
+            </button>
+            <button id="speed" class="btn btn-speed" type="button" title="Playback speed" aria-label="Playback speed: 1 times">1×</button>
+          </span>
+        </div>
+      </div>
+
+      <figure class="timeline" aria-labelledby="timeline-caption">
+        <figcaption class="timeline-head">
+          <span id="timeline-caption" class="timeline-caption">No. 1 and the last ranked place over time</span>
+          <span id="timeline-legend" class="timeline-legend"></span>
+        </figcaption>
+        <div id="timeline" aria-label="Date. Drag, click or use the arrow keys to travel through time."></div>
+        <p class="timeline-hint">Drag or click the chart to travel through time.<span class="hint-keys"> With the chart focused: ←/→ move one day, Shift+←/→ one week, Page Up/Down one step.</span></p>
+        <details class="timeline-table">
+          <summary>Show this chart as a table</summary>
+          <div id="timeline-table" class="table-wrap"></div>
+        </details>
+      </figure>
+    </section>
+
+    <!-- ───────────── The results ───────────── -->
+    <section class="results" id="results" aria-labelledby="results-title" tabindex="-1">
+      <header class="results-head">
+        <h2 id="results-title">Loading…</h2>
+        <p id="results-date" class="results-date"></p>
+      </header>
+
+      <h3 class="visually-hidden">Key figures</h3>
+      <dl id="figures" class="figures" hidden></dl>
+
+      <div class="tabs" role="tablist" aria-label="Statistics">
+        <button type="button" class="tab" role="tab" id="tab-ranking" data-view="ranking" aria-controls="panel" aria-selected="true">Top <span data-topn>100</span></button>
+        <button type="button" class="tab" role="tab" id="tab-records" data-view="records" aria-controls="panel" aria-selected="false" tabindex="-1">Record history</button>
+        <button type="button" class="tab" role="tab" id="tab-leaders" data-view="leaders" aria-controls="panel" aria-selected="false" tabindex="-1">Days at No. 1</button>
+        <button type="button" class="tab" role="tab" id="tab-tenure" data-view="tenure" aria-controls="panel" aria-selected="false" tabindex="-1">Days in top <span data-topn>100</span></button>
+        <button type="button" class="tab" role="tab" id="tab-countries" data-view="countries" aria-controls="panel" aria-selected="false" tabindex="-1">Countries</button>
+      </div>
+
+      <div id="panel" class="panel" role="tabpanel" aria-labelledby="tab-ranking">
+        <div class="panel-head">
+          <h3 id="panel-title" class="panel-title"></h3>
+          <div class="toolbar">
+            <label class="inline-select filter">
+              <span>Filter</span>
+              <input id="search" type="search" placeholder="Name, country or competition" maxlength="80" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="inline-select" id="compare-wrap">
+              <span>Movement since</span>
+              <select id="compare" class="select">
+                <option value="off" selected>Off</option>
+                <option value="1w">1 week earlier</option>
+                <option value="1m">1 month earlier</option>
+                <option value="3m">3 months earlier</option>
+                <option value="1y">1 year earlier</option>
+                <option value="5y">5 years earlier</option>
+                <option value="10y">10 years earlier</option>
+              </select>
+            </label>
+            <button id="share" class="btn" type="button"><span id="share-label">Copy link</span></button>
+          </div>
+        </div>
+
+        <p id="notice" class="notice" hidden></p>
+
+        <div class="table-wrap table-main">
+          <table id="table" class="data-table" aria-labelledby="panel-title">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <p id="key" class="key" hidden></p>
+        <div id="empty" class="empty" hidden></div>
+      </div>
+      <p id="status" class="visually-hidden" aria-live="polite"></p>
+    </section>
+
+    <!-- ───────────── Small print ───────────── -->
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">How to read this</h2>
+      <ul>
+        <li><strong>One line per person.</strong> Everybody is listed with the best official result they had achieved by the chosen date, exactly like the WCA rankings, only for a day in the past.</li>
+        <li><strong>A result counts from the last day of its competition.</strong> The WCA data does not say on which day of a competition a solve happened, so the picture of a given day includes every competition that had finished by then and whose results have been published. A record that fell again before its competition was over never shows up as a record here, and results of the last few days are usually still arriving.</li>
+        <li><strong>Regions.</strong> A result belongs to the country its owner represented at the time, and to that country's continent – the rule the WCA uses for its own regional rankings and records. Somebody who changed country can appear in two national lists.</li>
+        <li><strong>Shared places.</strong> People with the same result share a place; when that happens at the very end of a list, all of them are shown. Shared records count for everybody who holds them.</li>
+        <li><strong>WR</strong>, continental (<abbr title="for example ER, AsR, NAR">CR</abbr>) and <strong>NR</strong> tags are the WCA's own: they mark results it flagged as a record at the time. Because a result only counts here once its competition has ended, a record can in rare cases appear a day late: below a better result that is listed earlier, or after an untagged result has already taken first place.</li>
+        <li><strong>The chart</strong> follows the best result and the last place of the list through time. Times are drawn on a logarithmic scale, so equal distances mean equal percentages: the early years, when records fell by seconds, and recent ones, when they fall by hundredths, fit on one chart.</li>
+      </ul>
+      <p id="data-note" class="data-note"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p id="attribution">
+        This information is based on competition results owned and maintained by the World Cube Association, published at
+        <a href="https://worldcubeassociation.org/results" target="_blank" rel="noopener">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
+      </p>
+      <p>Cubing Time Machine is an unofficial fan project. It is not affiliated with or endorsed by the World Cube Association.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# The ranking data: about 2,600 generated files that change every day. The
+# GitHub workflow builds them afresh for each deployment, so they are not
+# stored in the repository. (Remove the next line if you publish without the
+# workflow; the README explains how.)
+data/
+
+# Downloaded WCA exports (about 400 MB each) and the reference rankings of
+# the end-to-end test
+.cache/
+
+# Python
+__pycache__/
+*.pyc
+
+# Output of the GitHub Pages build
+_site/
+
+# Editor and tool settings
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

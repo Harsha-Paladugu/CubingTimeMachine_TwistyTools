@@ -1,0 +1,9 @@
+{
+  "name": "cubing-time-machine",
+  "private": true,
+  "description": "Historical WCA top-100 rankings for any date, as a static site",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/unit.test.mjs"
+  }
+}

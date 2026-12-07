@@ -1,0 +1,143 @@
+# Rebuilds the ranking data from the newest WCA results export, tests it and
+# publishes the site to GitHub Pages.
+#
+# One-time setup in the repository: Settings → Pages → Build and deployment →
+# Source: "GitHub Actions". After that this runs on every push, once a day,
+# and whenever you press "Run workflow" on the Actions tab.
+#
+# The data/ folder is not kept in the repository: every run builds it afresh.
+# If a check fails (for example because the WCA changed the export format)
+# nothing is deployed and the site simply keeps showing the previous data.
+
+name: Build and deploy
+
+on:
+  push:
+    branches: [main, master]
+  schedule:
+    # Every day at 04:23 UTC; the WCA publishes a fresh export around 00:30 UTC.
+    # For a weekly refresh use e.g. '23 4 * * 3' (Wednesdays).
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      allow_shrink:
+        description: Publish even if the new data is much smaller than the data that is online
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One deployment at a time; a run that is already deploying is allowed to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the data and the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: read       # to look up the address of the site that is online
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      # Everything on the page hangs on dates, so these run in three time
+      # zones: UTC, the one furthest ahead of it and one well behind it.
+      - name: Test the browser code
+        run: |
+          for zone in UTC Pacific/Kiritimati America/Los_Angeles; do
+            echo "::group::Time zone $zone"
+            TZ="$zone" node --test tests/unit.test.mjs
+            echo "::endgroup::"
+          done
+
+      - name: Test the build script
+        run: python tests/test_build.py
+
+      # Fetches the totals of the data that is online, so that the build can
+      # refuse to replace it with something much smaller (a cut-off export,
+      # say). On the very first run there is nothing online yet; that is fine.
+      - name: Look up the data that is online now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if site=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url) && [ -n "$site" ] &&
+             curl --fail --silent --show-error --location --max-time 60 --max-filesize 5000000 \
+               --output "$RUNNER_TEMP/online-meta.json" "${site%/}/data/meta.json"; then
+            echo "Found the data of ${site%/}."
+          else
+            rm -f "$RUNNER_TEMP/online-meta.json"
+            echo "No earlier data found online; the size comparison is skipped."
+          fi
+
+      # Downloads the export (about 400 MB), keeps the results that ever made a
+      # top 100 somewhere, compares the outcome with the WCA's own ranking
+      # tables and with a brute-force pass over 60 random days and regions
+      # (other ones every day), then writes ./data.
+      - name: Rebuild the data from the newest WCA export
+        env:
+          ALLOW_SHRINK: ${{ inputs.allow_shrink }}
+        run: |
+          options=(--selftest 60 --fixtures "$RUNNER_TEMP/fixtures.json")
+          if [ -s "$RUNNER_TEMP/online-meta.json" ]; then
+            options+=(--previous-meta "$RUNNER_TEMP/online-meta.json")
+          fi
+          if [ "$ALLOW_SHRINK" = "true" ]; then
+            options+=(--allow-shrink)
+          fi
+          python scripts/build_data.py "${options[@]}"
+
+      - name: Check the browser code against the reference rankings
+        run: node tests/check_engine.mjs "$RUNNER_TEMP/fixtures.json" data
+
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp -r index.html css js data _site/
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write      # to publish the site
+      id-token: write   # to prove the deployment comes from this repository
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # GitHub Pages publishes one branch. A run on any other branch stops here
+      # and says why, instead of failing with a less helpful message below.
+      - name: Only the default branch is published
+        if: github.event_name != 'schedule' && github.ref_name != github.event.repository.default_branch
+        env:
+          THIS_BRANCH: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          echo "::error::Only the default branch ($DEFAULT_BRANCH) is published; this run is on $THIS_BRANCH. Everything was built and tested, nothing was deployed. To publish this branch, make it the default one under Settings → General → Default branch."
+          exit 1
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
