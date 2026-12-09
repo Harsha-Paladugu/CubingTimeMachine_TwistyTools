@@ -37,6 +37,10 @@
           </svg>
           Cubing Time Machine
         </h1>
+        <nav class="site-nav" aria-label="Pages">
+          <a href="index.html" aria-current="page">Rankings</a>
+          <a href="psych.html">Psych sheets</a>
+        </nav>
         <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
       </div>
       <p class="tagline">Official WCA rankings and records as they stood on any day in history – for the world, every continent and every country.</p>
@@ -48,7 +52,7 @@
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <!-- ───────────── What to show ───────────── -->
-    <section class="controls" aria-label="Choose event, region and result type">
+    <section class="controls" aria-label="Choose event, region, result type and list size">
       <div class="field">
         <h2 class="field-label" id="events-label">Event</h2>
         <div id="events" class="events" role="radiogroup" aria-labelledby="events-label"></div>
@@ -74,6 +78,17 @@
             <label class="choice-item"><input type="radio" name="type" value="single" checked><span>Single</span></label>
             <label class="choice-item"><input type="radio" name="type" value="average"><span>Average</span></label>
           </div>
+        </div>
+
+        <!-- How many places the lists have. A text field, not a number field: no spinner, no changes by the
+             mouse wheel, and "1,000" can be typed and shown. js/app.js sets the largest size the data holds. -->
+        <div class="field field-top">
+          <label class="field-label" for="top">Top</label>
+          <input id="top" class="number-input" type="text" inputmode="numeric" enterkeyhint="done"
+                 autocomplete="off" spellcheck="false" maxlength="6" value="100" placeholder="100"
+                 aria-describedby="top-hint"
+                 title="How many places the lists have: a whole number from 1 to 100. Empty means 100.">
+          <span id="top-hint" class="visually-hidden">How many places the lists have: a whole number from 1 to 100. Empty means 100.</span>
         </div>
       </div>
     </section>
@@ -108,7 +123,7 @@
               <svg class="icon-pause" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>
               <span id="play-label">Play</span>
             </button>
-            <button id="speed" class="btn btn-speed" type="button" title="Playback speed" aria-label="Playback speed: 1 times">1×</button>
+            <button id="speed" class="btn btn-speed" type="button" title="Playback speed" aria-label="Playback speed: normal">1×</button>
           </span>
         </div>
       </div>
@@ -130,18 +145,29 @@
     <!-- ───────────── The results ───────────── -->
     <section class="results" id="results" aria-labelledby="results-title" tabindex="-1">
       <header class="results-head">
-        <h2 id="results-title">Loading…</h2>
-        <p id="results-date" class="results-date"></p>
+        <div class="results-heading">
+          <h2 id="results-title">Loading…</h2>
+          <p id="results-date" class="results-date"></p>
+        </div>
+        <label class="inline-select lookup" id="lookup-wrap" hidden>
+          <span>Rank a result</span>
+          <input id="lookup" type="search" placeholder="e.g. 7.50 or 1:23.45" maxlength="16"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
+                 aria-describedby="lookup-hint"
+                 title="What would this result have ranked on the chosen date?">
+        </label>
+        <span id="lookup-hint" class="visually-hidden">What would this result have ranked on the chosen date? A single or an average, as chosen under Result. The answer follows this field.</span>
       </header>
+      <div id="lookup-out" class="lookup-out" hidden></div>
 
-      <h3 class="visually-hidden">Key figures</h3>
+      <h3 id="figures-title" class="visually-hidden" hidden>Key figures</h3>
       <dl id="figures" class="figures" hidden></dl>
 
       <div class="tabs" role="tablist" aria-label="Statistics">
         <button type="button" class="tab" role="tab" id="tab-ranking" data-view="ranking" aria-controls="panel" aria-selected="true">Top <span data-topn>100</span></button>
         <button type="button" class="tab" role="tab" id="tab-records" data-view="records" aria-controls="panel" aria-selected="false" tabindex="-1">Record history</button>
         <button type="button" class="tab" role="tab" id="tab-leaders" data-view="leaders" aria-controls="panel" aria-selected="false" tabindex="-1">Days at No. 1</button>
-        <button type="button" class="tab" role="tab" id="tab-tenure" data-view="tenure" aria-controls="panel" aria-selected="false" tabindex="-1">Days in top <span data-topn>100</span></button>
+        <button type="button" class="tab" role="tab" id="tab-tenure" data-view="tenure" aria-controls="panel" aria-selected="false" tabindex="-1">Days in the top <span data-topn>100</span></button>
         <button type="button" class="tab" role="tab" id="tab-countries" data-view="countries" aria-controls="panel" aria-selected="false" tabindex="-1">Countries</button>
       </div>
 
@@ -165,11 +191,15 @@
                 <option value="10y">10 years earlier</option>
               </select>
             </label>
+            <label class="check" id="current-only-wrap" hidden><input type="checkbox" id="current-only"> <span>Only people in the top <span data-topn>100</span> on this date</span></label>
             <button id="share" class="btn" type="button"><span id="share-label">Copy link</span></button>
           </div>
         </div>
 
-        <p id="notice" class="notice" hidden></p>
+        <!-- The note above the table. It begins with the sentence about how much of the list is on screen; for a long
+             list that sentence keeps a line to itself and ends in a button ("Show all 995 people"): one element that
+             stays, js/app.js only changes its text. -->
+        <p id="notice" class="notice" hidden><span id="notice-line" hidden><span id="notice-showing"></span> <button type="button" id="notice-list" class="link-button" data-list="all" data-from="top" hidden></button></span><span id="notice-text"></span></p>
 
         <div class="table-wrap table-main">
           <table id="table" class="data-table" aria-labelledby="panel-title">
@@ -191,8 +221,9 @@
         <li><strong>A result counts from the last day of its competition.</strong> The WCA data does not say on which day of a competition a solve happened, so the picture of a given day includes every competition that had finished by then and whose results have been published. A record that fell again before its competition was over never shows up as a record here, and results of the last few days are usually still arriving.</li>
         <li><strong>Regions.</strong> A result belongs to the country its owner represented at the time, and to that country's continent – the rule the WCA uses for its own regional rankings and records. Somebody who changed country can appear in two national lists.</li>
         <li><strong>Shared places.</strong> People with the same result share a place; when that happens at the very end of a list, all of them are shown. Shared records count for everybody who holds them.</li>
+        <li id="about-lookup" hidden><strong>Rank a result.</strong> A result typed into that field is placed among the best results of everybody who had one by the chosen date – all of them, not only the people in the list. It is counted like any other result: whoever has a better one is ahead of it, and people with the same one share its place. The line under the answer says until when it would have been No. 1, in the top 10, the top 100 and the top 1,000 of the chosen region: each date is the first day on which it no longer was.</li>
         <li><strong>WR</strong>, continental (<abbr title="for example ER, AsR, NAR">CR</abbr>) and <strong>NR</strong> tags are the WCA's own: they mark results it flagged as a record at the time. Because a result only counts here once its competition has ended, a record can in rare cases appear a day late: below a better result that is listed earlier, or after an untagged result has already taken first place.</li>
-        <li><strong>The chart</strong> follows the best result and the last place of the list through time. Times are drawn on a logarithmic scale, so equal distances mean equal percentages: the early years, when records fell by seconds, and recent ones, when they fall by hundredths, fit on one chart.</li>
+        <li><strong>The chart</strong> follows the best result of the list through time and, from the day the list is full, its last place. Times are drawn on a logarithmic scale, so equal distances mean equal percentages: the early years, when records fell by seconds, and recent ones, when they fall by hundredths, fit on one chart.</li>
       </ul>
       <p id="data-note" class="data-note"></p>
     </section>
@@ -202,7 +233,7 @@
     <div class="wrap">
       <p id="attribution">
         This information is based on competition results owned and maintained by the World Cube Association, published at
-        <a href="https://worldcubeassociation.org/results" target="_blank" rel="noopener">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
+        <a href="https://worldcubeassociation.org/results">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
       </p>
       <p>Cubing Time Machine is an unofficial fan project. It is not affiliated with or endorsed by the World Cube Association.</p>
     </div>

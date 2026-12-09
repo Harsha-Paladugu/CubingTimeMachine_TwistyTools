@@ -1,4 +1,4 @@
-// End-to-end check of the website's ranking and statistics code.
+// End-to-end check of the website's ranking, statistics and psych sheet code.
 //
 //   python scripts/build_data.py --selftest 150 --fixtures fixtures.json
 //   node tests/check_engine.mjs fixtures.json [data directory]
@@ -7,8 +7,26 @@
 // brute force from the complete WCA export, for random events, regions and
 // dates. This script rebuilds the same answers the way the site does
 // (js/engine.js and js/stats.js on the pruned files in data/) and compares
-// them. It also opens every data file once to make sure it is well-formed and
-// agrees with the index in data/meta.json.
+// them. It also opens every ranking and record file once to make sure it is
+// well-formed and agrees with the index in data/meta.json.
+//
+// The everyone files (everybody's personal bests, which "Rank a result" reads)
+// are checked through what is made from them: the fixtures hold places and
+// days of being overtaken that were counted by brute force ("places",
+// "crossings"), and js/lookup.js has to find the same in the files.
+//
+// Where the data holds lists that are longer than the standard top N, the fixtures
+// also hold reference rankings of other sizes ("deepRankings", each with the size
+// it was made for as "top"). They are rebuilt from the file the site would open
+// for that size: the deeper file of a region where it has one, else the standard one.
+// The competition files get the same treatment: the list of competitions and
+// every file it names are read the way the site reads them (js/psych.js) and
+// have to agree with each other, with data/meta.json and with
+// data/manifest.json, and the psych sheets of the fixtures file - put
+// together by brute force from the results table - have to come out of them
+// row by row. Data without competition files (built with --no-competitions,
+// or by a build that did not know them yet) is checked without that part,
+// and a line of the output says so.
 //
 // A reference ranking row is
 //   [rank, WCA id, value, competition id, country id, record marker, solves]
@@ -16,14 +34,22 @@
 // average ranking, null otherwise) and all seven fields are compared: the
 // marker and the solves tell whether the site shows the right ROUND of a
 // competition. A fixtures file without any reference ranking is an error.
+//
+// A reference sheet is { competition, event, start, rows }, a row
+//   [WCA id, best single before the competition, its world rank then,
+//    best average, its world rank, place finished]
+// with 0 for what is not there, in ascending order of the WCA ids.
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SUPPORTED_SCHEMA, prepareFile, rankingAt, buildTimeline, timelineIndexAt } from '../js/engine.js';
+import { SUPPORTED_SCHEMA, prepareFile, rankingAt, buildTimeline, timelineOf, timelineIndexAt } from '../js/engine.js';
 import {
   recordProgression, reignsOf, daysAtNumberOne, daysInTopN, countryBreakdown, regionKeysOfCountry, recordsAt,
 } from '../js/stats.js';
+import { largestTop, listFile } from '../js/lists.js';
+import { prepareIndex, prepareCompetition, sheetOf } from '../js/psych.js';
+import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/lookup.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = process.argv[2];
@@ -60,40 +86,59 @@ const rankingSamples = Array.isArray(fixtures.rankings) ? fixtures.rankings : []
 if (rankingSamples.length === 0) {
   fail('the fixtures file contains no reference rankings (build it with: build_data.py --selftest N --fixtures FILE)');
 }
+// The same goes for the longer lists, where the data has them.
+const longest = largestTop(meta);
+const deepSamples = Array.isArray(fixtures.deepRankings) ? fixtures.deepRankings : [];
+if (longest > meta.topN && deepSamples.length === 0) {
+  fail(`the data holds lists of up to ${longest} places, but the fixtures file contains no reference rankings for them; `
+    + 'rebuild the fixtures with the current scripts/build_data.py');
+}
 
 // ───────────── the index and every file it lists ─────────────
 
 if (meta.schema !== SUPPORTED_SCHEMA) fail(`meta.json has schema ${meta.schema}, the site expects ${SUPPORTED_SCHEMA}`);
 if (meta.topN !== topN) fail(`meta.json says top ${meta.topN}, the fixtures were made for top ${topN}`);
+if (deepSamples.length > 0 && fixtures.maxTopN !== longest) {
+  fail(`meta.json says the longest list has ${longest} places, the fixtures were made for ${fixtures.maxTopN}`);
+}
 let filesChecked = 0;
+/** One file of a region: it has to say what it is, hold as many rows as the index says and have no broken row. */
+const checkRegionFile = (event, name, region, [singles, averages]) => {
+  let file;
+  try {
+    file = load(event.id, name);
+  } catch (error) {
+    fail(`${event.id}/${name}.json cannot be used: ${error.message}`);
+    return;
+  }
+  filesChecked++;
+  const got = [file.single ? file.single.n : 0, file.average ? file.average.n : 0];
+  if (file.id !== event.id || file.region !== region) fail(`${event.id}/${name}.json says it is ${file.id}/${file.region}`);
+  if (got[0] !== singles || got[1] !== averages) fail(`${event.id}/${name}.json has ${got} rows, the index says ${[singles, averages]}`);
+  for (const kind of ['single', 'average']) {
+    const table = file[kind];
+    if (!table) continue;
+    for (let i = 0; i < table.n; i++) {
+      if (!(table.v[i] > 0) || !file.persons[table.p[i]] || file.countries[table.k[i]] === undefined
+        || file.markers[table.m[i]] === undefined || (table.a && !Array.isArray(table.a[i]))) {
+        fail(`${event.id}/${name}.json: row ${i} of ${kind} is broken`);
+        break;
+      }
+    }
+  }
+  cache.delete(`${event.id}/${name}`);          // keep memory flat; the samples below reload what they need
+};
 for (const event of meta.events) {
   const names = Object.keys(event.regions || {});
   if (!names.includes('world')) fail(`${event.id}: the index lists no world ranking`);
-  for (const name of names) {
-    let file;
-    try {
-      file = load(event.id, name);
-    } catch (error) {
-      fail(`${event.id}/${name}.json cannot be used: ${error.message}`);
-      continue;
-    }
-    filesChecked++;
-    const [singles, averages] = event.regions[name];
-    const got = [file.single ? file.single.n : 0, file.average ? file.average.n : 0];
-    if (file.id !== event.id || file.region !== name) fail(`${event.id}/${name}.json says it is ${file.id}/${file.region}`);
-    if (got[0] !== singles || got[1] !== averages) fail(`${event.id}/${name}.json has ${got} rows, the index says ${[singles, averages]}`);
-    for (const kind of ['single', 'average']) {
-      const table = file[kind];
-      if (!table) continue;
-      for (let i = 0; i < table.n; i++) {
-        if (!(table.v[i] > 0) || !file.persons[table.p[i]] || file.countries[table.k[i]] === undefined
-          || file.markers[table.m[i]] === undefined || (table.a && !Array.isArray(table.a[i]))) {
-          fail(`${event.id}/${name}.json: row ${i} of ${kind} is broken`);
-          break;
-        }
-      }
-    }
-    cache.delete(`${event.id}/${name}`);        // keep memory flat; the samples below reload what they need
+  for (const name of names) checkRegionFile(event, name, name, event.regions[name]);
+  // The deeper file of a region is a longer cut of the same history: it belongs to a region that has a
+  // standard file, and holds at least the rows of that one.
+  for (const [name, rows] of Object.entries(event.deep || {})) {
+    const standard = event.regions?.[name];
+    if (!standard) fail(`${event.id}: the index lists a deeper file for ${name}, but no standard one`);
+    else if (rows[0] < standard[0] || rows[1] < standard[1]) fail(`${event.id}/${name}.deep.json holds fewer rows (${rows}) than ${name}.json (${standard})`);
+    checkRegionFile(event, `${name}.deep`, name, rows);
   }
   if (event.records) {
     try {
@@ -106,9 +151,139 @@ for (const event of meta.events) {
     }
   }
 }
-if (existsSync(join(dataDir, 'manifest.json'))) {
-  const listed = readJson(join(dataDir, 'manifest.json')).files.length;
-  if (listed !== filesChecked + 2) fail(`manifest.json lists ${listed} files, the index accounts for ${filesChecked + 2}`);
+// The index also announces the everyone files (everybody's personal bests, for ranking a typed result).
+// They are counted here and opened further down, where the reference places are looked up in them;
+// the manifest lists them too.
+let filesAnnounced = 0;
+for (const event of meta.events) filesAnnounced += Object.keys(event.everyone || {}).length;
+// ... and, under "competitions", the competition files: one per competition and the list of them.
+const announced = meta.competitions;
+const withCompetitions = announced !== undefined;
+if (withCompetitions) filesAnnounced += (Number.isInteger(announced?.count) ? announced.count : 0) + 1;
+const manifest = existsSync(join(dataDir, 'manifest.json')) ? readJson(join(dataDir, 'manifest.json')) : null;
+if (manifest) {
+  const listed = manifest.files.length;
+  const expected = filesChecked + filesAnnounced + 2;
+  if (listed !== expected) fail(`manifest.json lists ${listed} files, the index accounts for ${expected}`);
+}
+
+// ───────────── the competition files ─────────────
+
+const COMPETITIONS = 'competitions';
+const sheetSamples = Array.isArray(fixtures.sheets) ? fixtures.sheets : [];
+const competitionPath = (id) => join(dataDir, COMPETITIONS, `${id}.json`);
+const sameList = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+let competitionsChecked = 0;
+let sheetsChecked = 0;
+
+if (withCompetitions) {
+  let index = null;
+  try {
+    index = prepareIndex(readJson(competitionPath('index')));
+  } catch (error) {
+    fail(`${COMPETITIONS}/index.json cannot be used: ${error.message}`);
+  }
+  if (index) {
+    // The events of the list are those of the site, in the same order: a sheet names its event by position.
+    if (!sameList(index.events, meta.events.map((event) => event.id))) {
+      fail(`${COMPETITIONS}/index.json lists the events ${index.events}, meta.json has ${meta.events.map((event) => event.id)}`);
+    }
+    let entries = 0;
+    let people = 0;
+    let bytes = statSync(competitionPath('index')).size;
+    for (const line of index.competitions) {
+      const name = `${COMPETITIONS}/${line.id}.json`;
+      let competition;
+      try {
+        competition = prepareCompetition(readJson(competitionPath(line.id)));
+      } catch (error) {
+        fail(`${name} cannot be used: ${error.message}`);
+        continue;
+      }
+      competitionsChecked++;
+      bytes += statSync(competitionPath(line.id)).size;
+      people += competition.persons.length;
+      for (const eventId of competition.events) entries += competition.sheets.get(eventId).n;
+      // What the list says about a competition is what its own file says.
+      for (const key of ['id', 'name', 'city', 'country', 'countryName', 'start', 'end']) {
+        if (competition[key] !== line[key]) {
+          fail(`${name} has the ${key} ${JSON.stringify(competition[key])}, the list of competitions says ${JSON.stringify(line[key])}`);
+        }
+      }
+      if (competition.persons.length !== line.people) {
+        fail(`${name} has ${competition.persons.length} people, the list of competitions says ${line.people}`);
+      }
+      if (!sameList(competition.events, line.events)) {
+        fail(`${name} has sheets for ${competition.events}, the list of competitions says ${line.events}`);
+      }
+    }
+    // meta.json sums them up ...
+    const found = { count: index.count, entries, people, bytes };
+    for (const key of Object.keys(found)) {
+      if (announced?.[key] !== found[key]) {
+        fail(`meta.json says the competition files have ${key} ${JSON.stringify(announced?.[key])}, they have ${found[key]}`);
+      }
+    }
+    // ... and manifest.json names exactly these files.
+    if (manifest) {
+      const listed = new Set(manifest.files.filter((name) => typeof name === 'string' && name.startsWith(`${COMPETITIONS}/`)));
+      const expected = new Set([`${COMPETITIONS}/index.json`, ...index.competitions.map((line) => `${COMPETITIONS}/${line.id}.json`)]);
+      if (!sameSet(listed, expected)) {
+        const missing = Array.from(expected).filter((name) => !listed.has(name));
+        const extra = Array.from(listed).filter((name) => !expected.has(name));
+        fail(`manifest.json lists ${listed.size} competition files, the list of competitions accounts for ${expected.size}`, [
+          `missing: ${missing.slice(0, 5)}`,
+          `extra:   ${extra.slice(0, 5)}`,
+        ]);
+      }
+    }
+
+    // The psych sheets that the build worked out by brute force, read from the files the way the page does.
+    // "0 of 0 reproduced" would look like a success here as well.
+    if (sheetSamples.length === 0) {
+      fail('the fixtures file contains no reference psych sheets although the data has competition files '
+        + '(build the two in one go: build_data.py --selftest N --fixtures FILE)');
+    }
+    const SHEET_FIELDS = 6;
+    const byId = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    for (const sample of sheetSamples) {
+      const label = `the psych sheet of ${sample.event} at ${sample.competition}`;
+      if (!Array.isArray(sample.rows) || sample.rows.some((row) => !Array.isArray(row) || row.length !== SHEET_FIELDS)) {
+        fail(`${label}: every reference row needs ${SHEET_FIELDS} fields (WCA id, single, its rank, average, its rank, place finished)`);
+        continue;
+      }
+      let competition;
+      try {
+        competition = prepareCompetition(readJson(competitionPath(sample.competition)));
+      } catch (error) {
+        fail(`${label}: ${COMPETITIONS}/${sample.competition}.json cannot be used: ${error.message}`);
+        continue;
+      }
+      if (competition.id !== sample.competition || competition.start !== sample.start) {
+        fail(`${label}: the file is about ${competition.id}, which began on day ${competition.start}; the reference says day ${sample.start}`);
+        continue;
+      }
+      // Whichever result a sheet is ordered by, it lists the same people with the same numbers.
+      const want = sample.rows.slice().sort(byId).map((row) => JSON.stringify(row));
+      let reproduced = true;
+      for (const by of ['single', 'average']) {
+        const got = sheetOf(competition, sample.event, by)
+          .map((row) => [row.person.id, row.single, row.singleRank, row.average, row.averageRank, row.finished])
+          .sort(byId)
+          .map((row) => JSON.stringify(row));
+        if (!sameList(want, got)) {
+          const show = (list) => list.slice(0, 3).join('  ');
+          fail(`${label}, ordered by ${by}: expected ${want.length} rows, got ${got.length}`, [
+            `missing: ${show(want.filter((value) => !got.includes(value)))}`,
+            `extra:   ${show(got.filter((value) => !want.includes(value)))}`,
+          ]);
+          reproduced = false;
+          break;
+        }
+      }
+      if (reproduced) sheetsChecked++;
+    }
+  }
 }
 
 // ───────────── rankings ─────────────
@@ -119,14 +294,19 @@ const regionsOf = (file) => {
   return regionsOfCountryCache.get(file);
 };
 
-for (const sample of rankingSamples) {
-  const label = `${sample.event} ${sample.type} ${sample.region} on ${sample.date}`;
+/**
+ * One reference ranking: a top `topN`, rebuilt from the file `name` of its event. Everything the site works
+ * out from that file for that list size has to tell the same story as the reference.
+ */
+function checkRanking(sample, topN, name) {
+  const label = `${sample.event} ${sample.type} ${sample.region} on ${sample.date}${name === sample.region ? '' : ` (${name}.json)`}`
+    + `${topN === fixtures.topN ? '' : `, top ${topN}`}`;
   if (!Array.isArray(sample.rows) || sample.rows.some((row) => !Array.isArray(row) || row.length !== ROW_FIELDS)) {
     fail(`${label}: every reference row needs ${ROW_FIELDS} fields (rank, WCA id, value, competition, country, marker, solves); `
       + 'rebuild the fixtures with the current scripts/build_data.py');
-    continue;
+    return;
   }
-  const event = load(sample.event, sample.region);
+  const event = load(sample.event, name);
   const table = event[sample.type];
   const ranking = rankingAt(table, event.persons.length, sample.day, topN);
   // Rows are compared as JSON text, so a list of solves and null (no list) can never look alike.
@@ -147,7 +327,7 @@ for (const sample of rankingSamples) {
       `missing: ${show(want.filter((value) => !got.includes(value)))}`,
       `extra:   ${show(got.filter((value) => !want.includes(value)))}`,
     ]);
-    continue;
+    return;
   }
 
   // The list must come out ordered by rank, and ranks must follow competition ranking (1, 2, 2, 4).
@@ -166,17 +346,22 @@ for (const sample of rankingSamples) {
     if (stray) fail(`${label}: ${event.persons[table.p[stray.row]][0]} does not belong to ${sample.region}`);
   }
 
-  // The timeline must agree with the ranking about both ends of the list.
+  // The timeline must agree with the ranking about both ends of the list. (The site keeps the timelines it has
+  // worked out; the kept one and a new one have to be the same.)
   if (table) {
-    const timeline = buildTimeline(table, topN);
+    const timeline = timelineOf(table, topN);
+    if (JSON.stringify(timeline) !== JSON.stringify(buildTimeline(table, topN))) fail(`${label}: the timeline that is kept differs from a new one`);
     const index = timelineIndexAt(timeline, sample.day);
     if (ranking.length === 0) {
       if (index !== -1) fail(`${label}: the timeline starts before the ranking does`);
     } else {
-      // Ties at the last place can push the list past N, so compare against place min(N, people).
+      // Ties at the last place can push the list past N, so compare against place min(N, people). A list that
+      // is shorter than N holds everybody there is, so that is also how many places the timeline calls filled.
       const filled = timeline.size[index];
       const lastValue = table.v[ranking[Math.min(filled, ranking.length) - 1].row];
-      if (timeline.best[index] !== table.v[ranking[0].row] || timeline.cutoff[index] !== lastValue) {
+      if (filled !== Math.min(topN, ranking.length)) {
+        fail(`${label}: the timeline counts ${filled} places as filled, the ranking has ${ranking.length} rows`);
+      } else if (timeline.best[index] !== table.v[ranking[0].row] || timeline.cutoff[index] !== lastValue) {
         fail(`${label}: the timeline disagrees with the ranking`);
       }
     }
@@ -237,6 +422,20 @@ for (const sample of rankingSamples) {
   }
 }
 
+for (const sample of rankingSamples) checkRanking(sample, topN, sample.region);
+
+// The longer (and odd-sized) lists, each from the file the site opens for its size.
+let deeperFilesUsed = 0;
+for (const sample of deepSamples) {
+  if (!Number.isInteger(sample.top) || sample.top < 1 || sample.top > longest) {
+    fail(`${sample.event} ${sample.type} ${sample.region} on ${sample.date}: a reference ranking for a top ${sample.top}, the data goes up to ${longest}`);
+    continue;
+  }
+  const name = listFile(meta, eventsById.get(sample.event), sample.region, sample.top);
+  if (name !== sample.region) deeperFilesUsed++;
+  checkRanking(sample, sample.top, name);
+}
+
 // ───────────── record holders of every region ─────────────
 
 for (const sample of fixtures.records || []) {
@@ -266,9 +465,82 @@ for (const sample of fixtures.records || []) {
   }
 }
 
+// ───────────── the place of any result (the everyone files) ─────────────
+
+// The fixtures hold places ("places") and the days on which a result was overtaken ("crossings")
+// that were counted by brute force. Both are worked out again here the way "Rank a result" does it:
+// js/lookup.js on the everyone file of the event.
+const placeSamples = Array.isArray(fixtures.places) ? fixtures.places : [];
+const crossingSamples = Array.isArray(fixtures.crossings) ? fixtures.crossings : [];
+const everyoneFiles = new Map();
+let everyoneOpened = 0;
+
+function everyoneOf(sample) {
+  const key = `${sample.event}/everyone.${sample.type}`;
+  if (!everyoneFiles.has(key)) {
+    let entry = null;
+    try {
+      entry = { everyone: prepareEveryone(readJson(join(dataDir, sample.event, `everyone.${sample.type}.json`))), members: new Map() };
+      everyoneOpened++;
+    } catch (error) {
+      fail(`${key}.json cannot be used: ${error.message}`);
+    }
+    everyoneFiles.set(key, entry);
+  }
+  return everyoneFiles.get(key);
+}
+
+function membersFor(entry, region) {
+  if (!entry.members.has(region)) entry.members.set(region, membersOf(entry.everyone, meta, region));
+  return entry.members.get(region);
+}
+
+let placesChecked = 0;
+for (const sample of placeSamples) {
+  const entry = everyoneOf(sample);
+  if (!entry) continue;
+  const got = placeOf(entry.everyone, membersFor(entry, sample.region), sample.day, sample.value);
+  if (got.better !== sample.better || got.equal !== sample.equal || got.total !== sample.total) {
+    fail(`${sample.event} ${sample.type} ${sample.region} on ${sample.date}: the value ${sample.value} should have `
+      + `${sample.better} people ahead and ${sample.equal} level among ${sample.total}; js/lookup.js counts `
+      + `${got.better} ahead and ${got.equal} level among ${got.total}`);
+  } else {
+    placesChecked++;
+  }
+}
+
+let crossingsChecked = 0;
+for (const sample of crossingSamples) {
+  const entry = everyoneOf(sample);
+  if (!entry) continue;
+  const got = crossingDays(entry.everyone, membersFor(entry, sample.region), sample.value);
+  // The fixtures keep the number of days and the first of them.
+  const differs = sample.days.findIndex((day, i) => got[i] !== day);
+  if (got.length !== sample.count || differs >= 0) {
+    fail(`${sample.event} ${sample.type} ${sample.region}: ${sample.count} people were better than the value ${sample.value} `
+      + `at some time, js/lookup.js finds ${got.length}`
+      + (differs >= 0 ? `; their first days differ from position ${differs} on` : ''));
+  } else {
+    crossingsChecked++;
+  }
+}
+
 const records = (fixtures.records || []).length;
 const seed = fixtures.seed === undefined ? '' : ` (self-test seed ${fixtures.seed})`;
 console.log(`${filesChecked} data files are well-formed and match the index`);
-console.log(`${rankingSamples.length} reference rankings${seed} and ${records} sets of record holders checked against js/engine.js and js/stats.js: `
+if (withCompetitions) {
+  console.log(`${competitionsChecked} competition files and the list of them are well-formed and agree with each other, `
+    + 'with meta.json and with manifest.json');
+  console.log(`${sheetsChecked} of ${sheetSamples.length} reference psych sheets reproduced with js/psych.js`);
+} else {
+  console.log('This data has no competition files (meta.json does not announce any): nothing of them was checked'
+    + (sheetSamples.length ? `, and the ${sheetSamples.length} reference psych sheets of the fixtures file were skipped` : ''));
+}
+if (placeSamples.length || crossingSamples.length) {
+  console.log(`${placesChecked} of ${placeSamples.length} reference places and ${crossingsChecked} of ${crossingSamples.length} `
+    + `lists of the days a result was overtaken reproduced with js/lookup.js (from ${everyoneOpened} everyone files)`);
+}
+const longer = deepSamples.length ? `, ${deepSamples.length} rankings of other sizes (${deeperFilesUsed} of them from deeper files)` : '';
+console.log(`${rankingSamples.length} reference rankings${seed}${longer} and ${records} sets of record holders checked against js/engine.js and js/stats.js: `
   + (failures ? `${failures} problem(s)` : 'all reproduced'));
 process.exit(failures ? 1 : 0);

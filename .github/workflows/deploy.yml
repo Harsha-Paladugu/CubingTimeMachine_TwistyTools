@@ -37,7 +37,9 @@ jobs:
   build:
     name: Build the data and the site
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Only there to end a run that hangs: the tests, the build with its checks
+    # and the upload of some 22,000 files have to fit in with room to spare.
+    timeout-minutes: 45
     permissions:
       contents: read
       pages: read       # to look up the address of the site that is online
@@ -58,16 +60,20 @@ jobs:
 
       # Everything on the page hangs on dates, so these run in three time
       # zones: UTC, the one furthest ahead of it and one well behind it.
+      # Every file tests/*.test.mjs takes part; "npm test" runs the same ones,
+      # by name.
       - name: Test the browser code
         run: |
           for zone in UTC Pacific/Kiritimati America/Los_Angeles; do
             echo "::group::Time zone $zone"
-            TZ="$zone" node --test tests/unit.test.mjs
+            TZ="$zone" node --test tests/*.test.mjs
             echo "::endgroup::"
           done
 
       - name: Test the build script
-        run: python tests/test_build.py
+        run: |
+          python tests/test_build.py
+          python tests/test_psych.py
 
       # Fetches the totals of the data that is online, so that the build can
       # refuse to replace it with something much smaller (a cut-off export,
@@ -85,10 +91,26 @@ jobs:
             echo "No earlier data found online; the size comparison is skipped."
           fi
 
-      # Downloads the export (about 400 MB), keeps the results that ever made a
-      # top 100 somewhere, compares the outcome with the WCA's own ranking
-      # tables and with a brute-force pass over 60 random days and regions
-      # (other ones every day), then writes ./data.
+      # Downloads the export (about 400 MB) and builds ./data from it:
+      #   - the standard files: the results that ever made a top 100 somewhere;
+      #   - the deeper files: the same for the top 1,000, for the regions where
+      #     that is more;
+      #   - the records of every country;
+      #   - the everyone files: every improvement of everybody's personal best,
+      #     without names, which is what the place of any result follows from;
+      #   - the competition files: one per competition, with everybody who took
+      #     part and the bests and world ranks they had before it began - the
+      #     psych sheets of the time.
+      # Before anything is written, the outcome is compared with the WCA's own
+      # ranking tables (the lists of both sizes, and the best and the ranks of
+      # every single person) and with a brute-force pass over random days and
+      # regions, other ones every day: 60 rankings and the records of 5 days,
+      # 12 rankings of a larger size, the places of 210 results, the days on
+      # which 60 results were beaten and 20 psych sheets.
+      # The data comes to about 22,000 files and 510 MB. A GitHub Pages site
+      # may be 1 GB at most; from 800 MB on the log of this step warns that it
+      # is getting close (the options --deep, --no-everyone and
+      # --no-competitions make the data smaller).
       - name: Rebuild the data from the newest WCA export
         env:
           ALLOW_SHRINK: ${{ inputs.allow_shrink }}
@@ -102,13 +124,14 @@ jobs:
           fi
           python scripts/build_data.py "${options[@]}"
 
-      - name: Check the browser code against the reference rankings
+      - name: Check the browser code against the reference rankings and psych sheets
         run: node tests/check_engine.mjs "$RUNNER_TEMP/fixtures.json" data
 
+      # Every page in the top folder goes along, whatever it is called.
       - name: Assemble the site
         run: |
           mkdir _site
-          cp -r index.html css js data _site/
+          cp -r ./*.html css js data _site/
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5

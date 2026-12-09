@@ -14,13 +14,17 @@
 //     readout(index)      -> [{ label, value }] for the tooltip
 //   }
 // and these handlers:
-//   onPick(day)           the visitor picked a day; returns the day that was accepted
+//   onPick(day, stamp, moving)
+//                         the visitor picked a day; returns the day that was accepted.
+//                         stamp: the time of the input event that did it, as in event.timeStamp;
+//                         moving: the pick is part of a drag or of a held key, not a choice of its own
 //   bigStep(day, dir)     the day one "big step" before (-1) or after (1) a day
 //   limits()              [earliest, latest] day that can be reached at all (may lie outside the drawn range)
 //   formatDay(day), formatDayLong(day)
 
 const NS = 'http://www.w3.org/2000/svg';
 const MS_PER_DAY = 86400000;
+const SLIP_PX = 3;            // a mouse press that moves no further than this is a click, not the start of a drag
 
 function svg(name, attrs, parent) {
   const element = document.createElementNS(NS, name);
@@ -63,7 +67,10 @@ export function createTimeline(root, handlers) {
   let cursorDay = null;
   let hoverDay = null;
   let dragging = false;
+  let press = null;           // where a mouse or pen press began, until it has moved far enough to count as a drag
   let touch = null;           // a finger on the chart that has not turned into a drag (yet)
+  const fingers = new Set();  // the fingers that are on the chart right now (pointer ids)
+  let manyFingers = false;    // a second finger joined: the gesture is not about the date, until every finger is up
   let drawQueued = false;
 
   root.classList.add('tl');
@@ -205,7 +212,10 @@ export function createTimeline(root, handlers) {
     const bottom = height - margin.bottom;
 
     for (const tick of model.yTicks) {
-      const y = Math.round(py(tick.u)) + 0.5;
+      // Only inside the plot: a gridline above it would run through the date flag, one below it through the years.
+      const exact = py(tick.u);
+      if (!(exact >= margin.top - 0.5 && exact <= bottom + 0.5)) continue;
+      const y = Math.round(exact) + 0.5;
       svg('line', { class: 'tl-grid', x1: margin.left, x2: right, y1: y, y2: y }, layerGrid);
       svg('text', { class: 'tl-tick', x: margin.left - 8, y: y + 4, 'text-anchor': 'end' }, layerGrid).textContent = tick.label;
     }
@@ -286,7 +296,8 @@ export function createTimeline(root, handlers) {
         const row = document.createElement('div');
         row.className = 'tl-tip-row';
         const key = document.createElement('span');
-        key.className = model.labels[i] ? `tl-key tl-key-${i + 1}` : 'tl-key';     // no swatch for a series that is not drawn
+        // The colour of a line only where that line is: no swatch for a series that is not drawn on this day.
+        key.className = model.series[i]?.y[index] != null ? `tl-key tl-key-${i + 1}` : 'tl-key';
         const value = document.createElement('strong');
         value.textContent = entry.value;
         const label = document.createElement('span');
@@ -328,9 +339,12 @@ export function createTimeline(root, handlers) {
   /**
    * Tell the page which day was picked and move the cursor at once: several key presses or
    * pointer events can arrive before the page gets round to rendering again.
+   * `event` is the input that did it: the page tells a single pick from a moving date by the times of the inputs.
+   * `moving` says so outright for a drag and a held key: a browser that is busy hands over only the latest of
+   * the pointer moves it has collected, and those can lie far apart in time.
    */
-  function pick(day) {
-    const accepted = handlers.onPick(day);
+  function pick(day, event, moving = false) {
+    const accepted = handlers.onPick(day, event.timeStamp, moving);
     if (!Number.isFinite(accepted) || accepted === cursorDay) return;
     cursorDay = accepted;
     updateAria();
@@ -346,24 +360,46 @@ export function createTimeline(root, handlers) {
       root.setPointerCapture(event.pointerId);
     } catch { /* the pointer is already gone */ }
   };
+  const stopDrag = (pointerId) => {
+    dragging = false;
+    press = null;
+    try {
+      root.releasePointerCapture(pointerId);
+    } catch { /* nothing to release */ }
+  };
   // Picking a day with the pointer also moves the keyboard focus to the chart: whatever had it before
   // (a date field in the middle of being typed into, say) must not undo the choice when it loses the focus later.
   const takeFocus = () => {
     if (document.activeElement !== root) root.focus({ preventScroll: true });
   };
   root.addEventListener('pointerdown', (event) => {
-    if (!usable() || (event.pointerType === 'mouse' && event.button !== 0)) return;
     if (event.pointerType === 'touch') {
+      if (event.isPrimary) {                    // the first finger of a new gesture: whatever was left over is void
+        fingers.clear();
+        manyFingers = false;
+      }
+      fingers.add(event.pointerId);
+      if (fingers.size > 1 || manyFingers) {
+        // A second finger (a pinch, or a hand resting on the screen) must not take the date over: the drag of the
+        // first one ends where it is, and nothing is picked until every finger has left the chart.
+        manyFingers = true;
+        if (dragging && touch) stopDrag(touch.id);
+        touch = null;
+        return;
+      }
+      if (!usable()) return;
       // A finger may be about to scroll the page: wait until it moves sideways, or lifts, before picking a day.
       touch = { id: event.pointerId, x: event.clientX, y: event.clientY, day: cursorDay, dragging: false };
       return;
     }
+    if (!usable() || (event.pointerType === 'mouse' && event.button !== 0)) return;
     takeFocus();
     startDrag(event);
-    pick(dayAt(event.clientX));
+    press = { x: event.clientX, y: event.clientY };
+    pick(dayAt(event.clientX), event);
   });
   root.addEventListener('pointermove', (event) => {
-    if (!usable()) return;
+    if (!usable() || (manyFingers && event.pointerType === 'touch')) return;
     if (touch && event.pointerId === touch.id && !touch.dragging) {
       const dx = Math.abs(event.clientX - touch.x);
       const dy = Math.abs(event.clientY - touch.y);
@@ -373,30 +409,39 @@ export function createTimeline(root, handlers) {
       startDrag(event);
     }
     if (dragging) {
-      pick(dayAt(event.clientX));
+      if (press) {
+        // The hand slips a little during a click: that is still one pick, not a drag across several days.
+        if (Math.hypot(event.clientX - press.x, event.clientY - press.y) <= SLIP_PX) return;
+        press = null;
+      }
+      pick(dayAt(event.clientX), event, true);
     } else if (event.pointerType !== 'touch') {
       hoverDay = dayAt(event.clientX);
       drawHover();
     }
   });
   const endPointer = (event, cancelled) => {
+    if (event.pointerType === 'touch') {
+      fingers.delete(event.pointerId);
+      if (manyFingers) {                        // no tap, no pick: this gesture had two fingers in it
+        if (!fingers.size) manyFingers = false;
+        return;
+      }
+    }
     if (touch && event.pointerId === touch.id) {
       const finger = touch;
       touch = null;
       if (cancelled) {
         // The browser took the gesture over (the page is being scrolled): put back the day the finger found.
-        if (finger.dragging && finger.day != null) pick(finger.day);
+        if (finger.dragging && finger.day != null) pick(finger.day, event);
       } else if (!finger.dragging && usable()
         && Math.hypot(event.clientX - finger.x, event.clientY - finger.y) < 12) {
         takeFocus();
-        pick(dayAt(event.clientX));             // a tap
+        pick(dayAt(event.clientX), event);      // a tap
       }
     }
     if (!dragging) return;
-    dragging = false;
-    try {
-      root.releasePointerCapture(event.pointerId);
-    } catch { /* nothing to release */ }
+    stopDrag(event.pointerId);
   };
   root.addEventListener('pointerup', (event) => endPointer(event, false));
   root.addEventListener('pointercancel', (event) => endPointer(event, true));
@@ -424,7 +469,7 @@ export function createTimeline(root, handlers) {
       default: return;
     }
     event.preventDefault();
-    pick(next);
+    pick(next, event, event.repeat);
   });
 
   const queueDraw = () => {

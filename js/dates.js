@@ -58,6 +58,17 @@ export function addMonths(day, months) {
   return Math.round(Date.UTC(year, month, Math.min(date.getUTCDate(), daysInMonth)) / MS_PER_DAY);
 }
 
+/**
+ * Whole calendar years from one day to a later one, as birthdays are counted: 24 August 2003 is 21 years after
+ * 24 August 1982 and the day before it is 20 years after. (Dividing the days by 365.25 is a day or two out
+ * around the anniversary.) 0 when `toDay` is not later.
+ */
+export function wholeYears(fromDay, toDay) {
+  let years = yearOf(toDay) - yearOf(fromDay);
+  if (addMonths(fromDay, 12 * years) > toDay) years -= 1;
+  return Math.max(0, years);
+}
+
 /** Move by one `unit` ("day" | "week" | "month" | "year") in `direction` (+1 / -1). */
 export function addStep(day, unit, direction) {
   switch (unit) {

@@ -6,7 +6,10 @@ https://www.worldcubeassociation.org/export/results) and writes compact JSON
 files into ./data. With those files a browser can reconstruct the top-N
 ranking (single and average) of every WCA event as of ANY date - for the
 world, for every continent and for every country - plus the record holders
-of every region on that date.
+of every region on that date, and it can tell which place any result at all
+would have taken on that date. A further set of files says for every
+competition who took part and what they had achieved before it began: the
+psych sheet of the time.
 
 Only the Python standard library is used (Python 3.9+).
 
@@ -14,6 +17,8 @@ Usage
 -----
     python scripts/build_data.py                  # download the latest export, build ./data
     python scripts/build_data.py --zip FILE.zip   # use an export zip you already have
+    python scripts/build_data.py --deep 0 --no-everyone --no-competitions
+                                                  # the standard files only: a sixth of the size
     python scripts/build_data.py --selftest 120   # additionally brute-force check 120 random samples
     python scripts/build_data.py --fixtures F.json --selftest 120
                                                   # ...and save those checks for tests/check_engine.mjs
@@ -47,49 +52,130 @@ ranks those: the people who truly are in the top N get exactly their true
 values, and everybody else provably ranks outside of it. The same argument
 holds inside every region, so each region gets its own small file.
 
+Longer lists, and the place of any result
+-----------------------------------------
+The argument holds for every list size, and the files come in two of them.
+The standard files are built for the top N (--top, 100 unless given): they
+are small and all that a list of up to N places needs. The deeper files are
+built the same way for the top M (--deep, 1000 unless given) and serve every
+list size up to M. A deeper file repeats the rows of the standard file of its
+region rather than adding to them, so that one file is enough for a list; a
+region gets one only if its top M has rows that its top N does not have (a
+country with sixty competitors has no use for one). --deep 0 builds without
+them.
+
+What no list of the best can tell is where a result would have stood that is
+not on it. That takes everybody's personal best of the day, and the everyone
+files hold exactly that: per event and kind every improvement of everybody's
+best, as bare numbers - days and values, grouped by country, no names and no
+competitions (encode_everyone has the layout). The place of a result on a day
+is one more than the number of people whose best had beaten it by then, and
+the days on which one more person beat it say until when it would have been
+the record, in the top 10, in the top 100. --no-everyone builds without these
+files.
+
+Psych sheets of the past
+------------------------
+A psych sheet lists the people of a competition by what they had achieved
+before it. The competition files hold one for every event of every
+competition there has been: who took part, the best single and the best
+average each of them had on the day before the competition began, the world
+ranks of those two at that moment, and the place the person then finished in.
+The export has no registration lists, so "who took part" is read from the
+results. scripts/psych_sheets.py makes these files and says exactly what
+counts; --no-competitions builds without them.
+
 Output
 ------
-    data/meta.json                  events, regions, countries, dates
-    data/manifest.json              the list of files of this build (and, until they are gone, of
-                                    the files of earlier builds that it no longer has)
-    data/<event>/world.json         the world top N through time
-    data/<event>/<continent>.json   e.g. europe.json, north-america.json
-    data/<event>/<ISO2>.json        e.g. US.json, PL.json
-    data/<event>/records.json       every result that set or tied a national record
-                                    (continental and world records are a subset)
+    data/meta.json                      events, regions, countries, dates, and which of the files
+                                        below there are
+    data/manifest.json                  the list of files of this build (and, until they are gone, of
+                                        the files of earlier builds that it no longer has)
+    data/<event>/world.json             the world top N through time
+    data/<event>/<continent>.json       e.g. europe.json, north-america.json
+    data/<event>/<ISO2>.json            e.g. US.json, PL.json
+    data/<event>/<region>.deep.json     the top M of a region, where that is more than its top N:
+                                        e.g. world.deep.json, PL.deep.json (the layout is the same)
+    data/<event>/records.json           every result that set or tied a national record
+                                        (continental and world records are a subset)
+    data/<event>/everyone.single.json   every improvement of everybody's personal best, without names
+    data/<event>/everyone.average.json  the same for averages, for the events that have them
+    data/competitions/index.json        the competitions that have a file: name, city, country, days,
+                                        events held, number of people
+    data/competitions/<id>.json         one competition: who took part in which event, with the bests
+                                        and world ranks they had before it began
 
 Use an output directory that is reserved for this data. Every file is written
 under a temporary name first and all of them are swapped in at the very end
 (meta.json and manifest.json last), so a run that fails leaves the previous
 data as it was - also when it fails during that swap: the files already
-replaced are put back. Files of an earlier run that are no longer needed are
-removed, as are temporary files of a run that was killed; nothing else in the
-directory is touched.
+replaced are put back. A file that cannot be written or replaced (in use for
+too long, write-protected, something else in its place) ends the run with one
+line that names it and says so. Files of an earlier run that are no longer
+needed are removed, as are temporary files of a run that was killed; nothing
+else in the directory is touched.
+
+The log ends with how much each kind of file takes. A GitHub Pages site may
+be 1 GB at most, so from 800 MB on the log warns that the data is getting
+close: --deep with a smaller number, --deep 0, --no-everyone and
+--no-competitions make it smaller.
 
 Checks
 ------
 The script double-checks itself and writes nothing when a check fails:
   * the rankings for the export date must equal the WCA's own ranks_single /
-    ranks_average tables (world, continent and country ranks); a missing
-    table counts as a failure unless --skip-verify is given;
+    ranks_average tables (world, continent and country ranks): the top N as
+    the standard files give it, the top M as the deeper files give it and,
+    from the everyone files, the best and the ranks of every single person
+    in those tables; a missing table counts as a failure unless
+    --skip-verify is given, and so does a regional comparison that finds
+    nobody to compare;
+  * every everyone file is read back from its text, the way the page reads
+    it: it must be well-formed, and every row of every standard and deeper
+    file must be one of its entries - the same person, country, day and
+    value;
   * no successful result may be lost because its competition is missing from
     the competitions table or has no usable date (an end before the start
     counts as unusable);
-  * every kept average must come with its complete list of solves;
+  * nothing is made up for a row that another table lacks: the event and the
+    round type of every successful result, its country (with a usable ISO
+    code and a continent) and everybody a ranking lists, in a standard or
+    in a deeper file, must be in the events, round_types, countries,
+    continents and persons tables;
+  * every kept average, of a standard or a deeper file, must come with its
+    complete list of solves;
+  * every competition file and the index of them are read back from their
+    text, the way the page reads them: they must be well-formed, agree with
+    each other and say about each competition what the competitions table
+    says;
+  * the competition files must not have a hole either, or a guess in its
+    place: a result row whose competition has no usable row in the
+    competitions table, a competition whose id cannot be the name of a file
+    on every system, a round type, a person or a country that its table
+    lacks;
   * --selftest compares random historical dates and regions against a
-    brute-force pass over all results (the seed changes every day and is
-    printed, so a failure can be repeated with --seed).
+    brute-force pass over all results: rankings of the standard size, the
+    record holders, rankings of larger sizes up to M and, answered from the
+    text of the everyone files, the places of results and the days on which
+    they were beaten; psych sheets are put together a second time from the
+    lines of the results table and compared with the text of the competition
+    files (the seed changes every day and is printed, so a failure can be
+    repeated with --seed).
 --allow-mismatch writes the data in spite of a failed check (the exit code
 stays 1). Two things have no such override: a build without any event or
-ranking row is never written, and a build with over 10 % fewer events or
-world ranking rows than the previous one (--previous-meta, by default the
-meta.json already in the output directory) needs --allow-shrink.
+ranking row is never written, and a build with over 10 % fewer events,
+ranking rows, files, entries in the everyone files, competition files or
+entries on their sheets than the previous one (--previous-meta, by default
+the meta.json already in the output directory) needs --allow-shrink. Only
+numbers that mean the same are compared, see shrunk_against: a build with
+other options than the previous one is not taken for one that shrank.
 """
 
 from __future__ import annotations
 
 import argparse
 import array
+import bisect
 import collections
 import datetime as dt
 import http.client
@@ -105,6 +191,13 @@ import urllib.error
 import urllib.request
 import zipfile
 
+# The competition files have a module of their own, next to this script. Python looks there by
+# itself unless it runs in isolated mode (python -I), which leaves the folder of the script out.
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import psych_sheets     # noqa: E402 (it can only be found after the lines above)
+
 API_URL = "https://www.worldcubeassociation.org/api/v0/export/public"
 USER_AGENT = "cubing-time-machine-data-builder/2.0"
 SUPPORTED_MAJOR = "2"          # export_format_version major this script understands
@@ -113,16 +206,24 @@ RETIRED_RANK = 900             # events.rank >= this means "no longer an officia
 PENDING_WINDOW = 30            # days before the export in which a finished competition may still lack its results
 MAX_SHRINK_PERCENT = 10        # a build that much smaller than the previous one needs --allow-shrink
 MAX_ATTEMPT_NUMBER = 100       # result_attempts.attempt_number beyond this is not believed
+SIZE_WARNING_BYTES = 800 * 10 ** 6     # a GitHub Pages site may be 1 GB at most; from here on the log says so
+CROSSING_DAYS_SAVED = 1200     # how many crossing days a --fixtures file lists per sample (enough for a top 1,000)
 EPOCH_ORDINAL = dt.date(1970, 1, 1).toordinal()
 WORLD = "world"
+KINDS = ("single", "average")
 
 # The names this script uses in its cache folder. Nothing else is ever pruned from it.
 CACHED_EXPORT = re.compile(r"WCA_export_(\d{14}|latest)\.tsv\.zip(\.part)?", re.ASCII)
-# The files this script writes into the output folder: meta.json, manifest.json, <event>/<region>.json
-# and <event>/records.json (for a moment also as <name>.tmp and <name>.old.tmp). Nothing else is ever
-# written there, and nothing else is ever deleted there (except <event>.json, the layout of the first
-# version of this script).
-GENERATED_FILE = re.compile(r"(meta|manifest)\.json|[0-9a-z]+/([A-Z]{2}|[a-z0-9]+(-[a-z0-9]+)*)\.json")
+# The files this script writes into the output folder: meta.json, manifest.json, <event>/<region>.json,
+# <event>/<region>.deep.json, <event>/records.json, <event>/everyone.<kind>.json, competitions/index.json
+# and competitions/<competition id>.json (for a moment also as <name>.tmp and <name>.old.tmp). Nothing
+# else is ever written there, and nothing else is ever deleted there (except <event>.json, the layout
+# of the first version of this script). The folder "competitions" (psych_sheets.FOLDER) is not the
+# folder of an event: main() refuses an export that has an event of that name.
+GENERATED_FILE = re.compile(r"(meta|manifest)\.json"
+                            r"|(?!competitions/)[0-9a-z]+/([A-Z]{2}|[a-z0-9]+(-[a-z0-9]+)*)(\.deep)?\.json"
+                            r"|(?!competitions/)[0-9a-z]+/everyone\.(single|average)\.json"
+                            r"|competitions/[0-9A-Za-z]+\.json")
 LEGACY_FILE = re.compile(r"[0-9a-z]+\.json")
 # Waits between the attempts to replace or remove a file that is in use (see patiently).
 REPLACE_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
@@ -204,6 +305,21 @@ def fetch_export_info() -> dict:
     return info
 
 
+def megabytes(size) -> str:
+    """A number of bytes as the log shows it ("390 MB"); "size unknown" for anything that is no usable number.
+
+    The figure comes from the WCA's answer and is only shown to whoever reads the log, so whatever
+    stands there - nothing, a text, a list - must not stop the build.
+    """
+    try:
+        size = float(size)
+    except (TypeError, ValueError, OverflowError):
+        return "size unknown"
+    if not 0 <= size < float("inf"):        # also catches "nan", which compares as false with everything
+        return "size unknown"
+    return f"{size / 1e6:.0f} MB"
+
+
 def download_export(cache_dir: str) -> str:
     """Download the newest TSV export into cache_dir (re-using a cached copy) and return its path."""
     info = fetch_export_info()
@@ -221,7 +337,7 @@ def download_export(cache_dir: str) -> str:
         return target
 
     log(f"Downloading export of {info.get('export_date')} "
-        f"(format {info.get('export_version')}, {int(info.get('tsv_filesize_bytes') or 0) / 1e6:.0f} MB)")
+        f"(format {info.get('export_version')}, {megabytes(info.get('tsv_filesize_bytes'))})")
     partial = target + ".part"
     last_error = "unknown error"
     for attempt in range(1, 4):
@@ -247,7 +363,8 @@ def download_export(cache_dir: str) -> str:
         except (OSError, urllib.error.URLError, http.client.HTTPException) as error:
             last_error = str(error)
             log(f"  download failed ({last_error})" + ("; trying again" if attempt < 3 else ""))
-            time.sleep(5 * attempt)
+            if attempt < 3:                             # after the last attempt a wait would only delay the error
+                time.sleep(5 * attempt)
     else:
         try:
             os.remove(partial)
@@ -357,7 +474,10 @@ class EventRows:
 class Export:
     """Everything the builder needs from the export, loaded into memory."""
 
-    def __init__(self, zf: zipfile.ZipFile) -> None:
+    def __init__(self, zf: zipfile.ZipFile, with_competitions: bool = False) -> None:
+        """`with_competitions` also sets aside what only the competition files need: where every
+        competition took place and every row of the results table, successful or not.
+        """
         self.zf = zf
         self.metadata = read_metadata(zf)
         version = str(self.metadata.get("export_format_version", "")).lstrip("vV")
@@ -369,8 +489,11 @@ class Export:
 
         self.problems = []          # what the loaders found wrong; main() treats each entry as a failed check
         self._load_reference_tables()
-        self._load_competitions()
+        self._load_competitions(with_competitions)
         self._load_persons()
+        # Who took part where (see scripts/psych_sheets.py); None in a build without competition
+        # files. competition_sheets() turns the rows into sheets and lets go of them.
+        self.taking_part = psych_sheets.ResultRows(self.comp_index, self.current_name) if with_competitions else None
         self._load_results()
 
     # -- small tables ------------------------------------------------------
@@ -401,15 +524,24 @@ class Export:
             for format_id, count in read_small_table(self.zf, "formats", "id", "expected_solve_count"):
                 self.solve_count[format_id] = max(0, min(to_int(count), MAX_ATTEMPT_NUMBER))
 
-    def _load_competitions(self) -> None:
+    def _load_competitions(self, with_places: bool = False) -> None:
         text, index = open_table(self.zf, "competitions")
-        c_id, c_name, c_cancelled, c_y, c_m, c_d, c_em, c_ed = columns(
-            index, "competitions", "id", "name", "cancelled", "year", "month", "day", "end_month", "end_day")
+        c_id, c_name, c_y, c_m, c_d, c_em, c_ed = columns(
+            index, "competitions", "id", "name", "year", "month", "day", "end_month", "end_day")
+        # Where a competition took place: only the competition files say so, and only a build that
+        # has them needs the two columns.
+        c_city, c_country = columns(index, "competitions", "city_name", "country_id") if with_places else (0, 0)
         c_ey = index.get("end_year")
-        need = max(c_id, c_name, c_cancelled, c_y, c_m, c_d, c_em, c_ed, c_ey or 0)
+        # Only the count of competitions that still wait for their results looks at this column, so
+        # an export without it can be built all the same: nothing counts as cancelled then.
+        c_cancelled = index.get("cancelled")
+        if c_cancelled is None:
+            log("WARNING: the competitions table has no 'cancelled' column; no competition counts as cancelled")
+        need = max(c_id, c_name, c_y, c_m, c_d, c_em, c_ed, c_ey or 0, c_cancelled or 0, c_city, c_country)
         self.comp_index = {}
         self.comp_ids, self.comp_names, self.comp_start, self.comp_end = [], [], [], []
         self.comp_cancelled = []
+        self.comp_cities, self.comp_countries = [], []      # city_name and country_id; empty unless with_places
         self.comp_undated = {}      # id -> the date that cannot be used; these competitions are left out
         with text:
             for line in text:
@@ -444,8 +576,11 @@ class Export:
                 self.comp_names.append(unescape_tsv(f[c_name]))
                 self.comp_start.append(start)
                 self.comp_end.append(end)
+                if with_places:
+                    self.comp_cities.append(unescape_tsv(f[c_city]))
+                    self.comp_countries.append(f[c_country])
                 # Cancelled means a number other than 0 in that column; NULL or an empty cell do not.
-                self.comp_cancelled.append(to_int(f[c_cancelled]) != 0)
+                self.comp_cancelled.append(c_cancelled is not None and to_int(f[c_cancelled]) != 0)
         log(f"competitions: {len(self.comp_ids):,}"
             + (f" (plus {len(self.comp_undated)} without a usable date)" if self.comp_undated else ""))
 
@@ -473,7 +608,11 @@ class Export:
                                          "round_type_id", "event_id", "person_name", "person_id",
                                          "person_country_id", "regional_single_record",
                                          "regional_average_record", "format_id")
-        need = max(r_id, r_best, r_avg, r_comp, r_round, r_event, r_pname, r_pid, r_country, r_rs, r_ra, r_format)
+        # The place somebody finished in is a column that only the competition files read.
+        collect = self.taking_part.add if self.taking_part is not None else None
+        r_pos = columns(index, "results", "pos")[0] if collect is not None else 0
+        need = max(r_id, r_best, r_avg, r_comp, r_round, r_event, r_pname, r_pid, r_country, r_rs, r_ra, r_format,
+                   r_pos)
 
         self.rows = {}              # event_id -> EventRows
         self.person_index = {}
@@ -487,6 +626,7 @@ class Export:
         self.last_result_day = 0
         self.result_comps = set()   # ids of the competitions that have at least one result row
         dropped = {}                # competition id -> successful results that cannot be dated
+        unknown_rounds = {}         # round type missing from the round_types table -> successful results of it
         malformed = 0
 
         rows = self.rows
@@ -512,6 +652,8 @@ class Export:
                 if comp_id != last_comp:        # the rows of a competition mostly follow each other
                     result_comps.add(comp_id)
                     last_comp = comp_id
+                if collect is not None:         # every row: who has one took part, successful or not
+                    collect(comp_id, f[r_event], f[r_pid], f[r_country], f[r_round], f[r_pos], f[r_id], f[r_pname])
                 best = int(f[r_best])
                 avg = int(f[r_avg])
                 if best <= 0 and avg <= 0:
@@ -547,13 +689,18 @@ class Export:
                     ra = marker_index[f[r_ra]] = len(markers)
                     markers.append(f[r_ra])
 
+                rr = round_rank.get(f[r_round])
+                if rr is None:                  # a failed check, see below; until then such a round comes first
+                    unknown_rounds[f[r_round]] = unknown_rounds.get(f[r_round], 0) + 1
+                    rr = 0
+
                 ev.person.append(person)
                 ev.best.append(best)
                 ev.avg.append(avg)
                 ev.rid.append(int(f[r_id]))
                 ev.comp.append(comp)
                 ev.eday.append(comp_end[comp])
-                ev.rr.append(round_rank.get(f[r_round], 0))
+                ev.rr.append(rr)
                 ev.ctry.append(country)
                 ev.rs.append(rs)
                 ev.ra.append(ra)
@@ -581,6 +728,20 @@ class Export:
                 "valid start date but an invalid end date is left out too rather than dated by its first day, "
                 "and so is one whose end date lies before its start date: a result counts from the last day "
                 "of its competition")
+        # A row that is missing from the events or the round_types table would be made up for by a
+        # guess - an event published under its id as a retired one, a round that counts as the first
+        # of its competition - and again no other check would notice.
+        no_event = sorted(event_id for event_id in rows if event_id not in self.events)
+        if no_event:
+            self.problems.append(
+                f"{sum(len(rows[e]) for e in no_event):,} successful result(s) belong to {len(no_event)} event(s) "
+                f"that are missing from the events table, e.g. {no_event[:5]}: the name, the format and the rank "
+                "of such an event would be guesses")
+        if unknown_rounds:
+            self.problems.append(
+                f"{sum(unknown_rounds.values()):,} successful result(s) have a round type that is missing from the "
+                f"round_types table, e.g. {sorted(unknown_rounds)[:5]}: its rank says which of two equal results "
+                "of one day comes first")
         kept = sum(len(ev) for ev in rows.values())
         log(f"results: {total:,} rows, {kept:,} with a successful single or average, "
             f"{len(person_ids):,} people, {len(rows)} events")
@@ -588,6 +749,13 @@ class Export:
     def person_name(self, person: int) -> str:
         pid = self.person_ids[person]
         return self.current_name.get(pid) or self.fallback_name.get(pid) or pid
+
+    def results_per_country(self) -> collections.Counter:
+        """country index -> successful results set for that country (only asked for when a check has failed)."""
+        counts = collections.Counter()
+        for ev in self.rows.values():
+            counts.update(ev.ctry)
+        return counts
 
 
 class Regions:
@@ -604,26 +772,28 @@ class Regions:
         self.key_of_country_id = {}         # country id -> key
         self.continent_of_country_id = {}   # country id -> continent key
         self.members = {}                   # region key -> set of country indexes (not for WORLD)
+        self.problems = []                  # holes in the two tables; main() treats each entry as a failed check
+        unlisted, no_code, no_continent = [], [], []    # country indexes
         taken = {WORLD}
         for index, country_id in enumerate(export.country_ids):
             info = export.countries.get(country_id)
             key = None
             continent_key = None
             if info is None:
-                log(f"WARNING: country '{country_id}' is missing from the countries table; "
-                    "its results only count for the world rankings")
+                unlisted.append(index)
             else:
                 iso2 = info[1].strip().upper()
                 if re.fullmatch(r"[A-Z]{2}", iso2) and iso2 not in taken:
                     key = iso2
                     taken.add(key)
                 else:
-                    log(f"WARNING: country '{country_id}' has no usable ISO code ('{info[1]}'); "
-                        "no national ranking is built for it")
-                continent_name = export.continents.get(info[2])
-                if continent_name:
-                    continent_key = slugify(continent_name)
+                    no_code.append(index)
+                continent_name = export.continents.get(info[2], "")
+                continent_key = slugify(continent_name) or None
+                if continent_key:
                     self.continents[info[2]] = (continent_key, continent_name)
+                else:
+                    no_continent.append(index)
             self.country_key.append(key)
             self.country_continent.append(continent_key)
             if key:
@@ -631,6 +801,30 @@ class Regions:
                 self.members[key] = {index}
             if continent_key:
                 self.members.setdefault(continent_key, set()).add(index)
+        # A country without a row, a usable code or a continent would lose its national or its
+        # continental rankings without another word: the comparison with the WCA's ranks goes region by
+        # region and has nothing to say about a region that is not there. So every hole fails the build.
+        if unlisted or no_code or no_continent:
+            results = export.results_per_country()
+            ids = export.country_ids
+
+            def count(indexes: list) -> str:
+                return f"{sum(results[index] for index in indexes):,} successful result(s) were set for {len(indexes)}"
+
+            if unlisted:
+                self.problems.append(
+                    f"{count(unlisted)} country id(s) that are missing from the countries table, e.g. "
+                    f"{[ids[index] for index in unlisted[:5]]}: they would count for the world rankings only")
+            if no_code:
+                examples = ", ".join(f"{ids[index]} ('{export.countries[ids[index]][1]}')" for index in no_code[:5])
+                self.problems.append(
+                    f"{count(no_code)} country(ies) without a usable ISO code (two letters that no other country "
+                    f"has), e.g. {examples}: no national ranking would be built for them")
+            if no_continent:
+                examples = ", ".join(f"{ids[index]} ('{export.countries[ids[index]][2]}')" for index in no_continent[:5])
+                self.problems.append(
+                    f"{count(no_continent)} country(ies) whose continent is not in the continents table or has no "
+                    f"name there, e.g. {examples}: no continental ranking would list them")
         # Every country of the countries table (also those nobody has competed for yet): the check
         # against the WCA's ranks tables needs the continent of each person's current country.
         known = self.continent_keys()
@@ -897,6 +1091,306 @@ def brute_force_records(regions: Regions, ev: EventRows, values: array.array, da
 
 
 # --------------------------------------------------------------------------
+# Everybody's personal bests: what the place of ANY result on any day follows from
+# --------------------------------------------------------------------------
+
+def personal_bests(ev: EventRows, order: list[int], values: array.array) -> dict:
+    """Every result that improved somebody's best for the country they represented.
+
+    Returns {(person, country): [day, value, day, value, ...]}: per person and country (indexes as
+    in EventRows) the improvements in chronological order - at most one per day (the best of that
+    day), each strictly better than the one before. `order` holds all rows of the event, sorted by
+    the last day of their competition; in which order the rows of one day come makes no difference.
+    """
+    person, eday, ctry = ev.person, ev.eday, ev.ctry
+    segments = {}
+    for row in order:
+        v = values[row]
+        if v <= 0:
+            continue
+        key = (person[row], ctry[row])
+        entries = segments.get(key)
+        if entries is None:
+            segments[key] = [eday[row], v]
+        elif v < entries[-1]:
+            if entries[-2] == eday[row]:
+                entries[-1] = v         # better once more on the same day: the day keeps its best
+            else:
+                entries.append(eday[row])
+                entries.append(v)
+    return segments
+
+
+class Everyone:
+    """One everyone file: its text exactly as it is written, and whose bests it holds.
+
+    The file itself names nobody. `owners` says per segment whose it is (an index into
+    Export.person_ids) so that the checks can tell; `countries` are the country ids of the file,
+    `people` and `rows` count its distinct people and its entries.
+    """
+
+    __slots__ = ("text", "owners", "countries", "people", "rows")
+
+    def __init__(self, text: str, owners: array.array, countries: list, people: int, rows: int) -> None:
+        self.text = text
+        self.owners = owners
+        self.countries = countries
+        self.people = people
+        self.rows = rows
+
+
+def encode_everyone(export: Export, event_id: str, kind: str, segments: dict) -> Everyone:
+    """data/<event>/everyone.<kind>.json for the outcome of personal_bests().
+
+    A segment is one person's improvements for one country. The file lists the countries by their
+    id and, inside a country, the segments by their first entry (day, then value) and then by the
+    WCA id of the person: an order that owes nothing to the order of the rows in the export, so
+    the same export always gives the same file. Days and values are written as differences:
+      "d"  first entry of the first segment of a country: the day number; first entry of any other
+           segment: the days since the first entry of the segment before it; any other entry: the
+           days since the entry before it
+      "v"  first entry of a segment: the value; any other entry: by how much it improved
+      "same"  for everybody with more than one segment (people who changed country): the positions
+           of their segments, counted through the whole file from 0
+    """
+    person_ids, country_ids = export.person_ids, export.country_ids
+    keys = sorted(segments, key=lambda key: (country_ids[key[1]], segments[key][0], segments[key][1],
+                                             person_ids[key[0]]))
+    countries, counts, n, d, v = [], [], [], [], []
+    owners = array.array("i")
+    positions = {}          # person -> the positions of their segments
+    current = None          # the country the segments at hand belong to
+    previous_first = 0
+    for position, key in enumerate(keys):
+        person, country = key
+        entries = segments[key]
+        if country != current:
+            current = country
+            countries.append(country_ids[country])
+            counts.append(0)
+            previous_first = 0          # so that the first segment of a country starts with the day number itself
+        counts[-1] += 1
+        n.append(len(entries) // 2)
+        d.append(entries[0] - previous_first)
+        v.append(entries[1])
+        previous_first = entries[0]
+        for i in range(2, len(entries), 2):
+            d.append(entries[i] - entries[i - 2])
+            v.append(entries[i - 1] - entries[i + 1])
+        owners.append(person)
+        positions.setdefault(person, []).append(position)
+    # is_own_file() recognises the file by its first three keys, in this order.
+    payload = {"schema": SCHEMA_VERSION, "event": event_id, "kind": kind, "countries": countries, "counts": counts,
+               "n": n, "d": d, "v": v, "same": sorted(where for where in positions.values() if len(where) > 1)}
+    return Everyone(encode_json(payload), owners, countries, len(positions), len(d))
+
+
+# What follows reads an everyone file the way the page does (js/lookup.js has the same functions
+# under the names prepareEveryone, membersOf, placeOf and crossingDays). The checks take what they
+# compare from the text of the file through these functions, never from the lists it was made of.
+
+class EveryoneData:
+    """An everyone file, decoded (see prepare_everyone)."""
+
+    __slots__ = ("event", "kind", "countries", "segments", "entries", "people", "country", "start", "person",
+                 "day", "value")
+
+
+def prepare_everyone(raw) -> EveryoneData:
+    """Decode a parsed everyone file and make sure it is what encode_everyone() describes.
+
+    Raises ValueError with the reason when anything about it is unexpected. The result has
+      event, kind, countries     as in the file
+      segments, entries, people  three counts
+      country[s]                 the country of segment s, an index into countries
+      start[s]                   where the entries of segment s begin (one more element marks the end)
+      person[s]                  whose segment s is: the position of that person's first segment
+      day[i], value[i]           entry i in full, no longer as a difference
+    """
+    def whole(name: str) -> list:
+        numbers = raw.get(name)
+        if not isinstance(numbers, list) or any(type(number) is not int for number in numbers):
+            raise ValueError(f'"{name}" is not a list of whole numbers')
+        return numbers
+
+    if not isinstance(raw, dict):
+        raise ValueError("it is not a JSON object")
+    if raw.get("schema") != SCHEMA_VERSION:
+        raise ValueError(f'it has schema {raw.get("schema")!r}, not {SCHEMA_VERSION}')
+    if not isinstance(raw.get("event"), str) or raw.get("kind") not in KINDS:
+        raise ValueError('it does not say for which event and kind ("single" or "average") it is')
+    countries = raw.get("countries")
+    if not isinstance(countries, list) or any(not isinstance(country, str) for country in countries):
+        raise ValueError('"countries" is not a list of country ids')
+    if any(a >= b for a, b in zip(countries, countries[1:])):
+        raise ValueError('"countries" is not in ascending order')
+    counts, n, d, v = whole("counts"), whole("n"), whole("d"), whole("v")
+    if len(counts) != len(countries) or any(count < 1 for count in counts):
+        raise ValueError('"counts" does not give every country at least one segment')
+    if sum(counts) != len(n):
+        raise ValueError(f'"counts" adds up to {sum(counts)} segments, "n" has {len(n)}')
+    if any(size < 1 for size in n):
+        raise ValueError('"n" has a segment without entries')
+    if not sum(n) == len(d) == len(v):
+        raise ValueError(f'"n" adds up to {sum(n)} entries, "d" has {len(d)} and "v" has {len(v)}')
+
+    data = EveryoneData()
+    data.event, data.kind, data.countries = raw["event"], raw["kind"], countries
+    data.segments, data.entries = len(n), len(d)
+    country, start, day, value = [], [], [], []
+    position = 0
+    segment = 0
+    for index, count in enumerate(counts):
+        first_day = first_value = 0     # of the segment before, inside this country
+        for number in range(count):
+            # The first segment of a country starts with the day number itself: nothing is added to it.
+            current_day, current_value = first_day + d[position], v[position]
+            if current_value < 1:
+                raise ValueError(f"segment {segment} starts with the value {current_value}")
+            if number and (d[position] < 0 or (d[position] == 0 and current_value < first_value)):
+                raise ValueError(f"segment {segment} comes before the one in front of it (they are ordered by "
+                                 "the day and the value of their first entry)")
+            first_day, first_value = current_day, current_value
+            country.append(index)
+            start.append(position)
+            day.append(current_day)
+            value.append(current_value)
+            for i in range(position + 1, position + n[segment]):
+                if d[i] < 1 or not 1 <= v[i] < current_value:
+                    raise ValueError(f'entry {i} is no improvement on a later day ("d" {d[i]}, "v" {v[i]})')
+                current_day += d[i]
+                current_value -= v[i]
+                day.append(current_day)
+                value.append(current_value)
+            position += n[segment]
+            segment += 1
+    start.append(position)
+
+    same = raw.get("same")
+    if not isinstance(same, list):
+        raise ValueError('"same" is not a list')
+    person = list(range(data.segments))
+    joined = bytearray(data.segments)
+    people = data.segments
+    previous = -1
+    for group in same:
+        if (not isinstance(group, list) or len(group) < 2 or any(type(where) is not int for where in group)
+                or any(a >= b for a, b in zip(group, group[1:])) or not previous < group[0]
+                or group[-1] >= data.segments):
+            raise ValueError(f'"same" has the entry {str(group)[:60]}: it should list two or more segment positions '
+                             "in ascending order, and the entries should be ordered by their first position")
+        previous = group[0]
+        if any(joined[where] for where in group) or len({country[where] for where in group}) != len(group):
+            raise ValueError(f'"same" has the entry {str(group)[:60]}: a segment belongs to one person, and a '
+                             "person has one segment per country")
+        for where in group:
+            joined[where] = 1
+            person[where] = group[0]
+        people -= len(group) - 1
+    data.people = people
+    data.country, data.start, data.person, data.day, data.value = country, start, person, day, value
+    return data
+
+
+def region_keys_of_country(countries: dict, country_id: str) -> list:
+    """The regions a country counts for, read from meta.json "countries" (regionKeysOfCountry in js/stats.js)."""
+    keys = [WORLD]
+    info = countries.get(country_id)
+    if info:
+        keys += [key for key in (info[2], info[1]) if key]
+    return keys
+
+
+def members_of(data: EveryoneData, countries: dict, region: str) -> list:
+    """Which countries of an everyone file belong to a region: one flag per entry of data.countries.
+
+    For the world every country counts, whether meta.json "countries" knows it or not.
+    """
+    if region == WORLD:
+        return [True] * len(data.countries)
+    return [region in region_keys_of_country(countries, country_id) for country_id in data.countries]
+
+
+def place_of(data: EveryoneData, members: list, day: int, value: int) -> tuple:
+    """Where `value` would have stood in a region at the end of `day`: (better, equal, total).
+
+    Counted are the people with at least one entry up to that day for a country of the region;
+    their best is the smallest value among those entries. The place of `value` is better + 1.
+    """
+    country, start, person, days, values = data.country, data.start, data.person, data.day, data.value
+    best = {}           # person -> best for the region up to `day`
+    for segment in range(data.segments):
+        first = start[segment]
+        if not members[country[segment]] or days[first] > day:
+            continue
+        # Each entry of a segment is better than the one before, so the last one up to `day` is the best.
+        found = values[bisect.bisect_right(days, day, first, start[segment + 1]) - 1]
+        who = person[segment]
+        if found < best.get(who, found + 1):
+            best[who] = found
+    better = sum(1 for found in best.values() if found < value)
+    equal = sum(1 for found in best.values() if found == value)
+    return better, equal, len(best)
+
+
+def crossing_days(data: EveryoneData, members: list, value: int) -> list:
+    """Per person who ever was better than `value` in a region: the first day they were. Ascending.
+
+    The place of `value` on day D is therefore 1 + the number of these days up to D.
+    """
+    country, start, person, days, values = data.country, data.start, data.person, data.day, data.value
+    first_day = {}      # person -> the first day with a best below `value`
+    for segment in range(data.segments):
+        if not members[country[segment]]:
+            continue
+        for i in range(start[segment], start[segment + 1]):
+            if values[i] < value:       # the values of a segment only fall: the first one below is the day
+                who = person[segment]
+                if days[i] < first_day.get(who, days[i] + 1):
+                    first_day[who] = days[i]
+                break
+    return sorted(first_day.values())
+
+
+def brute_force_bests(ev: EventRows, values: array.array, day: int, members: set | None = None) -> dict:
+    """Reference for place_of(): {person: best} from every result up to `day`, nothing else involved.
+
+    `members` restricts the results to those set for one of these country indexes.
+    """
+    person, eday, ctry = ev.person, ev.eday, ev.ctry
+    best = {}
+    for row in range(len(ev)):
+        v = values[row]
+        if v <= 0 or eday[row] > day or (members is not None and ctry[row] not in members):
+            continue
+        p = person[row]
+        if v < best.get(p, v + 1):
+            best[p] = v
+    return best
+
+
+def brute_force_crossings(ev: EventRows, values: array.array, value: int, members: set | None = None) -> list:
+    """Reference for crossing_days(): per person the day of their first result below `value`, ascending."""
+    person, eday, ctry = ev.person, ev.eday, ev.ctry
+    first_day = {}
+    for row in range(len(ev)):
+        if not 0 < values[row] < value or (members is not None and ctry[row] not in members):
+            continue
+        p = person[row]
+        if eday[row] < first_day.get(p, eday[row] + 1):
+            first_day[p] = eday[row]
+    return sorted(first_day.values())
+
+
+def result_range(ev: EventRows, values: array.array, members: set | None = None) -> tuple:
+    """(best, worst) of all successful results of a region; (0, 0) when it has none."""
+    ctry = ev.ctry
+    found = [values[row] for row in range(len(ev))
+             if values[row] > 0 and (members is None or ctry[row] in members)]
+    return (min(found), max(found)) if found else (0, 0)
+
+
+# --------------------------------------------------------------------------
 # Attempts (the individual solves behind each kept average)
 # --------------------------------------------------------------------------
 
@@ -989,24 +1483,149 @@ def check_attempts(expected: dict[int, int], attempts: dict[int, list[int]], unu
 # Checks
 # --------------------------------------------------------------------------
 
-def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n: int, which: str) -> list[str]:
-    """Compare the rankings of the export date with the WCA's own ranks_* tables.
+def check_everyone(export: Export, kept: dict, deeper: dict, everyone: dict) -> tuple[list[str], dict]:
+    """Hold every everyone file against what the build knows, reading it from its text.
 
+    Each file has to decode (see prepare_everyone), its "same" lists must join exactly the segments
+    of one and the same person, and every row of every standard and deeper file of its event and
+    kind must be one of its entries: the same person, country, day and value.
+
+    Returns (problems, standings). `standings` maps (event, kind) to the bests the file ends with,
+    as three parallel arrays with one element per segment: person, country (indexes as in
+    EventRows) and value. verify_against_wca_ranks() compares them with the WCA's tables. A file
+    that does not decode has None there.
+    """
+    problems = []
+    standings = {}
+    listed = {}         # (event, kind) -> every row that some ranking file lists
+    for rows_by_key in (kept, deeper):
+        for (event_id, kind, _region), rows in rows_by_key.items():
+            listed.setdefault((event_id, kind), set()).update(rows)
+    width = len(export.country_ids)
+    for (event_id, kind), item in sorted(everyone.items()):
+        name = f"{event_id}/everyone.{kind}.json"
+        standings[(event_id, kind)] = None
+        owners = item.owners
+        try:
+            data = prepare_everyone(json.loads(item.text))
+            if (data.event, data.kind, data.segments) != (event_id, kind, len(owners)):
+                raise ValueError(f"it is for {data.event} {data.kind} and has {data.segments} segments, expected "
+                                 f"were {event_id} {kind} and {len(owners)}")
+            unknown = [country_id for country_id in data.countries if country_id not in export.country_index]
+            if unknown:
+                raise ValueError(f"nobody has a result for the countries {unknown[:5]}")
+        except ValueError as error:
+            problems.append(f"{name} is not what an everyone file should be: {error}")
+            continue
+        # Segments that the file joins must be one person's, and one person's segments must be joined.
+        leader = {}         # person -> the position "same" gives all segments of that person
+        split = sum(1 for segment in range(data.segments)
+                    if leader.setdefault(owners[segment], data.person[segment]) != data.person[segment])
+        if split or len(leader) != data.people:
+            problems.append(f'{name}: "same" does not say which segments belong to the same person '
+                            f"({len(leader):,} people have results, the file makes it {data.people:,}; "
+                            f"{split:,} segment(s) are not joined with the others of their owner)")
+            continue
+        # A row of a ranking file is an entry when the segment of its person and country has its day
+        # with its value. Each row is looked up in its segment: listing all entries first would mean
+        # millions of small objects for a large event, and that is what takes the time here.
+        countries = [export.country_index[country_id] for country_id in data.countries]
+        where = array.array("i", [countries[index] for index in data.country])      # segment -> country as in EventRows
+        segment_of = {owners[segment] * width + where[segment]: segment for segment in range(data.segments)}
+        ev = export.rows[event_id]
+        values = ev.best if kind == "single" else ev.avg
+        person, ctry, eday = ev.person, ev.ctry, ev.eday
+        start, days, bests = data.start, data.day, data.value
+        missing = []
+        for row in listed.get((event_id, kind), ()):
+            segment = segment_of.get(person[row] * width + ctry[row])
+            if segment is not None:
+                i = bisect.bisect_left(days, eday[row], start[segment], start[segment + 1])
+                if i < start[segment + 1] and days[i] == eday[row] and bests[i] == values[row]:
+                    continue
+            missing.append(row)
+        if missing:
+            shown = sorted((iso_day(eday[row]), export.person_ids[person[row]], values[row],
+                            export.country_ids[ctry[row]]) for row in missing)[:3]
+            problems.append(f"{name}: {len(missing):,} row(s) of the ranking files of {event_id} {kind} are not "
+                            f"among its entries, e.g. {shown} (day, person, value, country)")
+        standings[(event_id, kind)] = (
+            owners, where, array.array("q", [bests[start[segment + 1] - 1] for segment in range(data.segments)]))
+    return problems, standings
+
+
+class ExpectedRanks:
+    """What the WCA's ranks table should say about everybody, from the bests an everyone file ends with.
+
+    `standing` is one value of the second answer of check_everyone(). row(person) gives
+    (best, world rank, continent key, continent rank, country key, country rank): the two keys are
+    those of the person's CURRENT country (None where it has none) and the rank next to each is
+    the place of the best the person holds FOR that region, 0 without one - the way the WCA fills
+    the continent_rank and country_rank columns.
+    """
+
+    def __init__(self, export: Export, regions: Regions, standing: tuple) -> None:
+        self.export = export
+        self.regions = regions
+        self.world = {}             # person -> best for whatever country
+        self.by_region = {}         # continent or country key -> {person: best for that region}
+        country_continent, country_key = regions.country_continent, regions.country_key
+        world, by_region = self.world, self.by_region
+        for person, country, best in zip(*standing):
+            if best < world.get(person, best + 1):
+                world[person] = best
+            for key in (country_continent[country], country_key[country]):
+                if key is not None:
+                    bests = by_region.get(key)
+                    if bests is None:
+                        bests = by_region[key] = {}
+                    if best < bests.get(person, best + 1):
+                        bests[person] = best
+        self.everybody = sorted(world.values())
+        self.ordered = {key: sorted(bests.values()) for key, bests in by_region.items()}
+
+    def row(self, person: int) -> tuple:
+        best = self.world[person]
+        home = self.export.current_country.get(self.export.person_ids[person])
+        row = [best, bisect.bisect_left(self.everybody, best) + 1]      # as many people are strictly better, plus one
+        for key in (self.regions.continent_of_country_id.get(home), self.regions.key_of_country_id.get(home)):
+            there = self.by_region[key].get(person) if key in self.by_region else None
+            row += [key, 0 if there is None else bisect.bisect_left(self.ordered[key], there) + 1]
+        return tuple(row)
+
+
+def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n: int, which: str,
+                             deeper: dict | None = None, deep_n: int = 0, standings: dict | None = None) -> list[str]:
+    """Compare what this build says about the export date with the WCA's own ranks_* tables.
+
+    Up to three things are held against each table:
+      * the top N that follows from the rows of the standard files;
+      * with deeper files, the top M (`deep_n`) that follows from their rows - for a region
+        without a deeper file from the rows of its standard file, which serve that size as well;
+      * with everyone files (`standings`, see check_everyone), every row of the table: everybody's
+        best and their world, continent and country rank.
     World ranks are compared with their values. Continent and country ranks are compared for
     everybody whose CURRENT country lies in that region - that is how the WCA fills those columns.
     A table that is missing is a failed check: without it nothing vouches for the rankings. The same
-    goes for a table without the continent and country ranks when regional rankings are built.
+    goes for a table without the continent and country ranks when regional rankings are built, and
+    for regional rankings of which not one place could be held against the table (the log says how
+    many places were).
+    A region whose shorter list already differs is not reported again for the longer ones.
     """
     problems = []
     continent_keys = regions.continent_keys()
+    depth = max(top_n, deep_n)
+    deeper = deeper or {}
     for kind, table in (("single", "ranks_single"), ("average", "ranks_average")):
         if find_member(export.zf, table) is None:
             problems.append(f"the export has no {table} table, so the {kind} rankings cannot be compared with "
                             "the WCA's own (--skip-verify builds without this comparison)")
             continue
         before = len(problems)
-        world = {}          # event -> set((rank, wca_id, value))
-        regional = {}       # (event, region key) -> set((rank, wca_id))
+        world = {}          # event -> set((rank, wca_id, value)), down to the longest list that is built
+        regional = {}       # (event, region key) -> set((rank, wca_id)), likewise
+        everybody = {}      # event -> the whole table in five columns: person, best, world, continent and country rank
+        strangers = []      # ids of the table that no result row has (in `everybody` they are -1, -2, ...)
         text, index = open_table(export.zf, table)
         k_best, k_person, k_event, k_rank = columns(index, table, "best", "person_id", "event_id", "world_rank")
         k_continent, k_country = index.get("continent_rank"), index.get("country_rank")
@@ -1021,67 +1640,188 @@ def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n
                 if len(f) <= need:
                     continue
                 rank = to_int(f[k_rank])
-                if 0 < rank <= top_n:
+                if 0 < rank <= depth:
                     world.setdefault(f[k_event], set()).add((rank, f[k_person], int(f[k_best])))
+                if standings is not None:
+                    cells = everybody.get(f[k_event])
+                    if cells is None:
+                        cells = everybody[f[k_event]] = (array.array("i"), array.array("q"), array.array("i"),
+                                                         array.array("i"), array.array("i"))
+                    person = export.person_index.get(f[k_person])
+                    if person is None:
+                        strangers.append(f[k_person])
+                        person = -len(strangers)
+                    cells[0].append(person)
+                    cells[1].append(to_int(f[k_best]))
+                    cells[2].append(rank)
+                    cells[3].append(to_int(f[k_continent]) if check_regions else 0)
+                    cells[4].append(to_int(f[k_country]) if check_regions else 0)
                 if not check_regions:
                     continue
                 home = export.current_country.get(f[k_person])
                 rank = to_int(f[k_continent])
                 key = regions.continent_of_country_id.get(home)
-                if key and 0 < rank <= top_n:
+                if key and 0 < rank <= depth:
                     regional.setdefault((f[k_event], key), set()).add((rank, f[k_person]))
                 rank = to_int(f[k_country])
                 key = regions.key_of_country_id.get(home)
-                if key and which == "all" and 0 < rank <= top_n:
+                if key and which == "all" and 0 < rank <= depth:
                     regional.setdefault((f[k_event], key), set()).add((rank, f[k_person]))
 
-        if not world and any(k == kind for (_e, k, _r) in kept):
+        def upto(rows: set, size: int) -> set:
+            return {row for row in rows if row[0] <= size}
+
+        def listed(rows_by_key: dict, event_id: str, key: str, size: int) -> set:
+            """The top `size` of a region on the export date as the rows give it, in the form of the WCA's table."""
+            ev = export.rows.get(event_id)
+            if ev is None:
+                return set()
+            values = ev.best if kind == "single" else ev.avg
+            rows = rows_by_key.get((event_id, kind, key)) or kept.get((event_id, kind, key), [])
+            ranking = ranking_from_kept(ev, rows, values, 10 ** 9, size)
+            if key == WORLD:
+                return {(rank, export.person_ids[person], value) for rank, person, value, _row in ranking}
+            mine = set()
+            for rank, person, _value, _row in ranking:
+                wca_id = export.person_ids[person]
+                home = export.current_country.get(wca_id)
+                here = (regions.continent_of_country_id.get(home) if key in continent_keys
+                        else regions.key_of_country_id.get(home))
+                if here == key:         # the WCA lists a person only under their current region
+                    mine.add((rank, wca_id))
+            return mine
+
+        differs = set()     # (event, region key) of the lists that have been reported
+
+        def compare(event_id: str, key: str, mine: set, theirs: set, size: str = "") -> int:
+            """Hold one list of this build against the WCA's; returns how many places this build's list has."""
+            if mine != theirs:
+                differs.add((event_id, key))
+                problems.append(f"{event_id} {kind} {key}{size}: {len(mine - theirs)} row(s) only in this build "
+                                f"{sorted(mine - theirs)[:5]}, {len(theirs - mine)} only in the WCA table "
+                                f"{sorted(theirs - mine)[:5]}")
+            return len(mine)
+
+        # ---- the top N of the standard files ----
+        shallow = {event_id: upto(rows, top_n) for event_id, rows in world.items()}
+        if not any(shallow.values()) and any(k == kind for (_e, k, _r) in kept):
             problems.append(f"the {table} table of the export is empty (nobody with a world rank up to {top_n}), "
                             f"so the {kind} rankings cannot be compared with the WCA's own")
             continue
-        events = sorted(set(world) | {e for (e, k, r) in kept if k == kind and r == WORLD})
+        world_events = {e for (e, k, r) in kept if k == kind and r == WORLD}
+        region_lists = {(e, r) for (e, k, r) in kept if k == kind and r != WORLD}
+        events = sorted({event_id for event_id, rows in shallow.items() if rows} | world_events)
         for event_id in events:
-            ev = export.rows.get(event_id)
-            mine = set()
-            if ev is not None:
-                values = ev.best if kind == "single" else ev.avg
-                for rank, person, value, _row in ranking_from_kept(ev, kept.get((event_id, kind, WORLD), []),
-                                                                   values, 10 ** 9, top_n):
-                    mine.add((rank, export.person_ids[person], value))
-            theirs = world.get(event_id, set())
-            if mine != theirs:
-                problems.append(f"{event_id} {kind} world: {len(mine - theirs)} row(s) only in this build "
-                                f"{sorted(mine - theirs)[:5]}, {len(theirs - mine)} only in the WCA table "
-                                f"{sorted(theirs - mine)[:5]}")
-
+            compare(event_id, WORLD, listed(kept, event_id, WORLD, top_n), shallow.get(event_id, set()))
         checked_regions = 0
+        places = 0          # places of this build's regional rankings that were held against the WCA's
         if check_regions:
-            keys = set(regional) | {(e, r) for (e, k, r) in kept if k == kind and r != WORLD}
+            keys = {pair for pair, rows in regional.items() if upto(rows, top_n)} | region_lists
             for event_id, key in sorted(keys):
-                ev = export.rows.get(event_id)
-                is_continent = key in continent_keys
-                mine = set()
-                if ev is not None:
-                    values = ev.best if kind == "single" else ev.avg
-                    for rank, person, _value, _row in ranking_from_kept(ev, kept.get((event_id, kind, key), []),
-                                                                        values, 10 ** 9, top_n):
-                        wca_id = export.person_ids[person]
-                        home = export.current_country.get(wca_id)
-                        here = (regions.continent_of_country_id.get(home) if is_continent
-                                else regions.key_of_country_id.get(home))
-                        if here == key:     # the WCA lists a person only under their current region
-                            mine.add((rank, wca_id))
-                theirs = regional.get((event_id, key), set())
-                if mine != theirs:
-                    problems.append(f"{event_id} {kind} {key}: {len(mine - theirs)} row(s) only in this build "
-                                    f"{sorted(mine - theirs)[:5]}, {len(theirs - mine)} only in the WCA table "
-                                    f"{sorted(theirs - mine)[:5]}")
+                places += compare(event_id, key, listed(kept, event_id, key, top_n),
+                                  upto(regional.get((event_id, key), set()), top_n))
                 checked_regions += 1
+            if not places and any(k == kind for (_e, k, _r) in kept):
+                # Two empty sides are equal, too. That is what a countries or a persons table without
+                # its rows looks like from here: no region, or nobody whose current country is known.
+                problems.append(
+                    f"the continental and national {kind} rankings could not be compared with the {table} table: "
+                    + ("there are none" if not checked_regions else
+                       f"none of the {checked_regions} lists anybody under the country the persons table gives them"))
         failed = len(problems) - before
         log(f"checked {kind} rankings against {table}: {len(events)} world"
-            + (f", {checked_regions} continental and national" if check_regions else "")
+            + (f", {checked_regions} continental and national ({places:,} places)" if check_regions else "")
             + f" - {'OK' if not failed else f'{failed} MISMATCH(ES)'}")
+
+        # ---- the top M of the deeper files ----
+        if deep_n:
+            before = len(problems)
+            events = sorted(set(world) | world_events)
+            for event_id in events:
+                if (event_id, WORLD) not in differs:
+                    compare(event_id, WORLD, listed(deeper, event_id, WORLD, deep_n), world.get(event_id, set()),
+                            f", top {deep_n}")
+            keys = sorted(set(regional) | region_lists) if check_regions else []
+            places = 0
+            for event_id, key in keys:
+                if (event_id, key) not in differs:
+                    places += compare(event_id, key, listed(deeper, event_id, key, deep_n),
+                                      regional.get((event_id, key), set()), f", top {deep_n}")
+            failed = len(problems) - before
+            # No second look for a comparison of nobody: a longer list holds the people of the shorter
+            # one and more, so there are places here whenever there were some above - unless every
+            # such list differed there, and then it has been reported.
+            log(f"checked {kind} rankings of the top {deep_n} against {table}: {len(events)} world"
+                + (f", {len(keys)} continental and national ({places:,} places)" if check_regions else "")
+                + f" - {'OK' if not failed else f'{failed} MISMATCH(ES)'}")
+
+        # ---- everybody: the complete lists that follow from the everyone files ----
+        if standings is not None:
+            before = len(problems)
+            compared = 0
+            unread = 0
+            events = sorted(set(everybody) | {e for (e, k) in standings if k == kind})
+            for event_id in events:
+                standing = standings.get((event_id, kind), ((), (), ()))
+                if standing is None:
+                    unread += 1
+                    continue            # the file does not decode, and check_everyone() has said so
+                expected = ExpectedRanks(export, regions, standing)
+                waiting = set(expected.world)       # the people of the file whom the table has not mentioned yet
+                reported = {key for (e, key) in differs if e == event_id}
+                wrong, only_theirs = [], []
+                for person, best, world_rank, continent_rank, country_rank in zip(
+                        *everybody.get(event_id, ((), (), (), (), ()))):
+                    if person not in waiting:       # nobody the file knows, or a second row for the same person
+                        only_theirs.append(export.person_ids[person] if person >= 0 else strangers[-person - 1])
+                        continue
+                    waiting.discard(person)
+                    compared += 1
+                    mine = expected.row(person)
+                    same = WORLD in reported or (best == mine[0] and world_rank == mine[1])
+                    if check_regions and mine[2] and mine[2] not in reported:
+                        same = same and continent_rank == mine[3]
+                    if check_regions and which == "all" and mine[4] and mine[4] not in reported:
+                        same = same and country_rank == mine[5]
+                    if not same:
+                        wrong.append((export.person_ids[person], (best, world_rank, continent_rank, country_rank),
+                                      (mine[0], mine[1], mine[3], mine[5])))
+                only_mine = sorted(export.person_ids[person] for person in waiting)
+                if wrong or only_theirs or only_mine:
+                    problems.append(
+                        f"{event_id} {kind}, everybody: {len(wrong):,} row(s) of the WCA table differ from the "
+                        f"everyone file {sorted(wrong)[:3]} (person, then best / world / continent / country rank "
+                        f"there and here), {len(only_theirs):,} person(s) only in the WCA table "
+                        f"{sorted(only_theirs)[:5]}, {len(only_mine):,} only in the everyone file {only_mine[:5]}")
+            failed = len(problems) - before
+            log(f"checked everybody's {kind} bests against {table}: {compared:,} people in {len(events) - unread} event(s)"
+                + (f" ({unread} left out: the everyone file cannot be read)" if unread else "")
+                + f" - {'OK' if not failed else f'{failed} MISMATCH(ES)'}")
     return problems
+
+
+def check_people(export: Export, kept: dict, deeper: dict) -> list[str]:
+    """Everybody a ranking lists, in a standard or in a deeper file, must have a row in the persons table.
+
+    Without one a person would be shown under the name of their first result, and for somebody
+    without a current country the WCA's regional ranks cannot be compared: both sides leave them out.
+    The everyone files name nobody, so somebody who is in those only is worth a line in the log.
+    """
+    if not export.fallback_name:
+        return []
+    listed = set()      # person indexes
+    for rows_by_key in (kept, deeper):
+        for (event_id, _kind, _region), rows in rows_by_key.items():
+            person = export.rows[event_id].person
+            listed.update(person[row] for row in rows)
+    missing = sorted(pid for pid in (export.person_ids[p] for p in listed) if pid in export.fallback_name)
+    if not missing:
+        log(f"WARNING: the persons table lacks {len(export.fallback_name):,} of the people who have results; "
+            "none of them is in a ranking")
+        return []
+    return [f"the persons table lacks {len(missing):,} of the {len(listed):,} people in the rankings, e.g. "
+            f"{missing[:5]}: they would be shown under the name of their first result, and the WCA's regional "
+            "ranks cannot be compared for somebody without a current country"]
 
 
 def pick_day(rng: random.Random, ev: EventRows, rows: list[int], last_day: int) -> int:
@@ -1108,15 +1848,22 @@ def pick_day(rng: random.Random, ev: EventRows, rows: list[int], last_day: int) 
 
 
 def run_selftest(export: Export, regions: Regions, kept: dict, records: dict, top_n: int, samples: int,
-                 seed: int, last_day: int):
-    """Compare the pruned data against brute force on random (event, kind, region, day) samples.
+                 seed: int, last_day: int, deeper: dict | None = None, deep_n: int = 0,
+                 everyone: dict | None = None, countries: dict | None = None, competitions: tuple | None = None):
+    """Compare the data against brute force on random samples.
 
-    Returns (problems, reference): `reference` holds what the brute-force pass found, in the form
+    `samples` rankings of the standard size for random (event, kind, region, day) combinations and
+    the record holders of every region on a few days; with deeper files a fifth as many rankings
+    of a larger size; with everyone files the places and crossing days of selftest_lookups(); with
+    competition files (`competitions`: the sheets, the text of every file and the text of their
+    index) the psych sheets of selftest_sheets().
+
+    Returns (problems, reference): `reference` holds what the brute-force passes found, in the form
     fixtures_payload() needs to write the --fixtures file.
     """
     rng = random.Random(seed)
     problems = []
-    reference = {"rankings": [], "records": []}
+    reference = {"rankings": [], "records": [], "deepRankings": [], "places": [], "crossings": []}
     keys = sorted(kept)
     if not keys or samples <= 0:
         return problems, reference
@@ -1177,50 +1924,254 @@ def run_selftest(export: Export, regions: Regions, kept: dict, records: dict, to
                      for key, (value, holders) in sorted(truth.items())},
         })
     log(f"  self-test records {len(reference['records'])} day(s) ({len(problems)} problem(s) in total)")
+
+    # Rankings of a larger size, rebuilt from the rows of the deeper files. This part and the next
+    # draw from generators of their own: what a seed stands for in one part does not depend on how
+    # many random numbers the parts before it happened to use.
+    if deep_n:
+        rng = random.Random(f"{seed} deeper")
+        deeper = deeper or {}
+        with_file = [key for key in keys if key in deeper]
+        # The first one is the longest list there is: the world at the full size on the export
+        # date. After that the regions take turns, so that every seed tests each kind of them: a
+        # continent, a country that has a deeper file, the world again and a region without a
+        # deeper file - it has to serve the larger sizes from its standard file.
+        turns = ([key for key in with_file if regions.level(key[2]) == "continent"],
+                 [key for key in with_file if regions.level(key[2]) == "country"],
+                 [key for key in with_file if key[2] == WORLD] or world_keys,
+                 [key for key in keys if key not in deeper])
+        for number in range(1, max(2, samples // 5) + 1):
+            key = rng.choice(turns[2] if number == 1 else (turns[(number - 2) % 4] or with_file or keys))
+            event_id, kind, region = key
+            ev = export.rows[event_id]
+            values = ev.best if kind == "single" else ev.avg
+            rows = deeper.get(key) or kept[key]
+            # Four in ten have the full size M, some the smallest size the standard files do not
+            # serve (N + 1), the others any size in between.
+            roll = rng.random()
+            size = deep_n if number == 1 or roll < 0.4 else top_n + 1 if roll < 0.55 else rng.randint(top_n + 1, deep_n)
+            day = last_day if number == 1 else pick_day(rng, ev, rows, last_day)
+            members = None if region == WORLD else regions.members[region]
+            truth = brute_force_ranking(export, ev, values, day, size, members)
+            mine = ranking_from_kept(ev, rows, values, day, size)
+            want = identify(ev, truth)
+            got = identify(ev, mine)
+            if want != got:
+                diff_want = sorted(set(want) - set(got))[:3]
+                diff_got = sorted(set(got) - set(want))[:3]
+                problems.append(f"{event_id} {kind} {region} on {iso_day(day)}, top {size}: brute force has "
+                                f"{diff_want}, the rows of the deeper list give {diff_got} (rank, person, value, "
+                                "competition, result id)")
+            reference["deepRankings"].append((event_id, kind, region, day, size,
+                                              [(rank, row) for rank, _p, _v, row in truth]))
+        log(f"  self-test rankings of a larger size {len(reference['deepRankings'])} "
+            f"({len(problems)} problem(s) in total)")
+
+    if everyone:
+        problems += selftest_lookups(export, regions, kept, deeper or {}, everyone, countries or {}, samples, seed,
+                                     last_day, reference)
+        log(f"  self-test places {len(reference['places'])} and crossing days {len(reference['crossings'])} "
+            f"({len(problems)} problem(s) in total)")
+
+    if competitions is not None:
+        sheets, texts, index_text = competitions
+        without_average = {event_id for event_id in sheets.events if (event_id, "average", WORLD) not in kept}
+        sheet_problems, reference["sheets"] = selftest_sheets(export, sheets, texts, index_text, without_average,
+                                                              samples, seed)
+        problems += sheet_problems
+        log(f"  self-test psych sheets {len(reference['sheets'])}, and the events of every competition "
+            f"({len(problems)} problem(s) in total)")
+    return problems, reference
+
+
+def selftest_lookups(export: Export, regions: Regions, kept: dict, deeper: dict, everyone: dict, countries: dict,
+                     samples: int, seed: int, last_day: int, reference: dict) -> list[str]:
+    """The part of the self-test that looks things up in the everyone files.
+
+    For max(4, samples // 2) combinations of event, kind, region and day it asks for the place of
+    seven values, and for max(2, samples // 6) combinations of event, kind and region for the
+    crossing days of six; the world, the continents and the countries take turns. The values are
+    a mix: results that occur in the region (so that places are shared), their neighbours, one
+    better than everything the region ever saw and one worse.
+    The answers are read from the text of the files with the functions the page has as well, and
+    compared with a pass over all results. What brute force found is added to `reference`.
+    """
+    rng = random.Random(f"{seed} lookups")
+    problems = []
+    keys = sorted(key for key in kept if key[:2] in everyone)
+    world_keys = [key for key in keys if key[2] == WORLD]
+    if not world_keys:
+        return problems
+    # The regions take turns, so that every seed asks about each kind of them: the world, a
+    # continent (several countries, and people who count for it with more than one segment) and
+    # countries - each as likely as any other, so most of them small. A build without national
+    # or continental rankings asks about the next larger kind of region instead.
+    continent_keys = [key for key in keys if regions.level(key[2]) == "continent"] or world_keys
+    country_keys = [key for key in keys if regions.level(key[2]) == "country"] or continent_keys
+    turns = (world_keys, continent_keys, country_keys, country_keys)
+    plan = []           # (key, what to ask)
+    for number in range(max(4, samples // 2)):
+        if number < 2:  # the world on the first day of an event, and on the export date
+            plan.append((rng.choice(world_keys), "first day" if number == 0 else "last day"))
+        else:           # then a continent, two countries, the world, a continent ...
+            plan.append((rng.choice(turns[(number - 1) % 4]), "a day"))
+    for number in range(max(2, samples // 6)):
+        plan.append((rng.choice(turns[number % 4]), "crossings"))
+    # File after file, so that only one of them is held decoded at a time (the sort is stable:
+    # within a file the questions stay in the order they were drawn).
+    plan.sort(key=lambda item: item[0][:2])
+
+    def some_result(ev: EventRows, values: array.array, members: set | None, otherwise: int) -> int:
+        for _ in range(200):
+            row = rng.randrange(len(ev))
+            if values[row] > 0 and (members is None or ev.ctry[row] in members):
+                return values[row]
+        return otherwise
+
+    current, data = None, None
+    for key, what in plan:
+        event_id, kind, region = key
+        if key[:2] != current:
+            current = key[:2]
+            try:
+                data = prepare_everyone(json.loads(everyone[current].text))
+            except ValueError:
+                data = None             # check_everyone() has reported this file
+        if data is None:
+            continue
+        ev = export.rows[event_id]
+        values = ev.best if kind == "single" else ev.avg
+        rows = deeper.get(key) or kept[key]
+        members = None if region == WORLD else regions.members[region]
+        flags = members_of(data, countries, region)
+        lowest, highest = result_range(ev, values, members)
+        if what == "crossings":
+            near = values[rng.choice(rows)]         # a result that once stood high in the region
+            for value in (lowest, highest + 1, max(1, near - 1), near, near + 1,
+                          some_result(ev, values, members, near)):
+                truth = brute_force_crossings(ev, values, value, members)
+                mine = crossing_days(data, flags, value)
+                if mine != truth:
+                    where = next((i for i, (a, b) in enumerate(zip(mine, truth)) if a != b), min(len(mine), len(truth)))
+                    problems.append(f"{event_id} {kind} {region}: {len(truth):,} people were better than {value} at "
+                                    f"some time by brute force, {len(mine):,} by the everyone file; the lists of "
+                                    f"their first days differ from position {where} on")
+                reference["crossings"].append({"event": event_id, "type": kind, "region": region, "value": value,
+                                               "count": len(truth), "days": truth[:CROSSING_DAYS_SAVED]})
+            continue
+        day = ev.eday[rows[0]] if what == "first day" else last_day if what == "last day" else pick_day(rng, ev, rows, last_day)
+        ordered = sorted(brute_force_bests(ev, values, day, members).values())
+        # Two values people hold on that day (the more people share one, the likelier it is drawn)
+        # and the best of the day; before the first result of the region any value will do.
+        near, other = (rng.choice(ordered) if ordered else rng.randint(lowest, highest) for _ in range(2))
+        for value in (max(1, lowest - 1), highest + 1, max(1, near - 1), near, near + 1, other,
+                      ordered[0] if ordered else lowest):
+            better = bisect.bisect_left(ordered, value)
+            truth = (better, bisect.bisect_right(ordered, value) - better, len(ordered))
+            mine = place_of(data, flags, day, value)
+            if mine != truth:
+                problems.append(f"{event_id} {kind} {region} on {iso_day(day)}: for the value {value} brute force "
+                                f"counts {truth}, the everyone file gives {mine} (better, equal, everybody)")
+            reference["places"].append({"event": event_id, "type": kind, "region": region, "day": day,
+                                        "date": iso_day(day), "value": value, "better": truth[0], "equal": truth[1],
+                                        "total": truth[2]})
+    return problems
+
+
+def selftest_sheets(export: Export, sheets: psych_sheets.Sheets, texts: list, index_text: str, without_average: set,
+                    samples: int, seed: int) -> tuple[list[str], list]:
+    """The part of the self-test that puts psych sheets together a second time.
+
+    max(6, samples // 3) sheets - Sheets.samples() says which kinds take turns - are worked out
+    from nothing but the lines of the results table (psych_sheets.brute_force_sheets) and compared
+    with what the text of their competition files says. The same pass over the table tells which
+    events every competition has rows in; that is compared with the whole index.
+
+    Returns (problems, what brute force found, in the form of the --fixtures file): a sheet there
+    is {"competition", "event", "start", "rows"}, a row [WCA id, best single before the
+    competition, its world rank, best average, its world rank, place finished], ascending by WCA
+    id. "start" is the first day of the competition; the sheet looks back from the day before.
+    """
+    rng = random.Random(f"{seed} sheets")
+    retired = {event_id for event_id in sheets.events
+               if export.events.get(event_id, {}).get("rank", 10 ** 6) >= RETIRED_RANK}
+    wanted = sheets.samples(rng, max(6, samples // 3), retired, without_average)
+    dates = {comp_id: (export.comp_start[comp], export.comp_end[comp]) for comp_id, comp in export.comp_index.items()}
+    text, column = open_table(export.zf, "results")
+    with text:
+        truth, held = psych_sheets.brute_force_sheets(text, column, wanted, sheets.events, dates, export.round_rank)
+    position = {comp_id: k for k, comp_id in enumerate(sheets.ids())}
+
+    def competition_of(comp_id: str) -> psych_sheets.Competition:
+        return psych_sheets.prepare_competition(json.loads(texts[position[comp_id]]), SCHEMA_VERSION)
+
+    try:
+        index = psych_sheets.prepare_index(json.loads(index_text), SCHEMA_VERSION)
+        refused = {comp_id for ids in sheets.refused.values() for comp_id in ids}
+        problems = psych_sheets.differences(wanted, truth, held, index, competition_of, refused)
+    except ValueError as error:
+        # The check of the files has said what is wrong with the file; this says what follows from it.
+        problems = [f"the psych sheets of the self-test cannot be read from the competition files: {error}"]
+    reference = [{"competition": comp_id, "event": event_id, "start": dates[comp_id][0],
+                  "rows": [row[:6] for row in truth[(comp_id, event_id)]]} for comp_id, event_id in wanted]
     return problems, reference
 
 
 def reference_averages(export: Export, reference: dict) -> set[int]:
     """Result ids of the averages among the self-test's reference rows (their solves go into the fixtures)."""
-    return {export.rows[event_id].rid[row]
-            for event_id, kind, _region, _day, ranking in reference["rankings"] if kind == "average"
-            for _rank, row in ranking}
+    return {export.rows[sample[0]].rid[row]
+            for sample in reference["rankings"] + reference["deepRankings"] if sample[1] == "average"
+            for _rank, row in sample[-1]}
 
 
-def fixtures_payload(export: Export, reference: dict, attempts: dict, top_n: int, seed: int) -> dict:
+def fixtures_payload(export: Export, reference: dict, attempts: dict, top_n: int, seed: int, deep_n: int = 0) -> dict:
     """The --fixtures file: the brute-force answers of the self-test, for tests/check_engine.mjs.
 
     A ranking row is [rank, WCA id, value, competition id, country id, record marker, solves]. The
     marker is "" when the result carries none; solves are listed for the rows of an average ranking
-    and null for the rows of a single ranking, as in the data files.
+    and null for the rows of a single ranking, as in the data files. "deepRankings" are rankings
+    of a larger size, each with its size as "top"; "places" and "crossings" are what the lookup in
+    the everyone files has to answer (see selftest_lookups). "sheets" are psych sheets (see
+    selftest_sheets); the key is only there for a build with competition files.
     """
-    rankings = []
-    for event_id, kind, region, day, ranking in reference["rankings"]:
+    def rows_of(event_id: str, kind: str, ranking: list) -> list:
         ev = export.rows[event_id]
         values, marks = (ev.best, ev.rs) if kind == "single" else (ev.avg, ev.ra)
-        rankings.append({
-            "event": event_id,
-            "type": kind,
-            "region": region,
-            "day": day,
-            "date": iso_day(day),
-            "rows": [[rank, export.person_ids[ev.person[row]], values[row], export.comp_ids[ev.comp[row]],
-                      export.country_ids[ev.ctry[row]], export.markers[marks[row]],
-                      attempts.get(ev.rid[row], []) if kind == "average" else None]
-                     for rank, row in ranking],
-        })
-    return {"topN": top_n, "seed": seed, "rankings": rankings, "records": reference["records"]}
+        return [[rank, export.person_ids[ev.person[row]], values[row], export.comp_ids[ev.comp[row]],
+                 export.country_ids[ev.ctry[row]], export.markers[marks[row]],
+                 attempts.get(ev.rid[row], []) if kind == "average" else None]
+                for rank, row in ranking]
+
+    rankings = [{"event": event_id, "type": kind, "region": region, "day": day, "date": iso_day(day),
+                 "rows": rows_of(event_id, kind, ranking)}
+                for event_id, kind, region, day, ranking in reference["rankings"]]
+    deep_rankings = [{"event": event_id, "type": kind, "region": region, "day": day, "date": iso_day(day),
+                      "top": size, "rows": rows_of(event_id, kind, ranking)}
+                     for event_id, kind, region, day, size, ranking in reference["deepRankings"]]
+    payload = {"topN": top_n, "maxTopN": deep_n or top_n, "seed": seed, "rankings": rankings,
+               "records": reference["records"], "deepRankings": deep_rankings, "places": reference["places"],
+               "crossings": reference["crossings"]}
+    if "sheets" in reference:
+        payload["sheets"] = reference["sheets"]
+    return payload
 
 
 # --------------------------------------------------------------------------
 # Writing the site data
 # --------------------------------------------------------------------------
 
-def dump_json(path: str, payload) -> int:
-    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+def encode_json(payload) -> str:
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def dump_text(path: str, text: str) -> int:
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
     return len(text.encode("utf-8"))
+
+
+def dump_json(path: str, payload) -> int:
+    return dump_text(path, encode_json(payload))
 
 
 def patiently(action, *args):
@@ -1304,20 +2255,39 @@ class OutputFiles:
 
     def add(self, relative: str, payload) -> int:
         """Write one file under its temporary name; returns its size in bytes."""
+        return self.write(relative, dump_json, payload)
+
+    def add_text(self, relative: str, text: str) -> int:
+        """The same for a file whose JSON text is at hand already (the everyone and the competition files)."""
+        return self.write(relative, dump_text, text)
+
+    def write(self, relative: str, dump, content) -> int:
+        """Make room for one file of the build and write it with dump(temporary name, content).
+
+        Every file of a build comes through here, whatever its kind: a name this script does not
+        give its files is refused, and a file that cannot be written ends the run with one line.
+        """
         if not GENERATED_FILE.fullmatch(relative):
-            raise SystemExit(f"Refusing to write '{relative}': this script only writes meta.json, manifest.json "
-                             "and <event>/<region>.json, with event ids made of digits and lower-case letters. "
-                             "The export may have changed.")
+            raise SystemExit(f"Refusing to write '{relative}': this script only writes meta.json, manifest.json, "
+                             "<event>/<region>.json, <event>/<region>.deep.json, <event>/everyone.<kind>.json and "
+                             "competitions/<id>.json, with event ids made of digits and lower-case letters and "
+                             "competition ids made of ASCII letters and digits. The export may have changed.")
         path = os.path.join(self.out_dir, *relative.split("/"))
         if os.path.lexists(path) and not os.path.isfile(path):
-            raise SystemExit(f"Cannot write {path}: something that is not a file is in the way")
-        for folder in (self.out_dir, os.path.dirname(path)):
-            if not os.path.isdir(folder):
-                os.makedirs(folder)
-                self.new_folders.append(folder)
-        self.waiting.append((path + ".tmp", path))
-        self.written.add(relative)
-        return dump_json(path + ".tmp", payload)
+            raise SystemExit(f"Cannot write {path}: something that is not a file is in the way. "
+                             f"Nothing was changed in {self.out_dir}.")
+        try:
+            for folder in (self.out_dir, os.path.dirname(path)):
+                if not os.path.isdir(folder):
+                    os.makedirs(folder)
+                    self.new_folders.append(folder)
+            self.waiting.append((path + ".tmp", path))
+            self.written.add(relative)
+            return dump(path + ".tmp", content)
+        except OSError as error:
+            # A file where a folder belongs, a folder called <name>.tmp, a full disk ... No file has been
+            # swapped in yet, and leaving the `with` block removes the temporary ones.
+            raise SystemExit(f"Cannot write {path}: {error}. Nothing was changed in {self.out_dir}.")
 
     def commit(self) -> None:
         """Swap every file in. The caller adds meta.json and manifest.json last, so they are replaced last.
@@ -1338,16 +2308,23 @@ class OutputFiles:
                 replace_file(temporary, path)
                 undo.append((path, previous))
                 self.waiting.popleft()
-        except BaseException:
-            self.roll_back(undo)
+        except BaseException as error:
+            restored = self.roll_back(undo)
+            if isinstance(error, OSError):      # a file that stays in use or is write-protected, something in the way
+                raise SystemExit(f"Cannot replace {self.waiting[0][1]}: {error}. " + (
+                    f"Nothing was changed in {self.out_dir}." if restored else
+                    f"{self.out_dir} now holds files of two builds: run the build again."))
             raise
         finally:
             for previous in kept:       # no longer needed, one way or the other; what resists, the next run removes
                 remove_quietly(previous)
         self.new_folders.clear()
 
-    def roll_back(self, undo: list) -> None:
-        """Give the files commit() has already replaced their previous version back, the last one first."""
+    def roll_back(self, undo: list) -> bool:
+        """Give the files commit() has already replaced their previous version back, the last one first.
+
+        Returns whether that worked for all of them.
+        """
         total = len(undo)
         try:
             while undo:
@@ -1367,6 +2344,7 @@ class OutputFiles:
                 log(f"NOTE: stopped while replacing the files in {self.out_dir}; "
                     + (f"the {total} already replaced were put back, so" if total else "none had been replaced yet, so")
                     + " the folder is as it was before this run.")
+        return not undo
 
     def discard(self) -> None:
         """Remove what a failed run would leave behind: temporary files and the still empty folders it made."""
@@ -1444,11 +2422,23 @@ def previous_files(out_dir: str) -> list[str]:
 def is_own_file(path: str, relative: str) -> bool:
     """True when the file begins the way this script begins the file of that name.
 
-    build_file() starts <event>/<region>.json with {"schema":2,"event":"<event>","region":"<region>",
-    and the first version of the script started <event>.json with {"schema":1,"event":"<event>",
+    build_file() starts <event>/<region>.json and <event>/<region>.deep.json with
+    {"schema":2,"event":"<event>","region":"<region>", encode_everyone() starts
+    <event>/everyone.<kind>.json with {"schema":2,"event":"<event>","kind":"<kind>", the competition
+    files (scripts/psych_sheets.py) start with {"schema":2,"id":"<competition id>", and their index
+    with {"schema":2,"events":[ and the first version of the script started <event>.json with
+    {"schema":1,"event":"<event>",
     """
     event, _slash, name = relative[:-len(".json")].rpartition("/")
-    start = f'"event":"{event}","region":"{name}",' if event else f'"event":"{name}",'
+    if not event:
+        start = f'"event":"{name}",'
+    elif event == psych_sheets.FOLDER:
+        start = '"events":[' if name == psych_sheets.INDEX_NAME else f'"id":"{name}",'
+    elif name.startswith("everyone."):
+        start = f'"event":"{event}","kind":"{name[len("everyone."):]}",'
+    else:
+        region = name[:-len(".deep")] if name.endswith(".deep") else name
+        start = f'"event":"{event}","region":"{region}",'
     try:
         with open(path, "rb") as handle:
             head = handle.read(200).decode("utf-8", "replace")
@@ -1546,11 +2536,45 @@ def remove_leftover_temporaries(out_dir: str, names) -> None:
                 remove_quietly(os.path.join(path, entry))
 
 
+def build_size(kept: dict, deeper: dict, records: dict, everyone: dict | None, top_n: int, deep_n: int,
+               levels: str, sheets: psych_sheets.Sheets | None = None) -> dict:
+    """How big this build is, in the numbers read_previous_meta() takes from an earlier meta.json.
+
+    `everyone` is None for a build without everyone files (--no-everyone), `deep_n` is 0 for one
+    without deeper files (--deep 0): "everyone" and "maxTopN" say so, because a number that is zero
+    by choice is another thing than one that has shrunk to zero. `sheets` is None for a build
+    without competition files (--no-competitions), and so are its two numbers then.
+    """
+    return {
+        "events": len({event_id for event_id, _kind, _region in kept}),
+        "keptRows": sum(len(rows) for (_event_id, _kind, region), rows in kept.items() if region == WORLD),
+        "regionRows": sum(len(rows) for rows in kept.values()),
+        # The files every build has: one per event and region, one per event that has records, and
+        # meta.json. The deeper, the everyone and the competition files come on top of these
+        # ("totals.files" of meta.json counts them all); what they hold is compared by other numbers.
+        "files": (len({(event_id, region) for event_id, _kind, region in kept})
+                  + len({event_id for event_id, _kind in records}) + 1),
+        "deepRows": sum(len(rows) for rows in deeper.values()),
+        "everyoneRows": sum(item.rows for item in (everyone or {}).values()),
+        "everyone": everyone is not None,
+        "competitions": None if sheets is None else sheets.count,
+        "competitionEntries": None if sheets is None else sheets.entries,
+        "topN": top_n,
+        "maxTopN": deep_n or top_n,
+        "regionLevels": levels,
+    }
+
+
 def read_previous_meta(path: str) -> dict | None:
-    """The size of an earlier build, taken from its meta.json: {"events": n, "keptRows": n, "topN": n}.
+    """The size of an earlier build, taken from its meta.json: the numbers of build_size().
 
     The file only serves a plausibility check and is not trusted: whatever is wrong with it means
-    "no comparison" (None, with a note in the log), never a crash.
+    "no comparison" (None, with a note in the log), never a crash. A file that lacks only some of
+    the further numbers - those for all regions together ("regionRows", "files", "regionLevels"),
+    those of the deeper files ("maxTopN", "deepRows"), of the everyone files ("everyoneRows") or of
+    the competition files ("competitions", "competitionEntries") - has None in their place;
+    shrunk_against() then compares the others. The meta.json of a build by an earlier version of
+    this script, which knew none of these files, is such a file.
     """
     def count(value):
         return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
@@ -1563,30 +2587,109 @@ def read_previous_meta(path: str) -> dict | None:
         return None
     if not isinstance(meta, dict):
         meta = {}
-    events, totals = meta.get("events"), meta.get("totals")
+    events, totals, levels = meta.get("events"), meta.get("totals"), meta.get("regionLevels")
+    if not isinstance(totals, dict):
+        totals = {}
     size = {
         "events": len(events) if isinstance(events, list) else None,
-        "keptRows": count(totals.get("keptRows")) if isinstance(totals, dict) else None,
+        "keptRows": count(totals.get("keptRows")),
         "topN": count(meta.get("topN")),
     }
     if None in size.values():
         log(f"NOTE: {path} does not look like a meta.json of this script; this build is not compared with "
             "the previous one")
         return None
+    size["regionRows"] = count(totals.get("regionRows"))
+    block = meta.get("competitions")
+    if not isinstance(block, dict):
+        block = {}
+    size["competitions"] = count(block.get("count"))
+    size["competitionEntries"] = count(block.get("entries"))
+    # "totals.files" counts every file of that build. Compared are the files every build has (see
+    # build_size), so the deeper and the everyone files its events announce are taken off again,
+    # and so are the competition files with their index.
+    files = count(totals.get("files"))
+    further = sum(len(event[key]) for event in events if isinstance(event, dict)
+                  for key in ("deep", "everyone") if isinstance(event.get(key), dict))
+    if size["competitions"] is not None:
+        further += size["competitions"] + 1
+    size["files"] = files - further if files is not None and files >= further else None
+    size["regionLevels"] = levels if isinstance(levels, str) and levels in ("all", "continents", "world") else None
+    size["maxTopN"] = count(meta.get("maxTopN"))
+    size["deepRows"] = count(totals.get("deepRows"))
+    size["everyoneRows"] = count(totals.get("everyoneRows"))
     return size
 
 
-def shrunk_against(previous: dict, events: int, kept_rows: int, top_n: int) -> list[str]:
-    """What this build has over MAX_SHRINK_PERCENT less of than the previous one (see read_previous_meta)."""
+def shrunk_against(previous: dict, size: dict) -> list[str]:
+    """What this build has over MAX_SHRINK_PERCENT less of than the previous one.
+
+    `size` is what build_size() says about this build, `previous` what read_previous_meta() found
+    out about the other one. A number is only compared with one that means the same:
+      * the events always;
+      * the world's rows between two builds of the same top N;
+      * the rows and the files of all regions together if the two were also built for the same
+        regions (--regions) - a lost continent or country shows there, the world's numbers do not
+        change with it. The files are those every build has: deeper, everyone and competition
+        files are counted on neither side, so that a build with them can follow one without and
+        the other way round;
+      * the rows of the deeper files if, on top of that, both builds have such files for the same
+        top M (--deep);
+      * the entries of the everyone files whenever both builds have such files. They depend on
+        neither the size of the lists nor the regions, and no other number follows the results
+        table as closely: everybody's first result is an entry, whatever place it took;
+      * the competition files and the entries on their sheets whenever both builds have such
+        files. They depend on no option either, and they follow what the rankings never see: the
+        rows without a successful result, and the competitions table.
+    Where the previous build had no deeper, no everyone or no competition files, or this one is
+    made without them (--deep 0, --no-everyone, --no-competitions), there is nothing of that kind
+    to compare.
+    """
+    def less(key: str) -> bool:
+        return size[key] * 100 < previous[key] * (100 - MAX_SHRINK_PERCENT)
+
     out = []
-    floor = 100 - MAX_SHRINK_PERCENT
-    if events * 100 < previous["events"] * floor:
-        out.append(f"{events} event(s), the previous build had {previous['events']}")
-    if previous["topN"] != top_n:
-        log(f"NOTE: the previous build was a top {previous['topN']}, this one is a top {top_n}; "
-            "their numbers of rows are not compared")
-    elif kept_rows * 100 < previous["keptRows"] * floor:
-        out.append(f"{kept_rows:,} world ranking rows, the previous build had {previous['keptRows']:,}")
+    if less("events"):
+        out.append(f"{size['events']} event(s), the previous build had {previous['events']}")
+    if previous["topN"] != size["topN"]:
+        log(f"NOTE: the previous build was a top {previous['topN']}, this one is a top {size['topN']}; "
+            "their numbers of rows and files are not compared")
+    else:
+        if less("keptRows"):
+            out.append(f"{size['keptRows']:,} world ranking rows, the previous build had {previous['keptRows']:,}")
+        if None in (previous["regionRows"], previous["files"], previous["regionLevels"]):
+            log("NOTE: the previous build does not say how many ranking rows and files it had for all regions "
+                "together; those numbers are not compared")
+        elif previous["regionLevels"] != size["regionLevels"]:
+            log(f"NOTE: the previous build was made with --regions {previous['regionLevels']}, this one with "
+                f"--regions {size['regionLevels']}; their numbers of rows and files for all regions together are "
+                "not compared")
+        else:
+            if less("regionRows"):
+                out.append(f"{size['regionRows']:,} ranking rows for all regions together, the previous build had "
+                           f"{previous['regionRows']:,}")
+            if less("files"):
+                out.append(f"{size['files']:,} files, the previous build had {previous['files']:,} (not counting "
+                           "deeper, everyone and competition files)")
+            # The previous build had deeper files if it says for which top M and with how many rows,
+            # and this one has some if its --deep says so.
+            if previous["deepRows"] and (previous["maxTopN"] or 0) > previous["topN"] and size["maxTopN"] > size["topN"]:
+                if previous["maxTopN"] != size["maxTopN"]:
+                    log(f"NOTE: the deeper files of the previous build were made for the top {previous['maxTopN']}, "
+                        f"those of this one are for the top {size['maxTopN']}; their numbers of rows are not compared")
+                elif less("deepRows"):
+                    out.append(f"{size['deepRows']:,} rows in the deeper files, the previous build had "
+                               f"{previous['deepRows']:,}")
+    if previous["everyoneRows"] and size["everyone"] and less("everyoneRows"):
+        out.append(f"{size['everyoneRows']:,} entries in the everyone files, the previous build had "
+                   f"{previous['everyoneRows']:,}")
+    if previous["competitions"] is not None and size["competitions"] is not None:
+        if less("competitions"):
+            out.append(f"{size['competitions']:,} competition files, the previous build had "
+                       f"{previous['competitions']:,}")
+        if previous["competitionEntries"] is not None and less("competitionEntries"):
+            out.append(f"{size['competitionEntries']:,} entries on the sheets of the competition files, the previous "
+                       f"build had {previous['competitionEntries']:,}")
     return out
 
 
@@ -1597,13 +2700,70 @@ def pending_competitions(export: Export, last_day: int) -> dict | None:
     PENDING_WINDOW days up to and including `last_day`. From the earliest of those end days on the
     rankings are provisional: they change once the results arrive. Older competitions without
     results rarely get any, and competitions that end after `last_day` do not matter yet.
+
+    "days" lists [end day, competitions that ended on it] in ascending order: the page counts from
+    it how many results were still missing on the day it shows.
     """
     days = [export.comp_end[index] for comp_id, index in export.comp_index.items()
             if last_day - PENDING_WINDOW <= export.comp_end[index] <= last_day
             and not export.comp_cancelled[index] and comp_id not in export.result_comps]
     if not days:
         return None
-    return {"competitions": len(days), "fromDay": min(days), "toDay": max(days)}
+    per_day = collections.Counter(days)
+    return {"competitions": len(days), "fromDay": min(days), "toDay": max(days),
+            "days": [[day, per_day[day]] for day in sorted(per_day)]}
+
+
+def competition_sheets(export: Export, events: list) -> psych_sheets.Sheets:
+    """The psych sheets of every competition, made of the rows the loader set aside (see scripts/psych_sheets.py).
+
+    `events` are the events of the site, in its order: only they have sheets.
+    """
+    sheets = psych_sheets.Sheets(export.taking_part, events, export.comp_ids, export.comp_start, export.comp_end,
+                                 export.round_rank, export.person_index)
+    export.taking_part = None           # seven million rows that nothing else needs
+    for position, event_id in enumerate(events):
+        ev = export.rows[event_id]
+        sheets.rank_event(position, ev.person, ev.eday, ev.best, ev.avg)
+    log(f"psych sheets: {sheets.blocks:,} at the {sheets.count:,} competitions that have results, with "
+        f"{sheets.entries:,} entries on them")
+    if sheets.mixed:
+        examples = ", ".join(f"{person_id} at {comp_id} ({' / '.join(found)})"
+                             for comp_id, person_id, found in sheets.mixed[:5])
+        log(f"NOTE: {len(sheets.mixed)} time(s) the rows of one person at one competition name more than one "
+            f"country: {examples}. The file of the competition has the first of them")
+    if sheets.other_events:
+        log(f"NOTE: {sum(sheets.other_events.values()):,} result row(s) are on no sheet: nobody has a successful "
+            f"result in {sorted(sheets.other_events)[:5]} yet, so the site does not have such an event")
+    return sheets
+
+
+def competition_problems(export: Export, sheets: psych_sheets.Sheets) -> list[str]:
+    """What the export lacks for the competition files; every entry is a failed check (see Sheets.problems)."""
+    country_names = {country_id: info[0] for country_id, info in export.countries.items()}
+    return sheets.problems(export.comp_countries, country_names, export.current_name, export.comp_undated)
+
+
+def competition_files(export: Export, sheets: psych_sheets.Sheets) -> tuple[list, str, list[str]]:
+    """Encode the competition files: (the text of every file in the order of the index, the text of the index, problems).
+
+    The texts are read back and checked as soon as they exist (psych_sheets.check_files): every
+    entry of `problems` is a failed check.
+    """
+    country_names = {country_id: info[0] for country_id, info in export.countries.items()}
+    tables = (export.comp_names, export.comp_cities, export.comp_countries)
+
+    def name_of(person_id: str) -> str:
+        # The name the other files give that person; for somebody the persons table lacks, the name
+        # of a result - and such a person may have no successful one.
+        return (export.current_name.get(person_id) or export.fallback_name.get(person_id)
+                or unescape_tsv(sheets.result_names.get(person_id, "")) or person_id)
+
+    texts = [encode_json(sheets.file(k, SCHEMA_VERSION, *tables, country_names, name_of)) for k in range(sheets.count)]
+    index_text = encode_json(sheets.index(SCHEMA_VERSION, *tables, country_names))
+    problems = psych_sheets.check_files(SCHEMA_VERSION, sheets.events, index_text, texts, sheets.expected(*tables),
+                                        (sheets.count, sheets.entries, sheets.people))
+    return texts, index_text, problems
 
 
 def report(problems: list[str]) -> None:
@@ -1628,17 +2788,33 @@ def main(argv: list[str] | None = None) -> int:
                         help="output directory (default: ./data); use one that is reserved for this data")
     parser.add_argument("--cache", default=os.path.join(root, ".cache"),
                         help="where downloaded exports are kept (default: ./.cache)")
-    parser.add_argument("--top", type=int, default=100, help="size of the rankings to support (default: 100)")
+    parser.add_argument("--top", type=int, default=100, metavar="N",
+                        help="size of the rankings in the standard files (default: 100)")
+    parser.add_argument("--deep", type=int, default=1000, metavar="M",
+                        help="largest ranking the data supports (default: 1000): a region whose top M holds more "
+                             "results than its top N gets a second, deeper file for the longer lists; 0 builds "
+                             "without those files, any other value has to be larger than --top")
+    parser.add_argument("--no-everyone", action="store_true",
+                        help="do not write the everyone files (every improvement of everybody's personal best, "
+                             "without names: what the place of any result on any day is worked out from)")
+    parser.add_argument("--no-competitions", action="store_true",
+                        help="do not write the competition files (who took part in every competition, with the "
+                             "bests and world ranks they had on the day before it began: the psych sheets of "
+                             "the time)")
     parser.add_argument("--regions", choices=("all", "continents", "world"), default="all",
                         help="which rankings to build: world + continents + countries (default), "
                              "world + continents, or the world only")
     parser.add_argument("--selftest", type=int, default=0, metavar="N",
-                        help="brute-force check N random event/region/date combinations (slow but thorough)")
+                        help="brute-force check N random event/region/date combinations (slow but thorough); "
+                             "with the deeper files also N/5 rankings of a larger size (at least 2), with the "
+                             "everyone files also the places of 7 results on each of N/2 region/date combinations "
+                             "(at least 4) and the days on which 6 results were overtaken in each of N/6 regions "
+                             "(at least 2), with the competition files also N/3 psych sheets (at least 6)")
     parser.add_argument("--seed", type=int, default=None,
                         help="random seed of --selftest (default: today's date in UTC as YYYYMMDD, so that a "
                              "daily build tests other days every time; the seed in use is printed)")
     parser.add_argument("--fixtures", metavar="FILE",
-                        help="write the --selftest reference rankings to FILE (input of tests/check_engine.mjs)")
+                        help="write what --selftest found by brute force to FILE (input of tests/check_engine.mjs)")
     parser.add_argument("--skip-verify", action="store_true",
                         help="do not compare the result with the WCA's ranks tables")
     parser.add_argument("--allow-mismatch", action="store_true",
@@ -1647,11 +2823,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="meta.json of the previous build, to notice a build that shrank "
                              "(default: the meta.json already in the output directory, if there is one)")
     parser.add_argument("--allow-shrink", action="store_true",
-                        help=f"write the data even if it has over {MAX_SHRINK_PERCENT} %% fewer events or world "
-                             "ranking rows than the previous build")
+                        help=f"write the data even if it has over {MAX_SHRINK_PERCENT} %% fewer events, ranking "
+                             "rows, files, entries in the everyone files, competition files or entries on their "
+                             "sheets than the previous build")
     args = parser.parse_args(argv)
     if args.top < 1:
         parser.error("--top must be at least 1")
+    if args.deep != 0 and args.deep <= args.top:
+        parser.error(f"--deep has to be larger than --top (got --deep {args.deep} and --top {args.top}; --deep is "
+                     "1000 unless given): the deeper files are there for rankings longer than the standard "
+                     "ones. --deep 0 builds without them")
     if args.fixtures and args.selftest <= 0:
         parser.error("--fixtures needs --selftest N")
     if args.previous_meta and not os.path.isfile(args.previous_meta):
@@ -1662,7 +2843,7 @@ def main(argv: list[str] | None = None) -> int:
     zip_path = args.zip or download_export(args.cache)
     log(f"Reading {zip_path}")
     with zipfile.ZipFile(zip_path) as zf, OutputFiles(args.out) as files:
-        export = Export(zf)
+        export = Export(zf, not args.no_competitions)
         regions = Regions(export)
 
         export_dt = parse_export_date(str(export.metadata.get("export_date", "")))
@@ -1672,17 +2853,30 @@ def main(argv: list[str] | None = None) -> int:
         export_day = export_dt.date().toordinal() - EPOCH_ORDINAL
         last_day = max(export_day, export.last_result_day)
         event_order = sorted(export.rows, key=lambda e: (export.events.get(e, {}).get("rank", 10 ** 6), e))
+        if psych_sheets.FOLDER in export.rows:
+            raise SystemExit(f"The export has an event with the id '{psych_sheets.FOLDER}'. That is the name of the "
+                             "folder of the competition files, so this script cannot build such an event. "
+                             "The export may have changed.")
 
         # ---- sweep every event and region --------------------------------
-        kept = {}           # (event, "single"|"average", region key) -> [row, ...] chronological
+        kept = {}           # (event, "single"|"average", region key) -> [row, ...] chronological: the standard files
+        deeper = {}         # the same for the list size of --deep, only for the regions that get a deeper file
         records = {}        # (event, kind) -> [row, ...] every national record row, chronological
+        everyone = {}       # (event, kind) -> Everyone
         for event_id in event_order:
             ev = export.rows[event_id]
-            by_region = regions.split(ev, chronological_order(ev), args.regions)
+            order = chronological_order(ev)
+            by_region = regions.split(ev, order, args.regions)
             counts = {}
+            longer = {}     # (kind, region) -> the rows of the top M of that region
             for kind, values in (("single", ev.best), ("average", ev.avg)):
                 national = []
                 for region, rows in by_region.items():
+                    if args.deep:
+                        # Whoever is in the top N of a day is in its top M as well: the rows of the
+                        # shorter list are among those of the longer one, so the second sweep only
+                        # has to look at these.
+                        rows = longer[(kind, region)] = sweep(export, ev, rows, values, args.deep)
                     rows = sweep(export, ev, rows, values, args.top)
                     if not rows:
                         continue
@@ -1695,16 +2889,57 @@ def main(argv: list[str] | None = None) -> int:
                     person_ids = export.person_ids
                     national.sort(key=lambda row, v=values: (ev.eday[row], v[row], person_ids[ev.person[row]]))
                     records[(event_id, kind)] = national
-            del by_region
+                if not args.no_everyone:
+                    segments = personal_bests(ev, order, values)
+                    if segments:
+                        everyone[(event_id, kind)] = encode_everyone(export, event_id, kind, segments)
+            # A region gets a deeper file when its longer list has more rows than the standard one,
+            # be it for one kind only. Everywhere else the standard file holds every row already.
+            deep_files = 0
+            for region in by_region:
+                if any(len(longer.get((kind, region), ())) > len(kept.get((event_id, kind, region), ()))
+                       for kind in KINDS):
+                    deep_files += 1
+                    for kind in KINDS:
+                        if longer.get((kind, region)):
+                            deeper[(event_id, kind, region)] = longer[(kind, region)]
+                            level = (kind, "deeper " + regions.level(region))
+                            counts[level] = counts.get(level, 0) + len(longer[(kind, region)])
+            del by_region, order, longer
             log(f"{event_id:>7}: {len(ev):>9,} results -> " + "   ".join(
                 f"{kind} {counts.get((kind, 'world'), 0):>5,} / {counts.get((kind, 'continent'), 0):>6,} / "
-                f"{counts.get((kind, 'country'), 0):>7,}" for kind in ("single", "average"))
+                f"{counts.get((kind, 'country'), 0):>7,}" for kind in KINDS)
                 + "   (world / continents / countries)")
+            more = []
+            if deep_files:
+                more.append(f"{deep_files} deeper file(s) for the top {args.deep} with " + "   ".join(
+                    f"{kind} {counts.get((kind, 'deeper world'), 0):,} / {counts.get((kind, 'deeper continent'), 0):,}"
+                    f" / {counts.get((kind, 'deeper country'), 0):,}" for kind in KINDS))
+            if any((event_id, kind) in everyone for kind in KINDS):
+                more.append("everybody's improvements: " + ", ".join(
+                    f"{kind} {everyone[(event_id, kind)].rows:,} of {everyone[(event_id, kind)].people:,} people"
+                    for kind in KINDS if (event_id, kind) in everyone))
+            if more:
+                log(f"{'':>9}" + ";   ".join(more))
+
+        # ---- the psych sheets of every competition -------------------------
+        # The events of the site are those with a ranking row, as meta.json is going to list them.
+        sheets = None
+        if export.taking_part is not None:
+            with_rows = {event_id for event_id, _kind, _region in kept}
+            sheets = competition_sheets(export, [event_id for event_id in event_order if event_id in with_rows])
+
+        # What the loaders found wrong with the export. Every entry is a failed check; --skip-verify
+        # does not turn these off.
+        problems = export.problems + regions.problems + check_people(export, kept, deeper)
+        if sheets is not None:
+            problems += competition_problems(export, sheets)
 
         # ---- is there anything to publish, and is it as much as last time? ----
-        world_rows = sum(len(rows) for (_e, _k, region), rows in kept.items() if region == WORLD)
-        event_count = len({event_id for event_id, _kind, _region in kept})
-        if not event_count or not world_rows:
+        size = build_size(kept, deeper, records, None if args.no_everyone else everyone, args.top, args.deep,
+                          args.regions, sheets)
+        if not size["events"] or not size["keptRows"]:
+            report(problems)
             log("Nothing was written: this export yields no event and no ranking row, and an empty build "
                 "is never written (there is no option to force it).")
             return 1
@@ -1712,24 +2947,56 @@ def main(argv: list[str] | None = None) -> int:
         if os.path.isfile(previous_meta):
             previous = read_previous_meta(previous_meta)
             if previous is not None:
-                shrunk = shrunk_against(previous, event_count, world_rows, args.top)
+                shrunk = shrunk_against(previous, size)
         for line in shrunk:
             log(f"SMALLER THAN THE PREVIOUS BUILD ({previous_meta}): {line}")
         if shrunk and not args.allow_shrink:
+            report(problems)
             log(f"Nothing was written because this build is over {MAX_SHRINK_PERCENT} % smaller than the "
                 "previous one (use --allow-shrink if that is expected).")
             return 1
 
+        # country id -> [name, region key (its ISO code, "" when it has no ranking of its own), continent key]
+        # for every country that occurs in a file of this build, the competition files aside. The page
+        # tells from it which countries belong to a region, so the self-test below reads it the same way.
+        # A country that only a competition file names is left out, so that this list is the same with
+        # and without --no-competitions. In a build with all its files that is a country nobody has a
+        # successful result for (somebody stood for it with failed attempts only) or the WCA's id for a
+        # competition in several countries at once: neither belongs to a ranking. The index of the
+        # competition files brings the names of the countries the competitions took place in itself.
+        used_countries ={country_id for item in everyone.values() for country_id in item.countries}
+        for rows_by_key in (kept, deeper):
+            for (event_id, _kind, _region), rows in rows_by_key.items():
+                ctry = export.rows[event_id].ctry
+                used_countries.update(export.country_ids[country] for country in {ctry[row] for row in rows})
+        countries = {}
+        for cid in sorted(used_countries):
+            index = export.country_index[cid]
+            countries[cid] = [export.countries.get(cid, [cid])[0], regions.country_key[index] or "",
+                              regions.country_continent[index] or ""]
+
         # ---- checks -----------------------------------------------------
-        problems = list(export.problems)
+        competition_texts, index_text = [], ""
+        if sheets is not None:
+            log(f"Encoding and checking the {sheets.count:,} competition files and their index")
+            competition_texts, index_text, file_problems = competition_files(export, sheets)
+            problems += file_problems
+        standings = None
+        if everyone:
+            log(f"Checking the {len(everyone)} everyone files against the ranking files")
+            everyone_problems, standings = check_everyone(export, kept, deeper, everyone)
+            problems += everyone_problems
         if not args.skip_verify:
-            problems += verify_against_wca_ranks(export, regions, kept, args.top, args.regions)
+            problems += verify_against_wca_ranks(export, regions, kept, args.top, args.regions, deeper, args.deep,
+                                                 standings)
+        del standings
         reference = None
         if args.selftest > 0:
             log(f"Brute-force self-test on {args.selftest} random event/region/date combinations "
                 f"(seed {seed}; --seed {seed} repeats exactly these)")
-            selftest_problems, reference = run_selftest(export, regions, kept, records, args.top, args.selftest,
-                                                        seed, last_day)
+            selftest_problems, reference = run_selftest(
+                export, regions, kept, records, args.top, args.selftest, seed, last_day, deeper, args.deep, everyone,
+                countries, None if sheets is None else (sheets, competition_texts, index_text))
             problems += selftest_problems
         report(problems)
         if problems and not args.allow_mismatch:
@@ -1738,13 +3005,15 @@ def main(argv: list[str] | None = None) -> int:
 
         # ---- attempts of the kept averages ------------------------------
         # Loaded and checked BEFORE the first file is written: averages without their solves are a
-        # failed check like any other. The reference rows of the self-test get their solves here too.
+        # failed check like any other. One pass over the table serves the standard files, the deeper
+        # files and the reference rows of the self-test.
         expected_solves = {}    # result id of every kept average -> solves the format of its round asks for
-        for (event_id, kind, _region), rows in kept.items():
-            if kind == "average":
-                ev = export.rows[event_id]
-                for row in rows:
-                    expected_solves[ev.rid[row]] = ev.solves[row]
+        for rows_by_key in (kept, deeper):
+            for (event_id, kind, _region), rows in rows_by_key.items():
+                if kind == "average":
+                    ev = export.rows[event_id]
+                    for row in rows:
+                        expected_solves[ev.rid[row]] = ev.solves[row]
         log(f"Looking up the solves of {len(expected_solves):,} averages")
         wanted = set(expected_solves)
         if reference is not None:
@@ -1760,12 +3029,15 @@ def main(argv: list[str] | None = None) -> int:
         # ---- write ------------------------------------------------------
         # Everything goes to temporary files first (see OutputFiles); they are swapped in further down.
         before = previous_files(args.out)
-        total_bytes = 0
+        sizes = {name: [0, 0] for name in ("standard", "deeper", "records", "everyone", "competitions")}  # [files, bytes]
+
+        def count(name: str, file_bytes: int) -> int:
+            sizes[name][0] += 1
+            sizes[name][1] += file_bytes
+            return file_bytes
 
         events_meta = []
         first_day = None
-        used_countries = set()
-        region_rows = 0
         for event_id in event_order:
             ev = export.rows[event_id]
             region_keys = sorted({region for (e, _kind, region) in kept if e == event_id},
@@ -1774,28 +3046,36 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             info = export.events.get(event_id, {"name": event_id, "format": "time", "rank": 10 ** 6})
             event_regions = {}
+            event_deep = {}
+            event_everyone = {}
             summary = {"single": None, "average": None}
             event_bytes = 0
             for region in region_keys:
-                rows_by_kind = {kind: kept.get((event_id, kind, region)) for kind in ("single", "average")}
-                event_bytes += files.add(f"{event_id}/{region}.json",
-                                         build_file(export, event_id, region, rows_by_kind, attempts))
-                event_regions[region] = [len(rows_by_kind[kind] or []) for kind in ("single", "average")]
-                for rows in rows_by_kind.values():
-                    if rows:
-                        region_rows += len(rows)
-                        used_countries.update(export.country_ids[ev.ctry[row]] for row in rows)
+                rows_by_kind = {kind: kept.get((event_id, kind, region)) for kind in KINDS}
+                event_bytes += count("standard", files.add(f"{event_id}/{region}.json",
+                                                           build_file(export, event_id, region, rows_by_kind, attempts)))
+                event_regions[region] = [len(rows_by_kind[kind] or []) for kind in KINDS]
                 if region == WORLD:
                     for kind, rows in rows_by_kind.items():
                         if rows:
                             summary[kind] = {"rows": len(rows), "firstDay": ev.eday[rows[0]], "lastDay": ev.eday[rows[-1]]}
                             first_day = ev.eday[rows[0]] if first_day is None else min(first_day, ev.eday[rows[0]])
-            record_rows_by_kind = {kind: records.get((event_id, kind)) for kind in ("single", "average")}
+                rows_by_kind = {kind: deeper.get((event_id, kind, region)) for kind in KINDS}
+                if any(rows_by_kind.values()):
+                    event_bytes += count("deeper", files.add(f"{event_id}/{region}.deep.json",
+                                                             build_file(export, event_id, region, rows_by_kind, attempts)))
+                    event_deep[region] = [len(rows_by_kind[kind] or []) for kind in KINDS]
+            record_rows_by_kind = {kind: records.get((event_id, kind)) for kind in KINDS}
             has_records = any(record_rows_by_kind.values())
             if has_records:
-                event_bytes += files.add(f"{event_id}/records.json",
-                                         build_file(export, event_id, "records", record_rows_by_kind, None))
-            total_bytes += event_bytes
+                event_bytes += count("records", files.add(f"{event_id}/records.json",
+                                                          build_file(export, event_id, "records", record_rows_by_kind, None)))
+            for kind in KINDS:
+                item = everyone.get((event_id, kind))
+                if item is not None:
+                    file_bytes = count("everyone", files.add_text(f"{event_id}/everyone.{kind}.json", item.text))
+                    event_everyone[kind] = {"people": item.people, "rows": item.rows, "bytes": file_bytes}
+                    event_bytes += file_bytes
             events_meta.append({
                 "id": event_id,
                 "name": info["name"],
@@ -1809,13 +3089,18 @@ def main(argv: list[str] | None = None) -> int:
                 "records": has_records,
                 "bytes": event_bytes,
             })
+            # The two keys for the further files come last, and only for an event that has such files.
+            if event_deep:
+                events_meta[-1]["deep"] = event_deep
+            if event_everyone:
+                events_meta[-1]["everyone"] = event_everyone
 
-        # country id -> [name, region key (its ISO code, "" when it has no ranking of its own), continent key]
-        countries = {}
-        for cid in sorted(used_countries):
-            index = export.country_index[cid]
-            countries[cid] = [export.countries.get(cid, [cid])[0], regions.country_key[index] or "",
-                              regions.country_continent[index] or ""]
+        if sheets is not None:
+            for comp_id, text in zip(sheets.ids(), competition_texts):
+                count("competitions", files.add_text(f"{psych_sheets.FOLDER}/{comp_id}.json", text))
+            count("competitions", files.add_text(f"{psych_sheets.FOLDER}/{psych_sheets.INDEX_NAME}.json", index_text))
+            del competition_texts
+
         # continent key -> name
         continents = {key: name for key, name in sorted(regions.continents.values())
                       if any(key in event["regions"] for event in events_meta)}
@@ -1828,6 +3113,7 @@ def main(argv: list[str] | None = None) -> int:
                 "formatVersion": str(export.metadata.get("export_format_version", "")),
             },
             "topN": args.top,
+            "maxTopN": size["maxTopN"],
             "regionLevels": args.regions,
             "firstDay": first_day if first_day is not None else last_day,
             "lastDay": last_day,
@@ -1836,16 +3122,24 @@ def main(argv: list[str] | None = None) -> int:
                 "results": export.total_results,
                 "competitions": len(export.result_comps),      # those that have results, not every announced one
                 "persons": len(export.current_name),
-                "keptRows": world_rows,
-                "regionRows": region_rows,
-                "files": len(files.written) + 1,
+                "keptRows": size["keptRows"],
+                "regionRows": size["regionRows"],
+                "deepRows": size["deepRows"],
+                "everyoneRows": size["everyoneRows"],
+                "files": len(files.written) + 1,           # every file of this build but manifest.json
             },
             "pending": pending,
             "events": events_meta,
             "countries": countries,
             "continents": continents,
         }
-        total_bytes += files.add("meta.json", meta)
+        if sheets is not None:
+            # The last key, and only there in a build with competition files: how many there are, how
+            # many people stand on their sheets ("entries") and in the files ("people"), and what
+            # the files take together with their index.
+            meta["competitions"] = {"count": sheets.count, "entries": sheets.entries, "people": sheets.people,
+                                    "bytes": sizes["competitions"][1]}
+        total_bytes = sum(taken for _files, taken in sizes.values()) + files.add("meta.json", meta)
         # manifest.json: the files of this build and, under "obsolete", those of earlier builds that it
         # no longer has. They are deleted once the new files are in place, and then the list goes too.
         # Until then it is how the next run finds a file that could not be deleted (in use) or was
@@ -1854,7 +3148,7 @@ def main(argv: list[str] | None = None) -> int:
         obsolete = stale_files(args.out, before, set(manifest["files"]))
         if obsolete:
             manifest["obsolete"] = obsolete
-        files.add("manifest.json", manifest)
+        total_bytes += files.add("manifest.json", manifest)
         files.commit()
         remove_leftover_temporaries(args.out, files.written | set(before))
         if obsolete:
@@ -1871,14 +3165,33 @@ def main(argv: list[str] | None = None) -> int:
                         "the next build does")
 
         if args.fixtures and reference is not None:
-            os.makedirs(os.path.dirname(os.path.abspath(args.fixtures)), exist_ok=True)
-            write_json(args.fixtures, fixtures_payload(export, reference, attempts, args.top, seed))
+            try:
+                os.makedirs(os.path.dirname(os.path.abspath(args.fixtures)), exist_ok=True)
+                write_json(args.fixtures, fixtures_payload(export, reference, attempts, args.top, seed, args.deep))
+            except OSError as error:
+                raise SystemExit(f"The data files in {args.out} were written, but the fixtures file "
+                                 f"{args.fixtures} could not be: {error}")
             log(f"wrote {len(reference['rankings'])} reference rankings and {len(reference['records'])} "
-                f"record snapshots to {args.fixtures}")
+                f"record snapshots to {args.fixtures}"
+                + (f", with {len(reference['deepRankings'])} rankings of a larger size" if args.deep else "")
+                + (f", {len(reference['places'])} places and {len(reference['crossings'])} lists of crossing days"
+                   if everyone else "")
+                + (f", {len(reference['sheets'])} psych sheets" if "sheets" in reference else ""))
 
     log(f"Wrote {len(files.written)} files ({total_bytes / 1e6:.1f} MB) to {args.out}: "
-        f"{region_rows:,} ranking rows ({world_rows:,} for the world) out of {export.total_results:,} results, "
+        f"{size['regionRows']:,} ranking rows ({size['keptRows']:,} for the world) out of "
+        f"{export.total_results:,} results, "
         f"dates {iso_day(meta['firstDay'])} .. {iso_day(last_day)}")
+    notes = {"standard": f"standard files (top {args.top})", "deeper": f"deeper files (top {args.deep})",
+             "records": "records files", "everyone": "everyone files",
+             "competitions": "competition files, their index among them"}
+    for name, (number, taken) in sizes.items():
+        if number:
+            log(f"  {notes[name]}: {number:,} with {taken / 1e6:.1f} MB")
+    if total_bytes > SIZE_WARNING_BYTES:
+        log(f"WARNING: this data takes {total_bytes / 1e6:,.0f} MB. A GitHub Pages site may be 1 GB at most, the "
+            "page itself included: build with a smaller --deep, with --deep 0, with --no-everyone or with "
+            "--no-competitions before it gets there.")
     if pending:
         log(f"{pending['competitions']} competition(s) that ended between {iso_day(pending['fromDay'])} and "
             f"{iso_day(pending['toDay'])} have no results in this export yet: the rankings from "

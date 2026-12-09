@@ -124,6 +124,10 @@ export function staysInTopN(table, topN) {
   // their result ranks behind everybody who is on it, and only a result of their own can change that -
   // which is a row of this table.
   const listed = new Map();         // person -> { person, value, stay, row, day }
+  // The values of everybody listed, in ascending order. They are kept in order row by row - a value goes in
+  // where it belongs, the one it replaces comes out - because sorting them anew for every day costs more than
+  // all the rest together once the list is a thousand places long.
+  const values = [];
   const today = [];                 // the entries that got a row on the day at hand
   let i = 0;
   while (i < n) {
@@ -134,7 +138,10 @@ export function staysInTopN(table, topN) {
       if (!entry) {
         entry = { person: p[i], value: v[i], stay: null, row: i, day: null };
         listed.set(p[i], entry);
+      } else {
+        values.splice(lowerBound(values, entry.value), 1);
       }
+      values.splice(lowerBound(values, v[i]), 0, v[i]);
       entry.value = v[i];           // later rows of a person are always improvements
       entry.row = i;
       if (entry.day !== day) {
@@ -142,14 +149,17 @@ export function staysInTopN(table, topN) {
         today.push(entry);
       }
     }
-    const values = Array.from(listed.values(), (entry) => entry.value).sort((a, b) => a - b);
     const last = values.length > topN ? values[topN - 1] : Infinity;      // the value in place N
-    if (last !== Infinity) {
+    if (last !== Infinity && values[values.length - 1] > last) {
+      // Whoever is behind place N at the end of the day is off the list (or never got onto it).
       for (const entry of listed.values()) {
         if (entry.value <= last) continue;
         if (entry.stay) entry.stay.end = day;
         listed.delete(entry.person);
       }
+      let kept = values.length;
+      while (values[kept - 1] > last) kept--;
+      values.length = kept;
     }
     for (const entry of today) {
       if (entry.value > last) continue;
@@ -212,6 +222,16 @@ export function daysInTopN(table, day, topN) {
     }
   }
   return Array.from(byPerson.values()).sort((a, b) => b.days - a.days || a.first - b.first || a.person - b.person);
+}
+
+/**
+ * How many entries at the head of a board share the most days. `board` is what daysAtNumberOne() and daysInTopN()
+ * return, most days first: 1 when somebody leads alone, 0 for an empty board.
+ */
+export function sharingTheLead(board) {
+  let count = 0;
+  while (count < board.length && board[count].days === board[0].days) count++;
+  return count;
 }
 
 /**

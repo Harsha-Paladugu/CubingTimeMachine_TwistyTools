@@ -2,13 +2,15 @@
 
 The top 100 of every WCA speedcubing event – single and average – as it stood
 on **any day in history**, for the **world**, every **continent** and every
-**country**, with record histories and a few more statistics.
+**country**, with record histories and a few more statistics. And the psych
+sheet of any past competition, as it would have looked the day before it
+began.
 
 Pick an event, a region and a date, and the page rebuilds the ranking of that
 day in your browser. It is a plain static site (HTML, CSS, JavaScript and JSON
 files, no build step), so it can be hosted anywhere, including GitHub Pages.
 
-**Live site:** <https://harsha-paladugu.github.io/CubingTimeMachine_TwistyTools/>
+**Live site:** <https://statistics.twistytools.com/>
 
 ## What you can do with it
 
@@ -36,6 +38,17 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
 - Key figures of the day (No. 1, the mark for 100th place, how long the record
   has stood, countries in the list, the oldest result still in it) and a chart
   of No. 1 and 100th place over time that doubles as the date slider.
+- **Top**: the lists have 100 places unless you ask for another number, up to
+  the top 1,000. Type it into the field or pick one of the sizes on offer.
+- **Rank a result**: type a time (or a number of moves, or a Multi-Blind
+  result) and see where it would have stood on the chosen day in the chosen
+  region – its place, how that compares with the record of the day, and until
+  when it would have been No. 1, in the top 10, the top 100 and the top 1,000.
+  A line in the list marks the spot.
+- **Psych sheets** (`psych.html`): look up any of the more than 18,000 past
+  competitions by name, city, country or year and see who competed in each
+  event, with the best single and average they had the day before it began,
+  their world ranks at the time, and the place they then finished in.
 - Filter a list by name or country (the Top 100 and the Record history also by
   competition), and copy a link that opens exactly the view you are looking
   at.
@@ -67,8 +80,10 @@ Pages is free for **public** repositories (private ones need a paid plan).
    **Run workflow**. (The run that started with your push began before Pages
    was switched on, so it will have failed at its last step. That is expected.)
 
-A few minutes later the site is live at
-`https://<your-user-name>.github.io/<repository-name>/`.
+About a quarter of an hour later the site is live at
+`https://<your-user-name>.github.io/<repository-name>/` – or at your own
+domain, if the repository has one (a `CNAME` file in this folder and the
+**Custom domain** field on the same settings page).
 
 The workflow (`.github/workflows/deploy.yml`) downloads the newest WCA export,
 rebuilds the data, checks it and publishes the site. It runs on every push,
@@ -77,9 +92,9 @@ once a day, and whenever you press **Run workflow**.
 Good to know:
 
 - The `data/` folder is **not** stored in the repository (it is listed in
-  `.gitignore`): it is about 2,600 files that change every day, and the
-  workflow generates them afresh for each deployment. You only need a copy of
-  your own to run the site on your computer (see below).
+  `.gitignore`): it is about 22,000 files (some 510 MB) that change every
+  day, and the workflow generates them afresh for each deployment. You only
+  need a copy of your own to run the site on your computer (see below).
 - If a check fails – for example because the WCA changed the format of its
   export, or because a build suddenly contains far fewer results than the one
   that is online – nothing is published and the site keeps showing the
@@ -90,7 +105,11 @@ Good to know:
 - Only the default branch is published. A run on another branch builds and
   tests everything and then stops with a message saying so.
 - GitHub pauses scheduled workflows in repositories without any activity for
-  60 days. It tells you by e-mail; one click on the Actions tab re-enables it.
+  60 days – the daily runs of the workflow itself do not count as activity,
+  only commits do. It tells you by e-mail; one click on the Actions tab
+  re-enables it, and so does any push.
+- A full run takes about a quarter of an hour, most of it for downloading the
+  export and building the data.
 - To refresh less often, change the `cron` line in the workflow file.
 
 ### Without the automation
@@ -99,7 +118,9 @@ If you would rather publish a fixed snapshot and update it by hand:
 
 1. Remove the line `data/` from `.gitignore` and delete
    `.github/workflows/deploy.yml`.
-2. Commit and push everything, including `data/` (about 90 MB).
+2. Commit and push everything, including `data/` (about 510 MB; the options
+   `--deep`, `--no-everyone` and `--no-competitions` under
+   [Rebuild the data](#rebuild-the-data) make it smaller).
 3. **Settings → Pages → Source: Deploy from a branch**, branch `main`, folder
    `/ (root)`.
 
@@ -137,26 +158,69 @@ python scripts/build_data.py
 ```
 
 This downloads the newest export (about 400 MB, kept in `.cache/`), reads all
-of it and rewrites `data/`. It takes about two minutes. `data/` and `.cache/`
-are managed by the script: use folders that are reserved for it.
+of it and rewrites `data/`. It takes five to seven minutes and 2.5 GB of
+memory; the competition files account for one to two minutes and 0.5 GB of
+that. `data/` and `.cache/` are managed by the script: use folders that are
+reserved for it.
 
 | Option | Meaning |
 | --- | --- |
 | `--zip FILE` | Use an export you already downloaded (the **TSV** zip from <https://www.worldcubeassociation.org/export/results>). |
-| `--top N` | Build top-N rankings instead of top 100. The site adapts by itself. |
+| `--top N` | Size of the standard rankings (default 100). The site adapts by itself. |
+| `--deep M` | The longest list the data supports (default 1000): every region whose top M has results that its top N does not have gets a second, deeper file. `--deep 0` builds without these files; any other number has to be larger than `--top`. |
+| `--no-everyone` | Build without the everyone files, which hold everybody's personal bests through time and are what the place of any result is worked out from. |
+| `--no-competitions` | Build without the competition files, which hold the psych sheets of every competition: who took part, with the bests and world ranks they had before it began. Everything else comes out exactly as it does with them. |
 | `--regions all\|continents\|world` | Which rankings to build: world, continents and countries (default), without the countries, or the world only. |
-| `--selftest N` | Also compare N random event / region / date combinations with a slow brute-force calculation. |
+| `--selftest N` | Also compare N random event / region / date combinations with a slow brute-force calculation. With the deeper files that adds N/5 rankings of a larger size; with the everyone files the places of 7 results on each of N/2 days and the days on which 6 results were beaten in each of N/6 regions; with the competition files N/3 psych sheets. |
 | `--seed NUMBER` | Which random combinations `--selftest` picks. By default the seed is today's date, so a daily build tests other days every time; it is printed, so a failure can be repeated. |
-| `--fixtures FILE` | Save the reference rankings of `--selftest` for `tests/check_engine.mjs`. |
+| `--fixtures FILE` | Save what `--selftest` found by brute force for `tests/check_engine.mjs`. |
 | `--previous-meta FILE` | The `meta.json` of the previous build, to notice a build that lost results (default: the one already in the output folder). |
 | `--allow-shrink` | Write the data even if it is over 10 % smaller than the previous build. |
 | `--skip-verify` | Do not compare the outcome with the WCA's own ranking tables. |
 | `--allow-mismatch` | Write the data even though a check failed (the script still reports failure). |
 | `--out DIR`, `--cache DIR` | Where to write the data / keep downloads. |
 
-Every run compares its final rankings – world, continental and national – with
-the WCA's own ranking tables from the same export and writes nothing if they
-differ.
+Every run checks the export and its own outcome and writes nothing if a check
+fails:
+
+- The rankings of the export day – world, continental and national – have to
+  equal the WCA's own ranking tables from the same export: the top 100 as the
+  standard files give it, the top 1,000 as the deeper files give it and, from
+  the everyone files, the best result and the ranks of every single person in
+  those tables.
+- Every row of every ranking file has to be an entry of the everyone files:
+  the same person, country, day and result.
+- Every average in a ranking file has to come with its complete list of
+  solves.
+- The export must not have a hole that only a guess could fill: a result
+  whose competition, event, round type or country has no (usable) row in the
+  export's own tables, or somebody in a ranking file who is missing from its
+  persons table.
+- Every competition file and the list of them are read back from their text,
+  the way the page reads them: they have to be well-formed, agree with each
+  other and say about each competition what the export's competitions table
+  says.
+- The competition files must not have such a hole either: a result row whose
+  competition has no usable row in the competitions table, somebody who is
+  missing from the persons table, a country without a row or a name, or a
+  round type without a rank where it decides which round was somebody's
+  last. A competition whose id cannot be the name of a file on every system
+  fails the build as well, see [The competition files](#the-competition-files).
+
+Two more things stop a build, and `--allow-mismatch` does not change them. A
+build without any event or ranking row is never written. And a build that is
+over 10 % smaller than the previous one – fewer events, ranking rows, files,
+entries in the everyone files, competition files or entries on their sheets
+than the previous `meta.json` reports – is only written with `--allow-shrink`.
+Only numbers that mean the same are compared, so a build with another `--top`,
+`--deep` or `--regions`, or one without the deeper, the everyone or the
+competition files, is not taken for one that shrank, and neither is the first
+build with these files after one that had none.
+
+The log ends with how much each kind of file takes. A GitHub Pages site may be
+1 GB at most; from 800 MB on the build warns that the data is getting close.
+`--deep 0 --no-everyone --no-competitions` builds the standard files alone, a
+sixth of the size.
 
 ## How it works
 
@@ -178,10 +242,79 @@ including ties.
 Every region of every event gets a file of its own
 (`data/<event>/<region>.json`, for example `data/333/world.json`,
 `data/333/europe.json`, `data/333/PL.json`), plus one file per event with every
-result that ever set or equalled a national record (`records.json`). In total
-that is about 2,600 files and 90 MB, but a visitor only downloads what the
-list on screen needs: one or two files of at most 150 KB each once compressed,
-usually far less.
+result that ever set or equalled a national record (`records.json`). A visitor
+only downloads what the list on screen needs: for a top 100 that is one or two
+files of at most 150 KB each once compressed, usually far less.
+
+The reasoning holds for a list of any size, so longer lists get files of their
+own, built in exactly the same way for the top 1,000:
+`data/<event>/<region>.deep.json`. Such a file repeats the rows of the
+standard file, so that one file is enough for a list of any size up to 1,000,
+and it only exists where it has something to add. That is the case for 957 of
+the 2,598 standard files; for all the others the standard file already holds
+every result a longer list needs.
+
+What no list of the best can tell is where a result would have stood that is
+not on it – a 9.87 in Europe on 14 March 2015, say. That takes everybody's
+personal best of that day, and the everyone files hold exactly that:
+`data/<event>/everyone.single.json` and `everyone.average.json` list every
+improvement of everybody's personal best as bare numbers, without names or
+competitions. The place of a result on a day is one more than the number of
+people whose best was better by then. The same numbers give the days on
+which one more person beat it, and so until when it would have been the
+record, in the top 10 or in the top 100.
+
+| Files | What they hold | Number | Size | The largest one |
+| --- | --- | ---: | ---: | --- |
+| `<region>.json` | the top 100 of a region through time | 2,598 | 83 MB | 0.4 MB, 150 KB compressed |
+| `<region>.deep.json` | the top 1,000, where that is more | 957 | 211 MB | 2.4 MB, 0.8 MB compressed |
+| `records.json` | the national, continental and world records of an event | 21 | 3 MB | 0.3 MB, 105 KB compressed |
+| `everyone.single.json`, `everyone.average.json` | everybody's personal bests of an event through time | 40 | 38 MB | 5.3 MB, 2 MB compressed |
+| `competitions/<id>.json` | the psych sheets of one competition | 18,398 | 172 MB | 0.4 MB, 190 KB compressed |
+| `competitions/index.json` | the list of these competitions | 1 | 1.7 MB | 0.5 MB compressed |
+
+Together with `meta.json` and `manifest.json` that is about 22,000 files and
+510 MB (as of December 2026).
+
+### Psych sheets of the past
+
+Before a competition the WCA site shows a *psych sheet* for every event: the
+people who have registered, in the order of their personal bests, so that
+everybody can see who the favourites are. The competition files hold the same
+for every competition there has been, the way it would have looked on the
+morning of its first day. For every event of the competition they say:
+
+- **Who was there.** Everybody who has a result in that event at that
+  competition, in any round – also somebody whose attempts all failed.
+- **Their best single and best average before it.** The best they had at
+  competitions that were over before this one began. A result counts from the
+  last day of its competition, so "before" means: that last day lies before
+  the first day of this one. What happened at the competition itself never
+  counts, and neither does a competition that was still running when this one
+  began.
+- **The world rank of those two at that moment.** One more than the number of
+  people who had a better one by then, counted the same way – everybody,
+  whether they came to this competition or not. Equal bests share a rank.
+- **Where they finished.** The place they took in the last round they reached:
+  the one thing a psych sheet cannot know, added for comparison.
+
+Somebody without a successful result in the event before the competition has
+no best and no rank on its sheet. That is nearly a quarter of the five million
+entries: for many people a competition is their first one in an event.
+
+What such a sheet is **not**:
+
+- It is not the registration list. The export has no registrations, only
+  results, so a sheet lists who *took part*. Somebody who registered and
+  stayed at home is missing from it.
+- It is not a copy of what the WCA site showed that morning. Results reach the
+  WCA's database some days after a competition; here they count from the last
+  day of their competition, whenever they were entered. Names are the current
+  ones, as everywhere on this site, and the country is the one the person
+  represented at that competition.
+
+`scripts/psych_sheets.py` makes these files and has the exact definitions;
+[The competition files](#the-competition-files) describes their layout.
 
 Things worth knowing about the numbers:
 
@@ -200,18 +333,208 @@ Things worth knowing about the numbers:
   WCA publishes them, usually some days after a competition; the page says
   when competitions of the chosen day were still missing.
 
+### The data files
+
+```
+data/meta.json                      the index: events, regions, countries, dates
+data/manifest.json                  the names of all files of the build
+data/<event>/<region>.json          a standard file: world.json, europe.json, PL.json, ...
+data/<event>/<region>.deep.json     the deeper file of a region that has one
+data/<event>/records.json           the records of the event
+data/<event>/everyone.single.json   everybody's personal bests: singles
+data/<event>/everyone.average.json  the same for averages (events that have them)
+data/competitions/index.json        the competitions that have a file
+data/competitions/<id>.json         one competition: its psych sheets
+```
+
+`meta.json` says which of these files exist, so nothing has to be guessed:
+
+- `topN` is the size of the standard lists and `maxTopN` the longest list the
+  data supports (the same number in a build without deeper files).
+- For each event, `regions` names the regions that have a standard file, with
+  the number of single and average rows in it. `deep` does the same for the
+  deeper files, and `everyone` says for `single` and `average` how many
+  `people` and `rows` the everyone file has and how many `bytes` it takes.
+  An event without deeper files has no `deep`, one without everyone files no
+  `everyone`.
+- `countries` maps the id of every country that occurs in a ranking or an
+  everyone file to its name, the key of its own ranking and the key of its
+  continent: that is how a country is matched to the regions it counts for.
+  A competition file can name a country that this list does not have, see
+  [The competition files](#the-competition-files).
+- `competitions`, the last key, is there in a build with competition files:
+  their `count`, the number of `entries` on all their sheets, the number of
+  `people` in all the files (somebody counts once per competition) and the
+  `bytes` the files take together with their list.
+
+A deeper file has exactly the layout of a standard file. The everyone files
+and the competition files have layouts of their own.
+
+### The everyone files
+
+An everyone file is a list of numbers about people it does not name. Its
+unit is the *segment*: what one person did for one country – the results that
+improved the best this person had for that country, oldest first, at most one
+per day (the best of that day; like everything else it counts from the last
+day of the competition), each one strictly better than the one before. Only
+successful results count. Somebody who changed country has one segment per
+country, because a national ranking only counts what was done for that
+country.
+
+```json
+{
+  "schema": 2, "event": "333", "kind": "single",
+  "countries": ["Germany", "Poland", "USA"],
+  "counts": [3, 2, 2],
+  "n": [2, 2, 2, 1, 1, 1, 1],
+  "d": [14675, 301, 116, 317, 0, 331, 14675, 116, 14675, 0],
+  "v": [1300, 305, 1050, 70, 1200, 220, 1000, 990, 1000, 1100],
+  "same": [[1, 6]]
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `countries` | The WCA ids of the countries that have at least one segment, in ascending order (compared character by character). A country that the export's own list of countries lacks is still there, under its id; a build with such a country fails a check, so this only shows in data written with `--allow-mismatch`. |
+| `counts` | How many segments each of these countries has. The segments follow each other country by country; within a country they are ordered by the day of their first entry, then by its value, then by the WCA id of the person. |
+| `n` | How many entries each segment has (at least one). |
+| `d` | The day of every entry, segment after segment, as a difference. The first entry of the first segment of a country is the day itself (days since 1970-01-01). The first entry of any other segment is the number of days since the first entry of the segment before it (0 or more). Every other entry is the number of days since the entry before it (1 or more). |
+| `v` | The value of every entry. The first entry of a segment is the result as the WCA stores it (hundredths of a second for most events; smaller is better); every other entry is by how much it improved (1 or more). |
+| `same` | Which segments belong to the same person, for everybody who has more than one: their positions, counted from 0 through the whole file, in ascending order. The lists are ordered by their first position; `[]` if there is nobody. |
+
+The example reads: Germany has three segments, Poland two, the USA two. The
+first German segment has two entries: day 14675 (2010-03-07) with a 13.00, and
+301 days later a result that is 3.05 better, a 9.95. The second one starts 116
+days after the first one started, with a 10.50, and gets 0.70 better 317 days
+on. The third starts on the same day as the second (0 days later), with a
+12.00. Poland starts with a day number again. Segments 1 and 6 – the second
+German one and the last American one – are the same person.
+
+On any day a person stands, in a region, with the best entry up to that day
+among their segments for the countries of that region. The order of the file
+depends on nothing but its content, so the same export always gives the same
+file, byte for byte.
+
+### The competition files
+
+`competitions/<id>.json` holds one competition, and the id the WCA gave it is
+the name of the file, exactly as it is written: `WC2015.json`. A competition
+has a file when it has at least one result row in an event of the site.
+
+```json
+{
+  "schema": 2, "id": "AlphaOpen2010", "name": "Alpha Open 2010", "city": "Sometown",
+  "country": "Poland", "countryName": "Poland", "start": 14674, "end": 14675,
+  "countries": ["Germany", "Poland", "USA"],
+  "persons": [["2008ALFA01", "Ann Alfa", 1], ["2009BETA01", "Bob Beta", 2], ["2010DELT01", "Dee Delta", 0]],
+  "events": [
+    {"id": "333", "p": [0, 1, 2], "s": [1300, 1150, 0], "sr": [412, 187, 0],
+     "a": [1450, 0, 0], "ar": [380, 0, 0], "f": [2, 3, 1]},
+    {"id": "222", "p": [1], "s": [0], "sr": [0], "a": [0], "ar": [0], "f": [1]}
+  ]
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `id`, `name`, `city` | What the export's table of competitions says. |
+| `country`, `countryName` | The WCA id of the country the competition took place in, and the name of that country. |
+| `start`, `end` | Its first and its last day (days since 1970-01-01). The sheets look back from the day before `start`. |
+| `countries` | The WCA ids of the countries that the people of this file represented at this competition, in ascending order (compared character by character). |
+| `persons` | Everybody who took part, in ascending order of the WCA ids: the WCA id, the name and the country, as a position in `countries`. |
+| `events` | One block per event that was held, in the order in which `meta.json` lists the events: the `id` of the event and six lists that have one number for every person on its sheet. |
+| `p` | Who is on the sheet: positions in `persons`, in ascending order. |
+| `s`, `sr` | The best single each of them had before the competition, as the WCA stores it (hundredths of a second for most events), and its world rank at that moment. Both are 0 for somebody who had none. |
+| `a`, `ar` | The same for the best average. |
+| `f` | The place the person finished in at this competition; 0 where the export does not say. |
+
+The example reads: Alpha Open 2010 was held in Poland on 6 and 7 March 2010,
+and three people took part. All three are on the sheet of 3x3x3. Ann came
+with a best single of 13.00, which was 412th in the world that morning, and a
+best average of 14.50, the 380th. Bob had a single of 11.50, the 187th, and
+no average yet. Dee had never had a successful result in the event – and won
+it, ahead of Ann and Bob. Bob was the only one in 2x2x2, an event he had no
+successful result in before.
+
+`competitions/index.json` lists the competitions that have a file, so that the
+page can offer and search them without opening any:
+
+```json
+{
+  "schema": 2,
+  "events": ["333", "222", "333bf"],
+  "countries": ["Poland", "XE"],
+  "countryNames": ["Poland", "Multiple Countries (Europe)"],
+  "ids": ["AlphaOpen2010", "BorderCup2010"],
+  "names": ["Alpha Open 2010", "Border Cup 2010"],
+  "cities": ["Sometown", "Multiple cities"],
+  "country": [0, 1],
+  "start": [14674, 14702],
+  "end": [14675, 14702],
+  "ev": [3, 5],
+  "people": [3, 12]
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `events` | The id of every event of the site, in the order of `meta.json`. |
+| `countries`, `countryNames` | The WCA ids of the countries that at least one of these competitions took place in, in ascending order, and the name of each. |
+| `ids` | The id of every competition. The seven lists that follow have one entry per competition, in the same order. |
+| `names`, `cities` | Its name and its city. |
+| `country` | Where it took place: a position in `countries`. |
+| `start`, `end` | Its first and its last day. |
+| `ev` | The events that have a sheet, as one number: the sum of 2^i for every event `events[i]` that was held. In the example 3 = 1 + 2 stands for `333` and `222`, and 5 = 1 + 4 for `333` and `333bf`. |
+| `people` | The number of people in the file of the competition. |
+
+The competitions are ordered by their first day, then by their last day,
+then by their id (compared character by character).
+
+A few things worth knowing about these files:
+
+- **Countries that `meta.json` does not list.** The WCA has ids for a
+  competition that takes place in several countries at once, such as `XE` in
+  the example. Nobody represents such a "country", so it is in no ranking and
+  not among the `countries` of `meta.json`; that is why the list and every
+  competition file bring the name of the country along. The same can happen
+  with a country somebody represents: as long as nobody has a successful
+  result for it, a competition file is the only place that names it, and
+  its id is all there is to show. (The export of December 2026 has no such
+  country.)
+- **Ids that cannot be file names.** An id is used as the name of a file as
+  it is, so one that cannot be a file name on every system gets no file and
+  fails the build: an id with anything but the letters A to Z, a to z and
+  digits in it, a name that Windows reserves for a device (`CON`, `NUL`,
+  `COM1` and so on), the id `index`, and two ids that differ only in upper
+  and lower case – neither of those two gets a file. The export of December
+  2026 has no such id. With `--allow-mismatch` the data is written without
+  these competitions; their results still count for the sheets of the
+  competitions after them.
+- **The same export always gives the same files**, byte for byte, in whatever
+  order its rows come.
+
+`js/psych.js` reads both kinds of file the way the page needs them and puts
+the sheet of an event together, ordered by single or by average.
+
 ## Tests
 
 ```
-node --test tests/unit.test.mjs
+npm test
 python tests/test_build.py
+python tests/test_psych.py
 python scripts/build_data.py --selftest 60 --fixtures .cache/fixtures.json
 node tests/check_engine.mjs .cache/fixtures.json data
 ```
 
-The first two test the building blocks on small hand-made data: formatting,
-dates, the ranking engine and the statistics in the browser code, and the
-reading and checking of an export in the build script. They need no download.
+The first three test the building blocks on small hand-made data. The first
+is for the browser code: formatting, dates, the ranking engine and the
+statistics, what may be typed into the fields, the place of any result, and
+the psych sheets (`npm test` runs `node --test` on the `*.test.mjs` files in
+`tests/`). The other two are for the build script: the reading
+and checking of an export, and in `test_psych.py` everything about the
+competition files. They need no download and take a few seconds. (The two
+Python files spread their tests over several processes; with `-v` or the
+name of a test they are the usual `unittest` command line.)
 
 The last two are the end-to-end check, and they are not small: the build
 downloads the export (about 400 MB) if `.cache/` does not hold today's yet
@@ -220,6 +543,32 @@ days and regions by brute force from the complete export, and
 `check_engine.mjs` then checks that the code the browser runs reproduces every
 one of them from the data files. The workflow does all of this before each
 deployment.
+
+For the longer lists and the everyone files the same build works out more by
+brute force: 12 rankings of a larger size (the world's top 1,000 of the
+export day always among them), the place of 7 results on each of 30 days and
+regions, and the days on which 6 results were beaten in each of 10 regions.
+The world, the continents and the countries take turns in all three. The
+build compares them with what the deeper files give and with what a reader
+written the way the page reads them gets out of the everyone files, and
+saves them in the same reference file under `deepRankings`, `places` and
+`crossings`.
+
+For the competition files it puts 20 psych sheets together a second time,
+straight from the lines of the results table and without anything the files
+were made of. The sheets are not picked blindly: the largest ones, the first
+competitions there were, competitions of several days, ones that began while
+another with the same event was still running, retired events, events
+without averages, the newest competitions, sheets of one or two people and
+any sheet at all take turns. The build compares them with the text of the
+competition files,
+makes sure that the list of competitions names exactly the competitions and
+events that the results table has rows for, and saves the sheets in the
+reference file under `sheets`. `check_engine.mjs` then reads the list and
+every competition file the way the page does (`js/psych.js`), holds them
+against each other, against `meta.json` and against `manifest.json`, and has
+to get every reference sheet out of them row by row. For data that was built
+with `--no-competitions` it says that it left this part out.
 
 ## Links you can share
 
@@ -236,20 +585,40 @@ date as well:
 | `compare` | `1w`, `1m`, `3m`, `1y`, `5y`, `10y` (top 100 only) | off |
 | `sort` | `record`, `name` or `count` (countries only) | `record` |
 | `q` | text for the filter box | empty |
+| `top` | how many places the lists have: `1` to `1000` | `100` |
+| `result` | a result to rank on that day: `7.50`, `1:23.45`, `24` (moves), `12/13 58:21` (Multi-Blind) | none |
 
 Example: `?event=333&type=average&region=europe&date=2015-03-14&compare=1y`
+
+The psych sheets (`psych.html`) have their own:
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| `comp` | the id of a competition as the WCA website has it in its addresses: `WC2019` | none: the search |
+| `event` | a WCA event id the competition held | 3x3x3 Cube, else its first event |
+| `sort` | `single` or `average` | what the WCA ranks the event by |
+| `q` | text for the filter box | empty |
+
+Example: `psych.html?comp=WC2019&event=333bf`
 
 ## What is in this folder
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `css/`, `js/` | The site. No build step, no dependencies. |
+| `index.html`, `psych.html`, `css/`, `js/` | The site: the rankings and the psych sheets. No build step, no dependencies. |
 | `js/engine.js` | Rebuilds a ranking for a date from a data file. |
 | `js/stats.js` | Record histories, days at No. 1 and in the top 100, countries. |
 | `js/chart.js` | The timeline chart, which doubles as the date slider. |
-| `js/app.js` | The page itself: controls, views, loading. |
-| `data/` | Generated: one JSON file per event and region, plus `meta.json`. |
+| `js/app.js` | The rankings page itself: controls, views, loading. |
+| `js/lists.js`, `js/input.js` | The sizes a list can have, and what may be typed into the fields. |
+| `js/lookup.js` | Reads an everyone file: the place of any result on any day. |
+| `js/psych.js` | Reads the competition files: the psych sheet of any event at any competition. |
+| `js/psych-page.js`, `js/psych-view.js` | The psych sheet page itself, and the rules and sentences it goes by. |
+| `js/site.js` | What both pages share: links, the event strip, loading, the theme switch. |
+| `CNAME` | The custom domain of the live site (delete it in a copy of your own). |
+| `data/` | Generated: the ranking files of every event and region, the records, the everyone files, the competition files and `meta.json` (see [The data files](#the-data-files)). |
 | `scripts/build_data.py` | Turns the WCA export into `data/`. |
+| `scripts/psych_sheets.py` | The part of it that makes and checks the competition files. |
 | `tests/` | Unit tests and the end-to-end check. |
 | `.github/workflows/deploy.yml` | Daily rebuild and deployment to GitHub Pages. |
 | `.nojekyll` | Tells GitHub Pages to publish the files as they are. |
@@ -258,8 +627,8 @@ Example: `?event=333&type=average&region=europe&date=2015-03-14&compare=1y`
 The page loads nothing from other sites except the event icons
 ([cubing/icons](https://github.com/cubing/icons), from cdn.cubing.net). They
 are decorative and fetched after the page is on screen; without them the
-event buttons simply show their names. A Content-Security-Policy in
-`index.html` allows exactly that and nothing else.
+event buttons simply show their names. A Content-Security-Policy in both
+pages allows exactly that and nothing else.
 
 There is no licence file: if you publish the code and want others to be
 allowed to reuse it, add a `LICENSE` of your choice.

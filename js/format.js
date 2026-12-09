@@ -117,7 +117,10 @@ export function describeChange(now, before, format, kind) {
       return { text: `${count(Math.abs(a.attempted - b.attempted), 'cube')} ${a.attempted < b.attempted ? 'fewer' : 'more'} attempted`, better };
     }
     // The same score: the time decides, and after that the number of cubes missed.
-    if (a.seconds !== null && b.seconds !== null && a.seconds !== b.seconds) {
+    // When only one of the two times is known the raw values still rank them, but by a time nobody knows:
+    // there is nothing true to say about the difference (the cubes missed could even point the other way).
+    if ((a.seconds === null) !== (b.seconds === null)) return null;
+    if (a.seconds !== null && a.seconds !== b.seconds) {
       return { text: `${formatSeconds(Math.abs(a.seconds - b.seconds))} ${a.seconds < b.seconds ? 'faster' : 'slower'}`, better };
     }
     if (a.missed !== b.missed) {

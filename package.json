@@ -1,9 +1,9 @@
 {
   "name": "cubing-time-machine",
   "private": true,
-  "description": "Historical WCA top-100 rankings for any date, as a static site",
+  "description": "Historical WCA rankings for any date and psych sheets of past competitions, as a static site",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/unit.test.mjs"
+    "test": "node --test tests/unit.test.mjs tests/input.test.mjs tests/lists.test.mjs tests/lookup.test.mjs tests/site.test.mjs tests/psych.test.mjs tests/psych-view.test.mjs"
   }
 }

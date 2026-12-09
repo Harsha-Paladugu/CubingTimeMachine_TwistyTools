@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Cubing Time Machine – psych sheets of past WCA competitions</title>
+  <meta name="description" content="The psych sheet of any past WCA competition: everybody who competed in an event, with their best single and average and their world ranks as they stood on the day before the competition began.">
+  <meta property="og:title" content="Cubing Time Machine – psych sheets">
+  <meta property="og:description" content="The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/psych-page.js adds their stylesheet
+       once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
+  <link rel="preconnect" href="https://cdn.cubing.net">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/psych.css">
+
+  <script src="js/theme.js"></script>
+  <script type="module" src="js/psych-page.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#results" hidden>Skip to the psych sheet</a>
+
+  <header class="masthead">
+    <div class="wrap">
+      <div class="masthead-row">
+        <h1>
+          <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
+            <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
+            <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
+          </svg>
+          Cubing Time Machine
+        </h1>
+        <nav class="site-nav" aria-label="Pages">
+          <a href="index.html">Rankings</a>
+          <a href="psych.html" aria-current="page">Psych sheets</a>
+        </nav>
+        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
+      </div>
+      <p class="tagline">The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.</p>
+    </div>
+  </header>
+
+  <main class="wrap psych">
+    <noscript><div class="alert">This page needs JavaScript to rebuild the psych sheets in your browser.</div></noscript>
+    <div id="alert" class="alert" role="alert" hidden></div>
+
+    <!-- ───────────── Which competition ───────────── -->
+    <section id="finder" class="controls finder" aria-label="Look up a competition">
+      <div id="finder-field" class="field">
+        <label class="field-label" id="finder-label" for="finder-input">Competition</label>
+        <div class="finder-entry">
+          <input id="finder-input" class="finder-input" type="text" role="combobox" aria-autocomplete="list"
+                 aria-expanded="true" aria-controls="finder-list" aria-describedby="finder-note"
+                 placeholder="Name, city, country or year" maxlength="80"
+                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+          <button type="button" id="finder-clear" class="plain-button" hidden>Clear</button>
+        </div>
+      </div>
+      <!-- The matches: part of the page, under the field, and never a box over it. -->
+      <div id="finder-results" class="finder-results">
+        <p id="finder-note" class="notice finder-note">Loading the list of competitions…</p>
+        <ul id="finder-list" class="finder-list" role="listbox" aria-labelledby="finder-label"></ul>
+        <p id="finder-more-line" class="finder-more" hidden><button type="button" id="finder-more" class="plain-button">Show 30 more</button></p>
+      </div>
+      <!-- When the list of competitions cannot be had, this takes the place of the field. -->
+      <div id="finder-alert" class="alert" role="alert" hidden></div>
+      <p id="finder-status" class="visually-hidden" aria-live="polite"></p>
+    </section>
+
+    <!-- A copy of the data without competition files: one sentence instead of a search that cannot work. -->
+    <div id="no-sheets" class="empty" hidden>
+      <p class="empty-title">No psych sheets in this copy of the data</p>
+      <p>It was built without the competition files that psych sheets are made from. <a href="index.html">The rankings</a> work as usual.</p>
+    </div>
+
+    <!-- ───────────── The sheet ───────────── -->
+    <section class="results sheet" id="results" aria-labelledby="results-title" tabindex="-1" hidden>
+      <header class="results-head">
+        <h2 id="results-title">Loading…</h2>
+        <p id="results-place" class="results-date"></p>
+        <p id="results-asof" class="sheet-asof"></p>
+      </header>
+
+      <div id="sheet-alert" class="alert" role="alert" hidden></div>
+
+      <div id="events-field" class="field sheet-events" hidden>
+        <h3 class="field-label" id="events-label">Event</h3>
+        <div id="events" class="events" role="radiogroup" aria-labelledby="events-label"></div>
+      </div>
+
+      <div id="panel" class="panel">
+        <div class="panel-head">
+          <h3 id="panel-title" class="panel-title"></h3>
+          <div class="toolbar">
+            <label class="inline-select filter">
+              <span>Filter</span>
+              <input id="search" type="search" placeholder="Name or country" maxlength="80" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+        </div>
+
+        <!-- The note above the table. A long sheet ends it with a button ("Show all 1,823"): one element that stays, js/psych-page.js only changes its text. -->
+        <p id="notice" class="notice" hidden><span id="notice-text"></span> <button type="button" id="notice-list" class="plain-button" data-list="all" hidden></button></p>
+
+        <div class="table-wrap table-main">
+          <table id="table" class="data-table sheet-table" aria-labelledby="panel-title">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <p id="key" class="key" hidden></p>
+        <div id="empty" class="empty" hidden></div>
+        <p id="again-line" class="sheet-again"><button type="button" id="again" class="plain-button">Look up another competition</button></p>
+      </div>
+      <p id="status" class="visually-hidden" aria-live="polite"></p>
+    </section>
+
+    <!-- ───────────── Small print ───────────── -->
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">How to read this</h2>
+      <ul>
+        <li><strong>A psych sheet</strong> is the line-up of an event before it starts: everybody in it, with the best single and the best average they had so far, best first. The WCA website shows one for every competition that is still to come; this page rebuilds it for the competitions of the past.</li>
+        <li><strong>Who is listed.</strong> The WCA results keep no registration lists, so a sheet lists the people who have a result in that event at that competition, in any round – also when every attempt failed. Whoever registered and did not compete is missing.</li>
+        <li><strong>The day before.</strong> Personal bests and world ranks are those of the day before the competition's first day. As everywhere on this site, a result counts from the last day of its competition: what was set at a competition that was still running on that day is left out, and so are the results of the competition itself.</li>
+        <li><strong>World rank.</strong> One more than the number of people who had a better single (or average) in that event at the time – counted among everybody in the WCA results, not only the people on the sheet. People with the same best share a rank.</li>
+        <li><strong>Seeds.</strong> The number in front of a name is the seed: the place on the sheet. Ordered by average, everybody who had an average comes first, the better single deciding between equal averages; then those who only had a single; last, without a seed and in alphabetical order, those with no earlier result in the event. Ordered by single, the single decides and the average only settles ties. Blindfolded events start out ordered by single, the way the WCA ranks them. Two people share a seed only when single and average are both the same.</li>
+        <li><strong>Finished</strong> is the place the results give somebody in that event at the competition: their place in the last round they took part in. A dash stands where the results give no place.</li>
+        <li><strong>Representing</strong> is the country somebody represented at that competition, which need not be the one they represent today.</li>
+      </ul>
+      <p id="data-note" class="data-note"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p id="attribution">
+        This information is based on competition results owned and maintained by the World Cube Association, published at
+        <a href="https://worldcubeassociation.org/results">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
+      </p>
+      <p>Cubing Time Machine is an unofficial fan project. It is not affiliated with or endorsed by the World Cube Association.</p>
+    </div>
+  </footer>
+</body>
+</html>

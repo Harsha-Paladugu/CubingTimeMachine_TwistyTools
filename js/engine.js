@@ -87,6 +87,40 @@ export function prepareFile(raw) {
 }
 
 /**
+ * The value in a given place among the rows `rows` of the column `v`: the smallest for place 1, and so on up to
+ * rows.length. Found without putting all of them in order (quickselect): the stretch that holds the place is split
+ * around one of its values again and again, and only the part with the place in it is looked at further.
+ */
+function valueInPlace(rows, v, place) {
+  const values = new Float64Array(rows.length);
+  for (let i = 0; i < rows.length; i++) values[i] = v[rows[i]];
+  const wanted = place - 1;
+  let from = 0;
+  let to = values.length - 1;
+  while (from < to) {
+    const middle = values[(from + to) >> 1];
+    let i = from;
+    let j = to;
+    while (i <= j) {
+      while (values[i] < middle) i++;
+      while (values[j] > middle) j--;
+      if (i <= j) {
+        const moved = values[i];
+        values[i] = values[j];
+        values[j] = moved;
+        i++;
+        j--;
+      }
+    }
+    // Now nothing up to j is larger than `middle` and nothing from i on is smaller; what lies between equals it.
+    if (wanted <= j) to = j;
+    else if (wanted >= i) from = i;
+    else break;
+  }
+  return values[wanted];
+}
+
+/**
  * The top N of one table as of the end of `day`.
  * Returns [{ rank, row, tied }, ...] ordered by rank; `row` indexes the table columns.
  * Everybody sharing the Nth place is included, so the list can be longer than N.
@@ -98,9 +132,15 @@ export function rankingAt(table, personCount, day, topN) {
   const { p, v } = table;
   const latest = new Int32Array(personCount).fill(-1);
   for (let i = 0; i < end; i++) latest[p[i]] = i;      // later rows are always improvements
-  const rows = [];
+  let rows = [];
   for (let person = 0; person < personCount; person++) {
     if (latest[person] >= 0) rows.push(latest[person]);
+  }
+  // Only the rows of the list are put in order: those with a value up to the one in Nth place. A file can hold
+  // thousands of people more, and while history plays the list is asked for with every frame.
+  if (Number.isInteger(topN) && topN >= 1 && rows.length > topN) {
+    const last = valueInPlace(rows, v, topN);
+    rows = rows.filter((row) => v[row] <= last);
   }
   // Best value first; equal values in the order they were achieved.
   rows.sort((a, b) => v[a] - v[b] || a - b);
@@ -141,32 +181,99 @@ export function buildTimeline(table, topN) {
   const size = [];
   if (!table) return { days, best, cutoff, size };
   const { p, v, d, n } = table;
-  const sorted = [];              // everybody's current personal best, ascending
+  // Everybody's current personal best, kept as a count per value: `ladder` holds every value of the table once,
+  // in ascending order, and `counts` says how many people stand on each rung. Only two places are ever asked
+  // for - the first and the Nth - so the people need not be kept in order (a table that goes a thousand places
+  // deep holds thousands of them). The counts are stored as a Fenwick tree, in which adding to a rung and
+  // finding the rung of a place both take a number of steps that grows with the logarithm of the ladder.
+  const ladder = Array.from(new Set(v)).sort((a, b) => a - b);
+  const rungs = ladder.length;
+  const counts = new Int32Array(rungs + 1);
+  let top = 1;                    // the largest power of two that is no larger than the ladder
+  while (top * 2 <= rungs) top *= 2;
+  const add = (value, change) => {
+    for (let x = lowerBound(ladder, value) + 1; x <= rungs; x += x & -x) counts[x] += change;
+  };
+  /** The value in place `place` (1 is the best) among the current personal bests. */
+  const valueAt = (place) => {
+    let rung = 0;
+    let before = place - 1;       // so many people have to stand on the rungs below
+    for (let step = top; step > 0; step >>= 1) {
+      const next = rung + step;
+      if (next <= rungs && counts[next] <= before) {
+        rung = next;
+        before -= counts[next];
+      }
+    }
+    return ladder[rung];
+  };
   const current = new Map();      // person -> current personal best
   let i = 0;
   while (i < n) {
     const day = d[i];
     while (i < n && d[i] === day) {
       const old = current.get(p[i]);
-      if (old !== undefined) sorted.splice(lowerBound(sorted, old), 1);
-      sorted.splice(lowerBound(sorted, v[i]), 0, v[i]);
+      if (old !== undefined) add(old, -1);
+      add(v[i], 1);
       current.set(p[i], v[i]);
       i++;
     }
-    const filled = Math.min(topN, sorted.length);
+    const filled = Math.min(topN, current.size);
+    const first = valueAt(1);
+    const lastPlace = filled >= 1 ? valueAt(filled) : undefined;
     const last = days.length - 1;
-    if (last >= 0 && best[last] === sorted[0] && cutoff[last] === sorted[filled - 1] && size[last] === filled) {
+    if (last >= 0 && best[last] === first && cutoff[last] === lastPlace && size[last] === filled) {
       continue;                   // nothing visible changed on this day
     }
     days.push(day);
-    best.push(sorted[0]);
-    cutoff.push(sorted[filled - 1]);
+    best.push(first);
+    cutoff.push(lastPlace);
     size.push(filled);
   }
   return { days, best, cutoff, size };
 }
 
+const timelines = new WeakMap();      // table -> Map(list size -> timeline), the sizes asked for last
+const TIMELINES_PER_TABLE = 4;
+
+/**
+ * buildTimeline(), worked out once per table and list size: going back to a list that was on screen before
+ * must not cost a pass over its whole history again. The answer is shared by everybody who asks, so nobody
+ * may change it.
+ */
+export function timelineOf(table, topN) {
+  if (!table) return buildTimeline(table, topN);
+  let known = timelines.get(table);
+  if (!known) {
+    known = new Map();
+    timelines.set(table, known);
+  }
+  let timeline = known.get(topN);
+  if (timeline) {
+    known.delete(topN);           // asked for most recently: last in line to be forgotten
+  } else {
+    timeline = buildTimeline(table, topN);
+    if (known.size >= TIMELINES_PER_TABLE) known.delete(known.keys().next().value);
+  }
+  known.set(topN, timeline);
+  return timeline;
+}
+
 /** Index of the timeline entry in effect on `day`, or -1 before the first one. */
 export function timelineIndexAt(timeline, day) {
   return countThrough(timeline.days, day) - 1;
+}
+
+/**
+ * The first day after `day` on which one of `tables` gets a new row, or `lastDay` when none of them ever does.
+ * Until then nothing that is built from these tables can change (playback skips such stretches).
+ */
+export function nextChangeAfter(tables, day, lastDay) {
+  let next = lastDay;
+  for (const table of tables) {
+    if (!table) continue;
+    const upcoming = countThrough(table.d, day);
+    if (upcoming < table.n && table.d[upcoming] < next) next = table.d[upcoming];
+  }
+  return next;
 }

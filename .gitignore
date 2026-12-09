@@ -1,11 +1,12 @@
-# The ranking data: about 2,600 generated files that change every day. The
-# GitHub workflow builds them afresh for each deployment, so they are not
-# stored in the repository. (Remove the next line if you publish without the
-# workflow; the README explains how.)
+# The data of the site: about 22,000 generated files (the rankings, and one
+# file per competition) that change every day. The GitHub workflow builds
+# them afresh for each deployment, so they are not stored in the repository.
+# (Remove the next line if you publish without the workflow; the README
+# explains how.)
 data/
 
-# Downloaded WCA exports (about 400 MB each) and the reference rankings of
-# the end-to-end test
+# Downloaded WCA exports (about 400 MB each) and the reference rankings and
+# psych sheets of the end-to-end test
 .cache/
 
 # Python

@@ -23,7 +23,8 @@
   --font-head: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
+/* The dark roles are for screens only: paper is printed in the light ones, whatever theme is switched on. */
+@media screen and (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
     --paper: #191919;
@@ -43,22 +44,24 @@
   }
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: #191919;
-  --ink: #f0f0f0;
-  --ink-2: #ababab;
-  --ink-3: #7c7c7c;
-  --rule: #363636;
-  --control: #8e8e8e;
-  --wash: #232323;
-  --grid: #303030;
-  --axis: #474747;
-  --focus: #6aabf1;
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --good: #53c556;
-  --bad: #eb6263;
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #191919;
+    --ink: #f0f0f0;
+    --ink-2: #ababab;
+    --ink-3: #7c7c7c;
+    --rule: #363636;
+    --control: #8e8e8e;
+    --wash: #232323;
+    --grid: #303030;
+    --axis: #474747;
+    --focus: #6aabf1;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --good: #53c556;
+    --bad: #eb6263;
+  }
 }
 
 /* ───────────── base ───────────── */
@@ -73,14 +76,23 @@
   display: none !important;
 }
 
-/* Without JavaScript, or when the page cannot start, only the message is shown - no dead controls. */
+/* Without JavaScript, or when the page cannot start, only the message is shown - no dead controls,
+   and no link that skips to results that are not there. */
+.no-js .skip-link,
 .no-js .controls,
 .no-js .when,
 .no-js .results,
+.is-broken .skip-link,
 .is-broken .controls,
 .is-broken .when,
 .is-broken .results {
   display: none;
+}
+
+/* The theme switch is wired by the script of the page (with js/site.js). Until that script runs it keeps its
+   place but is not shown. */
+:root:not([data-app]) #theme-toggle {
+  visibility: hidden;
 }
 
 html {
@@ -114,10 +126,13 @@ a,
   text-underline-offset: 3px;
 }
 
-a:hover,
-.link-button:hover {
-  text-decoration-color: currentColor;
-  text-decoration-thickness: 2px;
+/* Hover looks are for pointers that hover: on a touch screen they would stick to whatever was tapped last. */
+@media (hover: hover) {
+  a:hover,
+  .link-button:hover {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+  }
 }
 
 .link-button {
@@ -207,6 +222,53 @@ h1 {
   opacity: 0.3;
 }
 
+/* The pages of the site: text links beside the title, on index.html and on psych.html. The page one is on is
+   plain ink without a line; the switch of the colours keeps its place at the right end. */
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0 auto 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.site-nav a {
+  color: var(--ink-2);
+}
+
+.site-nav a[aria-current="page"] {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .site-nav a:hover {
+    color: var(--ink);
+  }
+}
+
+/* On a phone the title and the switch fill the row: the links take a line of their own under it. The title
+   keeps the room the switch leaves and breaks inside it on the narrowest screens, so that the switch stays
+   beside it. */
+@media (max-width: 760px) {
+  .masthead-row {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .masthead-row h1 {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .site-nav {
+    order: 3;
+    width: 100%;
+    margin: 7px 0 0;
+  }
+}
+
 .tagline {
   margin-top: 6px;
   max-width: 70ch;
@@ -227,9 +289,11 @@ h1 {
   cursor: pointer;
 }
 
-.plain-button:hover {
-  color: var(--ink);
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .plain-button:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
 }
 
 /* ───────────── controls ───────────── */
@@ -269,6 +333,29 @@ h1 {
   .field-label {
     margin-bottom: 0;
   }
+
+  /* The size of the lists: the label takes its own width and stands close to its number, so that the two
+     read as one - "Top 100". */
+  .field-top {
+    grid-template-columns: auto auto;
+    column-gap: 9px;
+  }
+
+  /* "Top" belongs beside "Result". Where one row is too short for the three fields, the two go to the next
+     row together: the room "Top" needs (the gap of the row, a label of up to 26 px, 9 px, the box of
+     62 px) is kept free as a margin of the field in front of it, and "Top" itself, a field without a width
+     of its own, is drawn into that margin. A browser that cannot ask for the field in front leaves "Top"
+     an ordinary field, which may then stand alone on the second row. */
+  @supports selector(:has(a)) {
+    .field-row > .field:has(+ .field-top) {
+      margin-right: 127px;
+    }
+
+    .field-top {
+      width: 0;
+      margin-left: -127px;
+    }
+  }
 }
 
 .field-row {
@@ -281,11 +368,18 @@ h1 {
   border-top: 1px solid var(--rule);
 }
 
-/* Events: a strip of plain cells; the chosen one is printed in reverse. */
+/* Events: a strip of plain cells; the chosen one is printed in reverse.
+   The strip has its height before js/app.js has filled it, so that the controls under it do not move when
+   the cells arrive: one row of cells on a wide screen, more on narrower ones (set below; never more rows
+   than the cells really take there). A cell is its padding, the icon with the gap under it, and the name. */
 .events {
+  --event-rows: 1;
+  --event-pad: 12px;
+  --event-icon: 25px;
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
+  min-height: calc(var(--event-rows) * (var(--event-pad) + var(--event-icon) + 14.4px));
   margin-left: -4px;
 }
 
@@ -318,18 +412,32 @@ h1 {
   white-space: nowrap;
 }
 
+/* The icon has its box from the start and is shown when its font has arrived (js/site.js), so that nothing
+   moves at that moment. Only when the font cannot be had do the boxes go, and the names stand alone. */
 .event-face .cubing-icon {
-  display: none;
+  display: block;
+  height: 21px;
   font-size: 21px;
   line-height: 1;
+  visibility: hidden;
 }
 
 .icons-ready .event-face .cubing-icon {
-  display: block;
+  visibility: visible;
 }
 
-.event:hover .event-face {
-  background: var(--wash);
+.icons-failed .event-face .cubing-icon {
+  display: none;
+}
+
+.icons-failed .events {
+  --event-icon: 0px;
+}
+
+@media (hover: hover) {
+  .event:hover .event-face {
+    background: var(--wash);
+  }
 }
 
 .event input:checked + .event-face {
@@ -347,10 +455,6 @@ h1 {
   color: var(--ink-2);
 }
 
-.event.is-retired input:checked + .event-face {
-  color: var(--paper);
-}
-
 .events-divider {
   display: flex;
   align-items: flex-end;
@@ -361,11 +465,18 @@ h1 {
   font-size: 12px;
 }
 
+/* The label "Retired" and the first retired event are one item of the strip: no line break can part them. */
+.retired-lead {
+  display: flex;
+}
+
 /* Buttons, selects and inputs share one square box. */
 .btn,
 .select,
 .date-input,
+.number-input,
 .filter input,
+.lookup input,
 .choice-item span {
   height: 34px;
   border: 1px solid var(--control);
@@ -387,17 +498,18 @@ h1 {
   cursor: pointer;
 }
 
-.btn:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--wash);
+@media (hover: hover) {
+  .btn:hover:not([aria-disabled="true"]) {
+    background: var(--wash);
+  }
 }
 
-.btn:active:not(:disabled, [aria-disabled="true"]) {
+.btn:active:not([aria-disabled="true"]) {
   background: var(--ink);
   color: var(--paper);
 }
 
 /* aria-disabled: a button that has run out of road (the newest day is reached) but keeps the keyboard focus. */
-.btn:disabled,
 .btn[aria-disabled="true"] {
   border-color: var(--rule);
   color: var(--ink-3);
@@ -420,14 +532,25 @@ h1 {
   color: var(--paper);
 }
 
-.btn-primary:hover:not(:disabled, [aria-disabled="true"]),
-.btn-play:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ink-2);
-  border-color: var(--ink-2);
+@media (hover: hover) {
+  .btn-primary:hover:not([aria-disabled="true"]),
+  .btn-play:hover:not([aria-disabled="true"]) {
+    background: var(--ink-2);
+    border-color: var(--ink-2);
+  }
 }
 
+/* Pressed, a filled button turns to paper - the reverse of what the plain ones do. */
+.btn-primary:active:not([aria-disabled="true"]),
+.btn-play:active:not([aria-disabled="true"]) {
+  border-color: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Wide enough for "Pause" as well, so that the speed button beside it stays where it is. */
 .btn-play {
-  min-width: 82px;
+  min-width: 88px;
 }
 
 .btn-play .icon-pause,
@@ -475,6 +598,13 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+/* The size of the lists: room for "1,000". */
+.number-input {
+  width: 62px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
 .choice {
   display: inline-flex;
 }
@@ -495,8 +625,10 @@ h1 {
   margin-left: -1px;
 }
 
-.choice-item:hover input:not(:disabled):not(:checked) + span {
-  background: var(--wash);
+@media (hover: hover) {
+  .choice-item:hover input:not(:disabled):not(:checked) + span {
+    background: var(--wash);
+  }
 }
 
 .choice-item input:checked + span {
@@ -753,8 +885,10 @@ h1 {
   cursor: pointer;
 }
 
-.timeline-table summary:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .timeline-table summary:hover {
+    color: var(--ink);
+  }
 }
 
 .timeline-table[open] summary {
@@ -765,8 +899,13 @@ h1 {
   max-width: 640px;
 }
 
-.th-note {
-  font-weight: 400;
+/* On a phone its headings may take two lines (the main tables keep theirs on one); a date stays whole. */
+.data-table.mini-table thead th {
+  white-space: normal;
+}
+
+.data-table.mini-table th[scope="row"] {
+  white-space: nowrap;
 }
 
 /* A column heading in two lengths: the short one takes over on narrow screens. */
@@ -803,14 +942,107 @@ h1 {
 }
 
 .results.is-loading .figures,
+.results.is-loading .lookup-out,
 .results.is-loading .panel {
   opacity: 0.4;
 }
 
-/* Key figures: one row, separated by rules. No boxes. */
+/* "Rank a result": a field at the right end of the heading of the results, level with the date line - as
+   the title of a list has its tools. The heading becomes a row only where it holds that field and the field
+   is on offer; every other heading stays the plain block it was. Where the browser cannot ask what the
+   heading holds, the field stands on a line of its own under the date. */
+.lookup {
+  margin-top: 10px;
+}
+
+@supports selector(:has(a)) {
+  .results-head:has(> .lookup:not([hidden])) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 24px;
+  }
+
+  .lookup {
+    margin-top: 0;
+  }
+}
+
+.lookup input {
+  width: 172px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The answer: up to three plain sentences under the heading - the place in the chosen region, the regions
+   around it, and until when the result would have held its ground.
+   The first two change with the date: places and numbers of people grow, a place is shared or not, a record
+   stands or has fallen. The key figures and the list under the answer must not hop when a sentence gains or
+   loses a line while history plays, so the lines are settled by the width of the screen, not by the day:
+   - the first sentence has the whole row on a wide screen, where it always fits one line; on narrower
+     screens room is kept for the most lines it takes there (--answer-lines, set per width further down
+     from the answers to many results in many regions, through the whole of their history);
+   - the clauses of the second stand one under the other where one line cannot always hold both (below);
+   - the third does not depend on the date. */
+.lookup-out {
+  --answer-lines: 1;
+  margin: 12px 0 0;
+}
+
+.lookup-answer {
+  max-width: 120ch;
+  min-height: calc(var(--answer-lines) * 1.5em);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A sentence that stands alone says how a result is written: nothing follows it, and nothing changes. */
+.lookup-answer:only-child {
+  min-height: 0;
+}
+
+.lookup-more {
+  max-width: 110ch;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One clause of a sentence ("in the world 115th of 107,797,"): a line breaks between two clauses, and
+   inside one only when it is wider than the line. */
+.lookup-item {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+/* The link at the end of the first sentence ("Show in the list"), in the type of the lines under it. */
+.lookup-action {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+@media (hover: hover) {
+  .lookup-action:hover {
+    color: var(--ink);
+  }
+}
+
+/* Key figures: one row of equal columns, as many as there are figures (five, or four for a country),
+   separated by rules. No boxes.
+   The notes change their length with the date, and with it the number of their lines. Room is kept for the
+   longest of them (the three numbers below, set per screen width from what the whole history of many lists
+   needs), so that the row keeps one height and the table under it stays put while history plays. */
 .figures {
+  --note-lines: 1;                      /* every note */
+  --countries-lines: 3;                 /* the note that names three countries: one each, when their names are long */
+  --change-lines: 2;                    /* the line that compares with an earlier day */
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   margin-top: 16px;
   overflow: hidden;
   border-top: 1px solid var(--rule);
@@ -825,22 +1057,52 @@ h1 {
   border-left: 1px solid var(--rule);
 }
 
+/* A label stays on one line, so that the figures of a row stand level; where the equal share of the row
+   is too narrow for one, its column takes what it needs from the others. */
 .figure dt {
   color: var(--ink-2);
   font: 600 13px/1.3 var(--font);
+  white-space: nowrap;
 }
 
 .figure-value {
   margin-top: 3px;
   font: 600 27px/1.15 var(--font-head);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .figure-note,
 .figure-change {
+  min-height: calc(var(--note-lines) * 1.4em);
   color: var(--ink-2);
   font-size: 13px;
   line-height: 1.4;
+}
+
+/* The countries are the fourth of five figures (the list of a country has four, and no such note). */
+.figure:nth-child(4):nth-last-child(2) .figure-note {
+  min-height: calc(var(--countries-lines) * 1.4em);
+}
+
+.figure-change {
+  min-height: calc(var(--change-lines) * 1.4em);
+}
+
+/* The comparison shares its room with the note above it: a long name over a short comparison needs no
+   more than a short name over a long one. The lines of both are kept together by a strut without width,
+   which starts beside the note and reaches down past it. */
+@supports selector(:has(a)) {
+  .figure-change {
+    min-height: 0;
+  }
+
+  .figure:has(.figure-change) .figure-note::before {
+    content: "";
+    float: left;
+    width: 0;
+    height: calc((var(--note-lines) + var(--change-lines)) * 1.4em);
+  }
 }
 
 .figure-change.is-good {
@@ -851,18 +1113,17 @@ h1 {
   color: var(--bad);
 }
 
-/* Views */
+/* Views: one row of tabs; where a row is too short for them (on a phone, see below) they wrap onto a second.
+   The strip never scrolls and cuts nothing off, so the focus outline of a tab is drawn around it, clear of
+   its letters, as around every other control. Where the page is scrolled to the strip (after "Show only the
+   first 100"), it stops a little short of the edge of the window: the outline needs that room there too. */
 .tabs {
   display: flex;
-  gap: 26px;
+  flex-wrap: wrap;
+  gap: 0 26px;
   margin-top: 22px;
   border-bottom: 1px solid var(--rule);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabs::-webkit-scrollbar {
-  display: none;
+  scroll-margin-top: 8px;
 }
 
 .tab {
@@ -878,17 +1139,15 @@ h1 {
   cursor: pointer;
 }
 
-.tab:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--ink);
+  }
 }
 
 .tab[aria-selected="true"] {
   border-bottom-color: var(--ink);
   color: var(--ink);
-}
-
-.tab:focus-visible {
-  outline-offset: -2px;
 }
 
 .panel-head {
@@ -920,9 +1179,36 @@ h1 {
   padding: 0 10px;
 }
 
-.filter input::placeholder {
+.filter input::placeholder,
+.lookup input::placeholder,
+.number-input::placeholder {
   color: var(--ink-2);
   opacity: 1;
+}
+
+/* A switch of the list ("Only people in the top 100 on this date"): a plain check box, as high as its neighbours. */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+/* Wide enough for "Link copied" as well: the controls beside the button do not move when it answers. */
+#share {
+  min-width: 104px;
 }
 
 .notice {
@@ -930,6 +1216,17 @@ h1 {
   max-width: 95ch;
   color: var(--ink-2);
   font-size: 13px;
+}
+
+/* The note may end with a text button ("Show all 995"): part of the sentence, in its type. */
+.notice .plain-button {
+  padding: 0;
+  font-size: inherit;
+}
+
+/* The sentence about a list that is cut short keeps a line to itself, with the button that shows all of it. */
+.notice-line {
+  display: block;
 }
 
 /* ───────────── tables ───────────── */
@@ -983,14 +1280,30 @@ h1 {
   padding-right: 6px;
 }
 
-/* A slightly heavier rule after every fifth place, as on a printed results sheet. */
-.data-table[data-view="ranking"] tbody tr:nth-child(5n) > td {
+/* A slightly heavier rule after every fifth row, as on a printed results sheet - where js/app.js says
+   that counting in fives means something (data-rhythm: a whole list, not a filtered one). */
+.data-table[data-rhythm] tbody tr:nth-child(5n) > td {
   border-bottom-color: var(--axis);
 }
 
-.data-table tbody tr:hover > td,
-.data-table tbody tr:hover > th[scope="row"] {
-  background: var(--wash);
+/* The line of a result typed into "Rank a result" is no place of the list: where the browser can leave it
+   out of the count, the heavier rule follows every fifth person as before. (A table without such a line
+   comes out the same either way.) */
+@supports selector(:nth-child(1 of .x)) {
+  .data-table[data-rhythm] tbody tr:nth-child(5n) > td {
+    border-bottom-color: var(--rule);
+  }
+
+  .data-table[data-rhythm] tbody tr:nth-child(5n of :not(.marker-row)) > td {
+    border-bottom-color: var(--axis);
+  }
+}
+
+@media (hover: hover) {
+  .data-table tbody tr:hover > td,
+  .data-table tbody tr:hover > th[scope="row"] {
+    background: var(--wash);
+  }
 }
 
 .col-rank {
@@ -1155,9 +1468,51 @@ h1 {
   position: static;
 }
 
-/* The row the selected date points at: the standing record, the current number one, the selected country. */
-.is-current > td:first-child {
-  box-shadow: inset 3px 0 0 var(--ink);
+/* The record history has no room for a column of five solves beside its other columns, at any width:
+   there the solves always stand as a second line under the name. */
+.data-table[data-view="records"] .col-solves {
+  display: none;
+}
+
+.data-table[data-view="records"] .sub.solves {
+  display: block;
+}
+
+/* The row the selected date points at: the standing record, the current number one, the selected country.
+   A bar on its left edge - a border, so that it is also there on paper and in forced colours.
+   The line of a result typed into "Rank a result" is marked the same way. */
+.is-current > td:first-child,
+.marker-row > td:first-child {
+  position: relative;
+}
+
+.is-current > td:first-child::before,
+.marker-row > td:first-child::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 3px solid var(--ink);
+}
+
+/* That line stands between the two people the result would separate. It is no person and no place of the
+   list: the bar, a few plain words, and the result in line with the results around it. It is nothing to
+   point at, so it has no wash; when the page jumps to it ("Show in the list") the focus is drawn inside
+   its cells, where the box of the table cannot cut it off. */
+@media (hover: hover) {
+  .data-table tbody tr.marker-row:hover > td {
+    background: none;
+  }
+}
+
+.marker-row:focus {
+  outline: none;
+}
+
+.marker-row:focus-visible > td {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 .col-bar {
@@ -1188,11 +1543,13 @@ h1 {
   padding-bottom: 12px;
 }
 
-.data-table tbody tr.more-row:hover > td {
-  background: none;
+@media (hover: hover) {
+  .data-table tbody tr.more-row:hover > td {
+    background: none;
+  }
 }
 
-.group-row th {
+.data-table .group-row th {
   padding-top: 22px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--ink);
@@ -1200,7 +1557,7 @@ h1 {
   letter-spacing: 0.02em;
 }
 
-.group-row:first-child th {
+.data-table .group-row:first-child th {
   padding-top: 10px;
 }
 
@@ -1216,8 +1573,10 @@ h1 {
   cursor: pointer;
 }
 
-.sort-button:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .sort-button:hover {
+    color: var(--ink);
+  }
 }
 
 .sort-button[aria-pressed="true"] {
@@ -1225,8 +1584,17 @@ h1 {
   text-decoration: none;
 }
 
+/* The mark of the column the list is sorted by: down for most first, up for A to Z and best first.
+   It is not read out (aria-sort says it); browsers that do not know the "/" form keep the first line.
+   The space before it does not break, so the mark never stands alone on a line of its own. */
 .sort-button[aria-pressed="true"]::after {
-  content: " \25BE";
+  content: "\A0\25BE";
+  content: "\A0\25BE" / "";
+}
+
+th[aria-sort="ascending"] .sort-button[aria-pressed="true"]::after {
+  content: "\A0\25B4";
+  content: "\A0\25B4" / "";
 }
 
 /* The key under a table: what its symbols mean. */
@@ -1249,12 +1617,12 @@ h1 {
   font-weight: 600;
 }
 
+/* The bar of the marked row, drawn the same way: a border. */
 .key-mark {
   display: inline-block;
-  width: 3px;
   height: 13px;
   margin-right: 7px;
-  background: var(--ink);
+  border-left: 3px solid var(--ink);
   vertical-align: -2px;
 }
 
@@ -1321,94 +1689,10 @@ h1 {
 
 /* ───────────── narrow screens ───────────── */
 
-@media (max-width: 760px) {
-  .wrap {
-    padding: 0 14px;
-  }
-
-  h1 {
-    font-size: 22px;
-  }
-
-  .mark {
-    width: 18px;
-    height: 18px;
-  }
-
-  .field-row {
-    gap: 14px 22px;
-  }
-
-  .field-region,
-  .field-date {
-    width: 100%;
-  }
-
-  .region-controls .select {
-    flex: 1 1 160px;
-    width: auto;
-  }
-
-  .event-face {
-    min-width: 46px;
-    padding: 6px 5px 4px;
-  }
-
-  .tl {
-    height: 168px;
-  }
-
-  .hint-keys {
-    display: none;
-  }
-
-  .results-head h2 {
-    font-size: 24px;
-  }
-
-  .figures {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .figure {
-    padding: 9px 10px 10px 13px;
-  }
-
-  .figure-value {
-    font-size: 22px;
-  }
-
-  /* Five tabs do not fit one line of a phone: they wrap, so that none is out of sight. */
-  .tabs {
-    flex-wrap: wrap;
-    gap: 0 14px;
-  }
-
-  .tab {
-    font-size: 14px;
-  }
-
-  .toolbar,
-  .filter {
-    width: 100%;
-  }
-
-  .filter input {
-    flex: 1 1 0;
-    width: auto;
-  }
-
-  /* A label and its control may sit on two lines when one line is too short for both. */
-  .inline-select {
-    flex-wrap: wrap;
-    max-width: 100%;
-  }
-
-  .inline-select .select {
-    min-width: 0;
-    max-width: 100%;
-  }
-
+/* The compact table: the wide columns give way to second lines under the name. It is used on every
+   screen that is narrower than the widest of the full tables needs (measured over all lists and views),
+   so that no table has to be scrolled sideways. Paper always gets the full table. */
+@media screen and (max-width: 1009px) {
   .c-wide {
     display: none;
   }
@@ -1439,23 +1723,350 @@ h1 {
   }
 }
 
-/* The narrowest phones: a little less air, so that four columns still fit. */
-@media (max-width: 360px) {
-  .tabs {
-    gap: 0 12px;
+/* The answer to "Rank a result". Below this width the row is not always long enough for the longest first
+   sentence with the link at its end ("... (shared with 1 person): level with the national record. Show in
+   the list"): the room of a second line is kept for it. */
+@media screen and (max-width: 1009px) {
+  .lookup-out {
+    --answer-lines: 2;
+  }
+}
+
+/* A little wider, every column fits except the five solves of an average: they stay under the name. */
+@media screen and (min-width: 1010px) and (max-width: 1149px) {
+  .data-table[data-view="ranking"] .col-solves {
+    display: none;
   }
 
-  .data-table th,
-  .data-table td {
-    padding-right: 8px;
+  .data-table[data-view="ranking"] .sub.solves {
+    display: block;
+  }
+}
+
+/* For most of that stretch the days in the top 100 keep their short heading: under the long one the table
+   is wider than its box up to about 1045 px when the list holds a long country name. */
+@media screen and (min-width: 1010px) and (max-width: 1144px) {
+  .data-table[data-view="tenure"] .h-wide {
+    display: none;
+  }
+
+  .data-table[data-view="tenure"] .h-narrow {
+    display: inline;
+  }
+}
+
+/* Up to here the last of the events goes to a second row. (With a scrollbar beside the page it does so
+   for 15 px more: the rows are counted again by the width of the strip itself, after the last of these blocks.) */
+@media (max-width: 1170px) {
+  .events {
+    --event-rows: 2;
+  }
+}
+
+/* Between phone and desktop: five key figures in one row, in the smaller type of the phone;
+   a name may take two lines. */
+@media (min-width: 761px) and (max-width: 1009px) {
+  .figures {
+    --note-lines: 2;
+  }
+
+  .figure {
+    padding: 10px 10px 10px 11px;
+  }
+
+  .figure-value {
+    font-size: 22px;
+  }
+}
+
+/* Just above the phone the five columns are at their narrowest: a comparison can take three lines there,
+   and so can the names of two people who share the first place. (The four figures of a country have room.) */
+@media (min-width: 761px) and (max-width: 800px) {
+  .figures:has(.figure:nth-child(5)) {
+    --change-lines: 3;
+  }
+}
+
+@media (max-width: 760px) {
+  .wrap {
+    padding: 0 14px;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+
+  .mark {
+    width: 18px;
+    height: 18px;
+  }
+
+  .field-row {
+    gap: 14px 22px;
+  }
+
+  .field-region,
+  .field-date {
+    width: 100%;
+  }
+
+  .region-controls .select {
+    flex: 1 1 160px;
+    width: auto;
+  }
+
+  .events {
+    --event-pad: 10px;
+  }
+
+  .event-face {
+    min-width: 46px;
+    padding: 6px 5px 4px;
+  }
+
+  .tl {
+    height: 168px;
+  }
+
+  .hint-keys {
+    display: none;
+  }
+
+  .results-head h2 {
+    font-size: 24px;
+  }
+
+  /* Two columns; a figure that is left over at the end takes the whole row, where its note has one line. */
+  .figures {
+    --note-lines: 2;
+    --countries-lines: 2;
+    --change-lines: 1;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .figure {
+    padding: 9px 10px 10px 13px;
+  }
+
+  .figure:last-child:nth-child(odd) {
+    --note-lines: 1;
+    grid-column: 1 / -1;
+  }
+
+  .figure-value {
+    font-size: 22px;
+  }
+
+  /* Five tabs do not fit one row of a phone: they stand closer and wrap onto a second row. */
+  .tabs {
+    column-gap: 14px;
+  }
+
+  .tab {
+    font-size: 14px;
+  }
+
+  .toolbar,
+  .filter {
+    width: 100%;
+  }
+
+  .filter input {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  /* A label and its control may sit on two lines when one line is too short for both. */
+  .inline-select {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .inline-select .select {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* "Rank a result" takes a row of its own under the date line: the label keeps its width, the box takes
+     the rest - and the answer follows directly, so that both stay above the keyboard of a phone. */
+  .lookup {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .lookup > span {
+    flex: none;
+  }
+
+  .lookup input {
+    flex: 1 1 0;
+    width: auto;
   }
 
   .data-table .col-rank {
     padding-right: 9px;
   }
+}
+
+/* The answer to "Rank a result" on phones and small tablets. One line cannot always hold both clauses of
+   the sentence about the regions around the chosen one ("In Europe 43rd of 40,061," and "in the world 115th
+   of 107,797."), so here they stand one under the other on every day. That sentence is the one in the
+   middle of three - or, where the browser can ask, the one without a date in it (the dates of the last
+   sentence are buttons that lead to their day). */
+@media screen and (max-width: 700px) {
+  .lookup-answer + .lookup-more:not(:last-child) .lookup-item {
+    display: block;
+  }
+
+  .lookup-more:not(:has([data-day])) .lookup-item {
+    display: block;
+  }
+}
+
+/* Eleven events fit in a row here (the twelfth from 576 px): three rows of them. */
+@media (max-width: 575px) {
+  .events {
+    --event-rows: 3;
+  }
+}
+
+/* Phones: half a screen is too narrow for three countries on two lines, and for a comparison on one. */
+@media (max-width: 540px) {
+  .figures {
+    --countries-lines: 3;
+    --change-lines: 2;
+  }
+}
+
+/* Phones: the first sentence of the answer to "Rank a result" takes two lines on most days and three on
+   some; the room of three is kept. */
+@media screen and (max-width: 519px) {
+  .lookup-out {
+    --answer-lines: 3;
+  }
+}
+
+/* Phones: a little less air between the columns, and the name gives way in the record history,
+   where a date and a long result stand in front of it. */
+@media (max-width: 399px) {
+  .data-table th,
+  .data-table td {
+    padding-right: 8px;
+  }
+
+  .data-table[data-view="records"] .col-name {
+    min-width: 100px;
+  }
+}
+
+/* Seven events fit in a row here (the eighth from 392 px): four rows of them. */
+@media (max-width: 391px) {
+  .events {
+    --event-rows: 4;
+  }
+}
+
+/* The three blocks above count the rows by the width of the window, but the strip wraps by its own width:
+   beside a scrollbar that takes its 15 px from the page, it needs the next row that much earlier. Where the
+   browser can ask for the width of the field itself, that decides - the same limits, less the margins of the
+   page - and the blocks above are left for the browsers that cannot. */
+.controls > .field:first-child {
+  container-type: inline-size;
+}
+
+@container (min-width: 1123px) {
+  .events {
+    --event-rows: 1;
+  }
+}
+
+@container (min-width: 548px) and (max-width: 1122px) {
+  .events {
+    --event-rows: 2;
+  }
+}
+
+@container (min-width: 364px) and (max-width: 547px) {
+  .events {
+    --event-rows: 3;
+  }
+}
+
+@container (max-width: 363px) {
+  .events {
+    --event-rows: 4;
+  }
+}
+
+/* Smaller phones (375 and 360 px): less air still in the tables, so that four columns fit. */
+@media (max-width: 379px) {
+  .data-table th,
+  .data-table td {
+    padding-right: 6px;
+  }
 
   .col-name {
     min-width: 104px;
+  }
+
+  .data-table[data-view="records"] .col-name {
+    min-width: 88px;
+  }
+}
+
+/* Narrower than the 375 px phones: beside the movement column the dates of a competition may break
+   like the rest of their line. */
+@media (max-width: 368px) {
+  .data-table:has(.col-move) .sub .nowrap {
+    white-space: normal;
+  }
+}
+
+/* Small phones: the tabs stand a little closer; the two keys of the chart stand one above the other. */
+@media (max-width: 360px) {
+  .tabs {
+    column-gap: 12px;
+  }
+
+  .timeline-legend {
+    flex-direction: column;
+  }
+}
+
+/* The narrowest phones (320 to 352 px): the name gives way a little more, dates break everywhere, and a
+   multi-blind result stands on two lines - the score above the time. */
+@media (max-width: 352px) {
+  /* Half a screen is too narrow here for the longest label of the key figures. */
+  .figure dt {
+    white-space: normal;
+  }
+
+  .col-name {
+    min-width: 96px;
+  }
+
+  .data-table[data-view="records"] .col-name {
+    min-width: 72px;
+  }
+
+  .sub .nowrap {
+    white-space: normal;
+  }
+
+  /* Only a multi-blind result has a space to break at; every other value keeps its width (min-width). */
+  .col-result .value {
+    width: min-content;
+    white-space: normal;
+  }
+}
+
+/* The narrowest phones (320 to 343 px): the longest clause of the answer to "Rank a result" ("In North
+   America 30,668th of 78,624 (shared with 31),") is wider than the screen in the type of the other notes.
+   A little smaller, every clause keeps to its one line on every day. */
+@media screen and (max-width: 343px) {
+  .lookup-more {
+    font-size: 12px;
   }
 }
 
@@ -1468,7 +2079,9 @@ h1 {
 /* ───────────── high contrast and print ───────────── */
 
 @media (forced-colors: active) {
-  :root {
+  /* Also for a theme that was chosen with the switch: the roles follow the system colours. */
+  :root,
+  :root[data-theme] {
     --paper: Canvas;
     --ink: CanvasText;
     --ink-2: CanvasText;
@@ -1492,8 +2105,23 @@ h1 {
     color: HighlightText;
   }
 
+  /* A transparent border would be drawn here, in the colour of the text: only the selected tab has
+     one, and the others keep its place as padding. */
+  .tab {
+    padding-bottom: 10px;
+    border-bottom: 0;
+  }
+
   .tab[aria-selected="true"] {
-    border-bottom-color: Highlight;
+    padding-bottom: 7px;
+    border-bottom: 3px solid Highlight;
+  }
+
+  /* The drawn arrow of the selects is a background, which is not shown here: the native one returns. */
+  .select {
+    padding-right: 10px;
+    appearance: auto;
+    -webkit-appearance: auto;
   }
 
   .bar,
@@ -1508,15 +2136,21 @@ h1 {
 }
 
 @media print {
+  .site-nav,
   .controls,
   .field-date,
   .timeline-hint,
   .timeline-table,
   .tabs,
   .toolbar,
+  .lookup,
+  .lookup-action,
+  .notice-line .link-button,
   .plain-button,
   .skip-link,
   .more-row,
+  .key-links,
+  .screen-only,
   .alert {
     display: none !important;
   }
@@ -1530,8 +2164,35 @@ h1 {
   }
 
   a,
-  .link-button {
+  .link-button,
+  .sort-button {
     text-decoration: none;
+  }
+
+  /* The head of a table is printed again at the top of every sheet, but a button in it is left out there:
+     on paper the headings that sort the list are plain words. */
+  .sort-button {
+    display: contents;
+  }
+
+  /* Nothing changes on paper: no lines are kept free under the key figures. */
+  .figures {
+    --note-lines: 1;
+    --countries-lines: 1;
+    --change-lines: 1;
+  }
+
+  /* Filled marks are printed as they are, also when the browser leaves backgrounds out. */
+  .tl-key,
+  .tag-wr {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* A heading is not left behind at the foot of a page. */
+  h2,
+  h3 {
+    break-after: avoid;
   }
 
   /* The full table in small type, whatever the width of the paper; no row is cut in two. */
@@ -1539,22 +2200,44 @@ h1 {
     font-size: 9.5px;
   }
 
-  .data-table .c-wide {
-    display: table-cell;
-  }
-
-  .data-table .sub,
-  .h-narrow {
-    display: none;
-  }
-
-  .h-wide {
-    display: inline;
-  }
-
   .data-table th,
-  .data-table td {
+  .data-table td,
+  .data-table .col-rank {
     padding-right: 8px;
+  }
+
+  /* The rows stand closer together than on a screen, where they are also something to point at. */
+  .data-table tbody td,
+  .data-table tbody th {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  /* The list of countries is the longest, with one line for each of them: set closer still, it takes
+     five sheets of paper and not six. */
+  .data-table[data-view="countries"] tbody td {
+    padding-top: 1px;
+    padding-bottom: 1px;
+    line-height: 1.3;
+  }
+
+  /* Everything in the table in the one size; headings may take two lines. */
+  .data-table thead th {
+    font-size: inherit;
+    white-space: normal;
+  }
+
+  .local-name,
+  .move,
+  .move-new,
+  .still {
+    font-size: inherit;
+  }
+
+  /* The tags follow the small type, so that a row with one is no taller than the others. */
+  .data-table .tag {
+    font-size: 8px;
+    line-height: 11px;
   }
 
   .data-table tr,
@@ -1566,7 +2249,24 @@ h1 {
     font-size: 9px;
   }
 
+  /* The five solves of an average stand closer together than on a screen: with the air they have there, the
+     lists with the longest times are wider than an A4 sheet, and the last solve would be cut off. */
+  .solve {
+    min-width: calc(var(--solve-ch, 5) * 1ch + 0.5em);
+    padding-right: 0.3em;
+  }
+
+  .solve .paren {
+    left: calc(100% - 0.3em);
+  }
+
+  /* Room for a name on one line; the bar gives way. */
   .col-name {
-    min-width: 0;
+    min-width: 9em;
+  }
+
+  .col-bar {
+    width: 14%;
+    min-width: 60px;
   }
 }
