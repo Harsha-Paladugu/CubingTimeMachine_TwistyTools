@@ -84,7 +84,7 @@
     <section class="results sheet" id="results" aria-labelledby="results-title" tabindex="-1" hidden>
       <header class="results-head">
         <h2 id="results-title"></h2>
-        <p id="results-place" class="results-date"></p>
+        <dl id="results-place" class="profile-facts"></dl>
         <p id="results-asof" class="sheet-asof"></p>
       </header>
 
@@ -103,8 +103,11 @@
       </div>
 
       <div id="panel" class="panel">
+        <div class="panel-head">
+          <h3 id="panel-title" class="panel-title"></h3>
+        </div>
         <div class="table-wrap table-main">
-          <table id="table" class="data-table sheet-table profile-table" aria-labelledby="results-title">
+          <table id="table" class="data-table sheet-table profile-table" aria-labelledby="panel-title">
             <thead id="table-head"></thead>
             <tbody id="table-body"></tbody>
           </table>
@@ -121,7 +124,7 @@
       <ul>
         <li><strong>A profile</strong> shows somebody's personal bests as they stood at the end of the chosen day: for every event the best single and the best average they had by then, each with the day it counts from.</li>
         <li><strong>The day a result counts from</strong> is the last day of its competition, as everywhere on this site.</li>
-        <li><strong>NR, CR and WR</strong> are the places of a result in the country, in the continent and in the world: one more than the number of people who had a better one at the end of that day. People with the same result share a place. The places are worked out in your browser from everybody's personal bests, event by event, so they appear a moment after the results.</li>
+        <li><strong>NR, CR and WR</strong> stand on both sides of the two results, as on a WCA profile: the places of the single on the left, those of the average on the right. They are the places of a result in the country, in the continent and in the world: one more than the number of people who had a better one at the end of that day. People with the same result share a place. The places are worked out in your browser from everybody's personal bests, event by event, so they appear a moment after the results.</li>
         <li><strong>The country</strong> is the one the person represented in their newest result by that day; the national and continental places are places in that country and its continent.</li>
         <li><strong>Competitions</strong> counts the competitions the person has a successful result at.</li>
         <li><strong>The search</strong> finds people by the words of their name as it is written in Latin letters, or by their WCA ID from the year on (2009ZE…).</li>

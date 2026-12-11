@@ -33,6 +33,69 @@
   vertical-align: -3px;
 }
 
+/* The facts under the name, side by side as on a WCA profile: a small label over each. */
+.profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 36px;
+  margin: 10px 0 2px;
+}
+
+.profile-facts dt {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.profile-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The table of a WCA profile: NR, CR and WR on both sides of the two results, at every width. A place that is
+   the first of its region - the record of the time - is bold. */
+.profile-table .col-wr {
+  padding-left: 7px;
+  padding-right: 7px;
+}
+
+.profile-table .is-first {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.profile-event .event-short {
+  display: none;
+}
+
+/* On a narrow screen the events go by their short names and everything stands closer together; what still does
+   not fit can be pushed sideways, as on the WCA website. */
+@media (max-width: 600px) {
+  .profile-event .event-long {
+    display: none;
+  }
+
+  .profile-event .event-short {
+    display: inline;
+  }
+
+  .profile-table th,
+  .profile-table td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .profile-table .col-wr {
+    font-size: 12.5px;
+  }
+
+  .profile-event .cubing-icon {
+    margin-right: 3px;
+  }
+}
+
 /* Under a result: the day it counts from. */
 .profile-table .since {
   color: var(--ink-2);

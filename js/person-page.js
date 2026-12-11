@@ -14,7 +14,7 @@ import {
   countryAt, competitionsBy, profileAt,
 } from './person.js';
 import {
-  WCA, esc, ICON_CLASS, ICON_EVENTS, loadIconFont, wireThemeSwitch, startPage,
+  WCA, esc, SHORT_NAMES, ICON_CLASS, ICON_EVENTS, loadIconFont, wireThemeSwitch, startPage,
   fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, exportDayOf, fillExportDate,
 } from './site.js';
 
@@ -43,6 +43,7 @@ const dom = {
   asOf: $('results-asof'),
   sheetAlert: $('sheet-alert'),
   panel: $('panel'),
+  panelTitle: $('panel-title'),
   tableWrap: document.querySelector('#panel .table-wrap'),
   head: $('table-head'),
   body: $('table-body'),
@@ -187,7 +188,9 @@ let cells = new Map();        // "event kind level" -> the cell of that rank
 
 function eventHtml(id) {
   const icon = ICON_EVENTS.has(id) ? `<span class="cubing-icon ${ICON_CLASS[id] || `event-${id}`}" aria-hidden="true"></span>` : '';
-  return `${icon}<span>${esc(eventsById.get(id).name)}</span>`;
+  const name = eventsById.get(id).name;
+  // The full name, and the short one for a narrow screen (the stylesheet shows one of the two).
+  return `${icon}<span class="event-long">${esc(name)}</span><span class="event-short">${esc(SHORT_NAMES[id] || name)}</span>`;
 }
 
 /** A place as the link to the ranking it is a place in - where the rankings page has a list that long. */
@@ -215,10 +218,7 @@ function showRanks(job, file, day, regions) {
     }
     const rank = placeOf(file.everyone, members, day, job.value).better + 1;
     cell.innerHTML = rankHtml(rank, job, region, day);
-    if (level === 'wr') {
-      const sub = cells.get(`${job.event} ${job.kind} sub`);
-      if (sub) sub.innerHTML = `<span class="visually-hidden">world rank </span><span aria-hidden="true">#</span>${number(rank)}`;
-    }
+    cell.classList.toggle('is-first', rank === 1);      // the record of the region at the time
   }
 }
 
@@ -252,13 +252,13 @@ function draw(token) {
 
   dom.title.innerHTML = `<a href="${WCA}/persons/${encodeURIComponent(person.id)}" target="_blank" rel="noopener">${esc(name)}</a>`
     + (local ? ` <span class="local-name">${esc(local)}</span>` : '');
+  // The facts of the WCA profile, as far as the data has them.
+  const fact = (label, value) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
   dom.place.hidden = false;
-  dom.place.textContent = [countryName, person.id, competitions > 0
-    ? `${plural(competitions, 'competition')} by then, the first one on ${formatMedium(first)}`
-    : `first competition on ${formatMedium(first)}`].join(' · ');
-  dom.asOf.textContent = day === meta.lastDay
-    ? `Personal bests and ranks as they stand on ${formatLong(day)}, the newest day of the data.`
-    : `Personal bests and ranks as they stood on ${formatLong(day)}.`;
+  dom.place.innerHTML = fact('Country', countryName) + fact('WCA ID', person.id)
+    + fact('Competitions', number(competitions)) + fact('First competition', formatMedium(first));
+  dom.asOf.hidden = true;
+  dom.panelTitle.textContent = day === meta.lastDay ? 'Current Personal Records' : `Personal Records on ${formatLong(day)}`;
   document.title = `${name} on ${formatMedium(day)} – profile · Cubing Time Machine`;
   dom.date.value = dayToISO(day);
   dom.panel.hidden = false;
@@ -273,17 +273,17 @@ function draw(token) {
     return;
   }
 
-  const rankHead = (label, words) => `<th scope="col" class="col-num col-wr c-wide"><abbr title="${words}">${label}</abbr></th>`;
+  const rankHead = (label, words) => `<th scope="col" class="col-num col-wr"><abbr title="${words}">${label}</abbr></th>`;
   dom.head.innerHTML = '<tr><th scope="col" class="col-name">Event</th>'
     + rankHead('NR', 'Rank in the country') + rankHead('CR', 'Rank in the continent') + rankHead('WR', 'Rank in the world')
     + '<th scope="col" class="col-num col-result">Single</th><th scope="col" class="col-num col-result">Average</th>'
     + rankHead('WR', 'Rank in the world') + rankHead('CR', 'Rank in the continent') + rankHead('NR', 'Rank in the country')
     + '</tr>';
   const jobs = [];
-  const rankCell = (event, kind, level, best) => `<td class="col-num col-wr c-wide"${best ? ` data-cell="${event} ${kind} ${level}"` : ''}></td>`;
+  const rankCell = (event, kind, level, best) => `<td class="col-num col-wr"${best ? ` data-cell="${event} ${kind} ${level}"` : ''}></td>`;
   const valueCell = (event, kind, best, format) => (best
     ? `<td class="col-num col-result is-sorted"><span class="value">${esc(formatResult(best.value, format, kind))}</span>`
-      + `<div class="since">${esc(formatMedium(best.day))}</div><div class="sub" data-cell="${event} ${kind} sub"></div></td>`
+      + `<div class="since">${esc(formatMedium(best.day))}</div></td>`
     : '<td class="col-num col-result"></td>');
   dom.body.innerHTML = rows.map(({ event, single, average }) => {
     const info = eventsById.get(event);
@@ -298,8 +298,7 @@ function draw(token) {
   }).join('');
   cells = new Map(Array.from(dom.body.querySelectorAll('[data-cell]'), (cell) => [cell.dataset.cell, cell]));
   dom.key.innerHTML = '<span class="key-item">Under a result: the day it counts from, the last day of its competition</span>'
-    + (jobs.length ? '<span class="key-item">NR, CR, WR: its place in the country, the continent and the world at the end of the day; each one links to that ranking</span>'
-      + '<span class="key-item key-compact"><span class="key-symbol">#</span> under a result: its place in the world</span>' : '')
+    + (jobs.length ? '<span class="key-item">NR, CR, WR: its place in the country, the continent and the world at the end of the day; each one links to that ranking</span>' : '')
     + '<span class="key-item key-links">The name links to the profile on the WCA website and opens in a new tab</span>';
   dom.status.textContent = `${name} on ${formatLong(day)}: personal bests in ${plural(rows.length, 'event')}.`;
 
@@ -339,6 +338,7 @@ async function render() {
   dom.panel.hidden = true;
   dom.dateField.hidden = true;
   dom.place.hidden = true;
+  dom.asOf.hidden = false;
   if (failure) {
     dom.title.textContent = state.id;
     dom.asOf.textContent = '';
