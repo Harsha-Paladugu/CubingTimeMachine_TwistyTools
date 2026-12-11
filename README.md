@@ -70,6 +70,9 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   records that had stood the longest on any day, and when each finally fell.
 - **On this day** (`today.html`): the world and continental records set on a
   day of the year, year by year.
+- **World map** (`map.html`): the countries shaded by their national record,
+  or by how many people they have in the world's list, with a slider that
+  moves the map through time.
 - Profiles also chart the world rank of an event through a whole career, and
   a psych sheet says what then happened: the podium and its seeds, the
   biggest climbs, and the records set at the competition.
@@ -688,6 +691,7 @@ Example: `person.html?id=2009ZEMD01&date=2015-03-14`
 | `js/menu.js` | The menu of the statistics: one list for every page. |
 | `js/kit.js`, `js/plot.js`, `js/statlib.js` | What the pages of the further statistics share: how a page starts and loads, a small line chart, and the arithmetic. |
 | `js/versus.js`, `js/whatif.js`, `js/clubs.js`, `js/countries.js`, `js/sor.js`, `js/records.js`, `js/today.js` | One page each: head-to-head, your times, sub-X clubs, country race, sum of ranks, oldest records, on this day. |
+| `js/map.js`, `js/worldmap.js` | The world map, and the outlines of its countries: made by `scripts/make_map.py` from Natural Earth's 1:110m map (public domain). |
 | `js/site.js` | What the pages share: links, the event strip, loading, the theme switch. |
 | `CNAME` | The custom domain of the live site (delete it in a copy of your own). |
 | `data/` | Generated: the ranking files of every event and region, the records, the everyone files, the competition files and `meta.json` (see [The data files](#the-data-files)). |

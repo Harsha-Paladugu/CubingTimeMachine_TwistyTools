@@ -236,10 +236,10 @@ h1 {
 
 /* The statistics of the site: a grid between two hairlines, on every page (js/menu.js holds the list). Each entry
    has its name and, under it, what it shows; the page one is on is ink and stands on a heavy rule. A further
-   statistic is one more entry: five stand in a row, and the next row begins under a hairline. */
+   statistic is one more entry: six stand in a row, and the next row begins under a hairline. */
 .menu {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin-top: 14px;
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
@@ -253,7 +253,7 @@ h1 {
   text-decoration: none;
 }
 
-.menu-item:nth-child(n + 6) {
+.menu-item:nth-child(n + 7) {
   border-top: 1px solid var(--rule);
 }
 
@@ -304,7 +304,7 @@ h1 {
     padding: 9px 16px 7px 0;
   }
 
-  .menu-item:nth-child(n + 6) {
+  .menu-item:nth-child(n + 7) {
     border-top: 0;
   }
 

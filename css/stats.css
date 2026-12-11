@@ -270,6 +270,95 @@
   font-weight: 700;
 }
 
+/* ───────────── the map ───────────── */
+
+/* Five steps of one colour, from little to much: light to dark on a light page, dark to light on a dark one. */
+:root {
+  --m1: #b6d5f8;
+  --m2: #84b9f3;
+  --m3: #338ced;
+  --m4: #1b64be;
+  --m5: #0e3d7e;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --m1: #0e3d7e;
+    --m2: #1b64be;
+    --m3: #338ced;
+    --m4: #84b9f3;
+    --m5: #cce3fd;
+  }
+}
+
+@media screen {
+  :root[data-theme="dark"] {
+    --m1: #0e3d7e;
+    --m2: #1b64be;
+    --m3: #338ced;
+    --m4: #84b9f3;
+    --m5: #cce3fd;
+  }
+}
+
+.map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.map-land {
+  fill: var(--wash);
+  stroke: var(--paper);
+  stroke-width: 0.7px;
+  vector-effect: non-scaling-stroke;
+}
+
+.map-land:hover {
+  stroke: var(--ink);
+  stroke-width: 1.2px;
+}
+
+/* A country that is too small for the map is a square, and only there when it has something. */
+.map-dot {
+  display: none;
+}
+
+.map-dot[class*=" q"] {
+  display: inline;
+  stroke: var(--ink-2);
+}
+
+.map-land.q1 { fill: var(--m1); }
+.map-land.q2 { fill: var(--m2); }
+.map-land.q3 { fill: var(--m3); }
+.map-land.q4 { fill: var(--m4); }
+.map-land.q5 { fill: var(--m5); }
+
+.map-key {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-right: 6px;
+  border: 1px solid var(--rule);
+  background: var(--wash);
+  vertical-align: -1px;
+}
+
+.map-key.q1 { background: var(--m1); }
+.map-key.q2 { background: var(--m2); }
+.map-key.q3 { background: var(--m3); }
+.map-key.q4 { background: var(--m4); }
+.map-key.q5 { background: var(--m5); }
+
+.map-slider {
+  flex: 1 1 100%;
+}
+
+.map-slider input {
+  width: 100%;
+}
+
 @media print {
   .stat-controls,
   .plot-tip {

@@ -13,6 +13,7 @@
     ['sor.html', 'Sum of ranks', 'The all-rounders of any day'],
     ['records.html', 'Oldest records', 'Records that stood the longest'],
     ['today.html', 'On this day', 'Records set on a date, by year'],
+    ['map.html', 'World map', 'The countries on any day'],
   ];
   var nav = document.getElementById('menu');
   if (!nav) return;
