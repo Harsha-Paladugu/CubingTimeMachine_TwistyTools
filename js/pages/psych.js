@@ -1,20 +1,20 @@
 // Cubing Time Machine – user interface of the psych sheets (psych.html).
 // Looks a competition up in the list of all of them, loads its file and shows its psych sheets.
 // No framework, no build step.
-//   js/psych.js        reads the two kinds of data file and builds a sheet
-//   js/psych-view.js   works out what the page shows and says: every rule and every sentence, without a document
+//   js/core/psych.js        reads the two kinds of data file and builds a sheet
+//   js/core/psych-view.js   works out what the page shows and says: every rule and every sentence, without a document
 //   this file          wires the two to the document, the network and the history of the browser
-// What every page of the site needs in the same form comes from js/site.js.
+// What every page of the site needs in the same form comes from js/ui/site.js.
 // The numbers of the page - how many matches are shown, where a long sheet is cut, how long typing has to pause
 // before the address is rewritten or something is announced, how many competitions stay in memory - stand
-// together at the top of js/psych-view.js.
+// together at the top of js/core/psych-view.js.
 
-import { prepareIndex, prepareCompetition, searchCompetitions, positionOf, referenceDay } from './psych.js';
-import { formatResult } from './format.js';
-import { dayToISO, formatMedium } from './dates.js';
-import { fold, queryWords, ordinal, splitName, number, plural, people, listNote } from './text.js';
-import { podiumOf, climbsOf, recordsSetAt } from './statlib.js';
-import { prepareFile } from './engine.js';
+import { prepareIndex, prepareCompetition, searchCompetitions, positionOf, referenceDay } from '../core/psych.js';
+import { formatResult } from '../core/format.js';
+import { dayToISO, formatMedium } from '../core/dates.js';
+import { fold, queryWords, ordinal, splitName, number, plural, people, listNote } from '../core/text.js';
+import { podiumOf, climbsOf, recordsSetAt } from '../core/statlib.js';
+import { prepareFile } from '../core/engine.js';
 import {
   SHEET_ROWS, SHEET_SLACK,
   ANNOUNCE_MS, readAddress, addressOf, saveEntry, readEntry, writeRule,
@@ -22,11 +22,11 @@ import {
   eventShown, chosenState, wishKept, sheetView,
   hasWords, startFinder, finderTyped, finderArrow, finderEscape, finderMore, finderLeft, finderView, spanOf, finderNote, moreLabel,
   documentTitle, NOT_FOUND_STATUS, nameOf, matchTexts, headOf, listFailure, sheetFailure, hasCompetitionFiles, dataNote,
-} from './psych-view.js';
+} from '../core/psych-view.js';
 import {
   esc, personHtml, compLinkHtml, eventCellHtml, loadIconFont, wireThemeSwitch, startPage,
   fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, exportDayOf, fillExportDate, pendingCompetitions,
-} from './site.js';
+} from '../ui/site.js';
 
 // The layout of a phone begins at the same width as in the stylesheets.
 const NARROW = window.matchMedia('(max-width: 760px)');
@@ -75,7 +75,7 @@ const dom = {
   theme: $('theme-toggle'),
 };
 
-// What is asked for. The address says the same (see addressOf in js/psych-view.js), and an entry of the
+// What is asked for. The address says the same (see addressOf in js/core/psych-view.js), and an entry of the
 // browser history keeps all of it.
 const state = {
   comp: '',         // the id of the competition; '' while none is chosen
@@ -182,7 +182,7 @@ async function loadList() {
 }
 
 /**
- * Ask for the list of competitions if it is time for that (see listWanted in js/psych-view.js).
+ * Ask for the list of competitions if it is time for that (see listWanted in js/core/psych-view.js).
  * `used` says that somebody is at the search right now.
  */
 function listIfDue(used = false) {
@@ -260,7 +260,7 @@ let shown = { kind: 'none', competition: null, view: null };
 let addressTimer = 0;
 /**
  * Write what is on screen into the address bar and into the entry of the browser history, which also keeps
- * what the address does not say (see saveEntry). `change` names what was changed, and writeRule (js/psych-view.js)
+ * what the address does not say (see saveEntry). `change` names what was changed, and writeRule (js/core/psych-view.js)
  * says what follows from that: only a competition that was chosen makes a new entry, and typing is written once
  * it has paused. `known` is what is known of the competition, for a call that comes before the page is drawn.
  */
@@ -522,7 +522,7 @@ let panelDrawn = false;       // the panel holds a sheet
  *     query         the words in the filter
  *     notHeld       the id of the event that an address asked for in vain; '' otherwise
  *     view          { rows, by, start, choice }: the rows of the sheet in the order `by` (see sheetView in
- *                   js/psych-view.js) - the same object for as long as competition, event and order are the same
+ *                   js/core/psych-view.js) - the same object for as long as competition, event and order are the same
  */
 function drawPanel(sheet) {
   if (!sheet) {
@@ -1073,6 +1073,6 @@ function wireControls() {
   wireThemeSwitch(dom.theme);
 }
 
-// Set the page going. This stands last because boot() uses what is defined above; startPage (js/site.js) also
-// tells js/theme.js that the script got this far.
+// Set the page going. This stands last because boot() uses what is defined above; startPage (js/ui/site.js) also
+// tells js/ui/theme.js that the script got this far.
 startPage(boot, showStartFailure);

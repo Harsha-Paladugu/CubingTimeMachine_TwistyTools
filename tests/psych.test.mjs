@@ -1,4 +1,4 @@
-// Unit tests of the psych sheets (js/psych.js). Run with:  node --test tests/psych.test.mjs
+// Unit tests of the psych sheets (js/core/psych.js). Run with:  node --test tests/psych.test.mjs
 //
 // This file is plain ASCII on purpose: characters outside ASCII are built from their code points
 // (see `ch` below), so no editor or tool can change them by accident.
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 import {
   prepareIndex, prepareCompetition, sheetOf, defaultOrder, searchCompetitions, positionOf, isCompetitionId, referenceDay, summaryOf,
-} from '../js/psych.js';
+} from '../js/core/psych.js';
 
 const ch = (...codePoints) => String.fromCodePoint(...codePoints);
 

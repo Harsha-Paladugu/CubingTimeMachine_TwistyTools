@@ -6,21 +6,21 @@
 // The fixtures file holds rankings and record holders that were computed by
 // brute force from the complete WCA export, for random events, regions and
 // dates. This script rebuilds the same answers the way the site does
-// (js/engine.js and js/stats.js on the pruned files in data/) and compares
+// (js/core/engine.js and js/core/stats.js on the pruned files in data/) and compares
 // them. It also opens every ranking and record file once to make sure it is
 // well-formed and agrees with the index in data/meta.json.
 //
 // The everyone files (everybody's personal bests, which "Rank a result" reads)
 // are checked through what is made from them: the fixtures hold places and
 // days of being overtaken that were counted by brute force ("places",
-// "crossings"), and js/lookup.js has to find the same in the files.
+// "crossings"), and js/core/lookup.js has to find the same in the files.
 //
 // Where the data holds lists that are longer than the standard top N, the fixtures
 // also hold reference rankings of other sizes ("deepRankings", each with the size
 // it was made for as "top"). They are rebuilt from the file the site would open
 // for that size: the deeper file of a region where it has one, else the standard one.
 // The competition files get the same treatment: the list of competitions and
-// every file it names are read the way the site reads them (js/psych.js) and
+// every file it names are read the way the site reads them (js/core/psych.js) and
 // have to agree with each other, with data/meta.json and with
 // data/manifest.json, and the psych sheets of the fixtures file - put
 // together by brute force from the results table - have to come out of them
@@ -28,7 +28,7 @@
 // or by a build that did not know them yet) is checked without that part,
 // and a line of the output says so.
 //
-// The competitor profiles (persons/) are read the way the page reads them (js/person.js): every
+// The competitor profiles (persons/) are read the way the page reads them (js/core/person.js): every
 // file has to be well-formed, everybody has to be in the list of each word of their name, and
 // the reference profiles of the fixtures file ("profiles") have to come out of the files.
 //
@@ -47,15 +47,15 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SUPPORTED_SCHEMA, prepareFile, rankingAt, buildTimeline, timelineOf, timelineIndexAt } from '../js/engine.js';
+import { SUPPORTED_SCHEMA, prepareFile, rankingAt, buildTimeline, timelineOf, timelineIndexAt } from '../js/core/engine.js';
 import {
   recordProgression, reignsOf, daysAtNumberOne, daysInTopN, countryBreakdown, regionKeysOfCountry, recordsAt,
-} from '../js/stats.js';
-import { largestTop, listFile } from '../js/lists.js';
-import { prepareIndex, prepareCompetition, sheetOf } from '../js/psych.js';
-import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/lookup.js';
-import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/person.js';
-import { bestsOf } from '../js/statlib.js';
+} from '../js/core/stats.js';
+import { largestTop, listFile } from '../js/core/lists.js';
+import { prepareIndex, prepareCompetition, sheetOf } from '../js/core/psych.js';
+import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/core/lookup.js';
+import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/core/person.js';
+import { bestsOf } from '../js/core/statlib.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = process.argv[2];
@@ -475,7 +475,7 @@ for (const sample of fixtures.records || []) {
 
 // ───────────── the competitor profiles ─────────────
 
-// Every file under persons/ is read the way person.html reads it (js/person.js). The lists a name is looked up
+// Every file under persons/ is read the way person.html reads it (js/core/person.js). The lists a name is looked up
 // in have to hold exactly the people whose names have a word with their two characters, and the profiles that
 // the build worked out a second time from the rows of the results ("profiles" in the fixtures) have to come
 // out of the files. Data without profiles (built with --no-persons) is checked without this part.
@@ -546,11 +546,11 @@ if (personsMeta) {
     }
     const same = Object.keys(got).length === Object.keys(sample.bests).length
       && Object.entries(sample.bests).every(([event, best]) => got[event] && got[event].join() === best.join());
-    if (!same) fail(`${label}: the bests should be ${JSON.stringify(sample.bests)}, js/person.js gives ${JSON.stringify(got)}`);
+    if (!same) fail(`${label}: the bests should be ${JSON.stringify(sample.bests)}, js/core/person.js gives ${JSON.stringify(got)}`);
     else if (competitionsBy(person, sample.day) !== sample.competitions) {
-      fail(`${label}: ${sample.competitions} competitions by then, js/person.js counts ${competitionsBy(person, sample.day)}`);
+      fail(`${label}: ${sample.competitions} competitions by then, js/core/person.js counts ${competitionsBy(person, sample.day)}`);
     } else if (sample.country !== null && countryAt(person, sample.day) !== sample.country) {
-      fail(`${label}: the country should be ${sample.country}, js/person.js gives ${countryAt(person, sample.day)}`);
+      fail(`${label}: the country should be ${sample.country}, js/core/person.js gives ${countryAt(person, sample.day)}`);
     } else profilesChecked++;
   }
 
@@ -588,7 +588,7 @@ if (personsMeta) {
 
 // The fixtures hold places ("places") and the days on which a result was overtaken ("crossings")
 // that were counted by brute force. Both are worked out again here the way "Rank a result" does it:
-// js/lookup.js on the everyone file of the event.
+// js/core/lookup.js on the everyone file of the event.
 const placeSamples = Array.isArray(fixtures.places) ? fixtures.places : [];
 const crossingSamples = Array.isArray(fixtures.crossings) ? fixtures.crossings : [];
 const everyoneFiles = new Map();
@@ -621,7 +621,7 @@ for (const sample of placeSamples) {
   const got = placeOf(entry.everyone, membersFor(entry, sample.region), sample.day, sample.value);
   if (got.better !== sample.better || got.equal !== sample.equal || got.total !== sample.total) {
     fail(`${sample.event} ${sample.type} ${sample.region} on ${sample.date}: the value ${sample.value} should have `
-      + `${sample.better} people ahead and ${sample.equal} level among ${sample.total}; js/lookup.js counts `
+      + `${sample.better} people ahead and ${sample.equal} level among ${sample.total}; js/core/lookup.js counts `
       + `${got.better} ahead and ${got.equal} level among ${got.total}`);
   } else {
     placesChecked++;
@@ -637,7 +637,7 @@ for (const sample of crossingSamples) {
   const differs = sample.days.findIndex((day, i) => got[i] !== day);
   if (got.length !== sample.count || differs >= 0) {
     fail(`${sample.event} ${sample.type} ${sample.region}: ${sample.count} people were better than the value ${sample.value} `
-      + `at some time, js/lookup.js finds ${got.length}`
+      + `at some time, js/core/lookup.js finds ${got.length}`
       + (differs >= 0 ? `; their first days differ from position ${differs} on` : ''));
   } else {
     crossingsChecked++;
@@ -650,21 +650,21 @@ console.log(`${filesChecked} data files are well-formed and match the index`);
 if (withCompetitions) {
   console.log(`${competitionsChecked} competition files and the list of them are well-formed and agree with each other, `
     + 'with meta.json and with manifest.json');
-  console.log(`${sheetsChecked} of ${sheetSamples.length} reference psych sheets reproduced with js/psych.js`);
+  console.log(`${sheetsChecked} of ${sheetSamples.length} reference psych sheets reproduced with js/core/psych.js`);
 } else {
   console.log('This data has no competition files (meta.json does not announce any): nothing of them was checked'
     + (sheetSamples.length ? `, and the ${sheetSamples.length} reference psych sheets of the fixtures file were skipped` : ''));
 }
 if (personsMeta) {
   console.log(`${peopleChecked} competitor profiles are well-formed and can be found by every word of their names; `
-    + `${profilesChecked} of ${profileSamples.length} reference profiles reproduced with js/person.js`
+    + `${profilesChecked} of ${profileSamples.length} reference profiles reproduced with js/core/person.js`
     + (ownersChecked ? `; ${ownersChecked} of their bests found under their number in the everyone files` : ''));
 }
 if (placeSamples.length || crossingSamples.length) {
   console.log(`${placesChecked} of ${placeSamples.length} reference places and ${crossingsChecked} of ${crossingSamples.length} `
-    + `lists of the days a result was overtaken reproduced with js/lookup.js (from ${everyoneOpened} everyone files)`);
+    + `lists of the days a result was overtaken reproduced with js/core/lookup.js (from ${everyoneOpened} everyone files)`);
 }
 const longer = deepSamples.length ? `, ${deepSamples.length} rankings of other sizes (${deeperFilesUsed} of them from deeper files)` : '';
-console.log(`${rankingSamples.length} reference rankings${seed}${longer} and ${records} sets of record holders checked against js/engine.js and js/stats.js: `
+console.log(`${rankingSamples.length} reference rankings${seed}${longer} and ${records} sets of record holders checked against js/core/engine.js and js/core/stats.js: `
   + (failures ? `${failures} problem(s)` : 'all reproduced'));
 process.exit(failures ? 1 : 0);

@@ -1,6 +1,6 @@
 // Cubing Time Machine – the arithmetic of the further statistics. No DOM access; tests/statlib.test.mjs tests it.
-// "Table" is a table of a ranking or records file as js/engine.js prepares it (columns p, v, k, c, m, d; the rows
-// in the order of their days), "everyone" an everyone file as js/lookup.js prepares it.
+// "Table" is a table of a ranking or records file as js/core/engine.js prepares it (columns p, v, k, c, m, d; the rows
+// in the order of their days), "everyone" an everyone file as js/core/lookup.js prepares it.
 
 import { countThrough, lowerBound } from './engine.js';
 
@@ -80,7 +80,7 @@ export function activeEvents(meta, kind, day) {
 /**
  * Everybody's best in one event at the end of a day, by the number of the person.
  *   owners    whose every segment of the everyone file is (see scripts/person_profiles.py); -1 for nobody known
- *   members   the part of the file that belongs to a region (membersOf of js/lookup.js)
+ *   members   the part of the file that belongs to a region (membersOf of js/core/lookup.js)
  * Returns { best, others }: best[number] is the result (0 for none), `others` the results of people without a number.
  */
 export function bestsOf(everyone, owners, members, day, personCount) {
@@ -143,7 +143,7 @@ export function sumOfRanks(events, personCount, top) {
 
 /**
  * The records of a table that stand at the end of `day`, with the day each of them was beaten afterwards.
- * `standing` is the answer of recordsAt (js/stats.js), `regionsOfCountry` what it was asked with.
+ * `standing` is the answer of recordsAt (js/core/stats.js), `regionsOfCountry` what it was asked with.
  * Returns Map(region key -> day), without the regions whose record still stands at the end of the table.
  */
 export function beatenAfter(table, regionsOfCountry, standing, day) {
@@ -197,7 +197,7 @@ export function barrierBroken(previous, value) {
 
 // ───────────────────────── a competition, looked back at ─────────────────────────
 
-/** The people on the first three places of a psych sheet (rows of sheetOf in js/psych.js), by place and seed. */
+/** The people on the first three places of a psych sheet (rows of sheetOf in js/core/psych.js), by place and seed. */
 export function podiumOf(rows) {
   return rows.filter((row) => row.finished >= 1 && row.finished <= 3).sort((x, y) => x.finished - y.finished || x.seed - y.seed);
 }

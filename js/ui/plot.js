@@ -3,7 +3,7 @@
 // slots of css/stats.css, always in the same order; the legend and the table of the page say the same in words.
 
 import { esc } from './site.js';
-import { yearOf, startOfYear, formatMedium } from './dates.js';
+import { yearOf, startOfYear, formatMedium } from '../core/dates.js';
 
 const MAX_SERIES = 8;
 

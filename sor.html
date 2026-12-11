@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
 
-  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/sor.js adds their stylesheet
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/pages/sor.js adds their stylesheet
        once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
   <link rel="preconnect" href="https://cdn.cubing.net">
   <link rel="stylesheet" href="css/styles.css">
@@ -23,8 +23,8 @@
   <link rel="stylesheet" href="css/person.css">
   <link rel="stylesheet" href="css/stats.css">
 
-  <script src="js/theme.js"></script>
-  <script type="module" src="js/sor.js"></script>
+  <script src="js/ui/theme.js"></script>
+  <script type="module" src="js/pages/sor.js"></script>
 </head>
 <body>
 
@@ -42,9 +42,9 @@
           </svg>
         Cubing Time Machine
       </h1>
-      <!-- The statistics of the site: js/menu.js holds the list and fills this in as the page is read. -->
+      <!-- The statistics of the site: js/ui/menu.js holds the list and fills this in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Statistics"></nav>
-      <script src="js/menu.js"></script>
+      <script src="js/ui/menu.js"></script>
       <p class="tagline">The all-round ranking of any day: everybody's world, continental or national ranks in all events, added up.</p>
     </div>
   </header>

@@ -3,16 +3,16 @@
 import {
   $, start, loadEveryone, loadRanking, fillSelect, regionOptions, regionName, eventOptions, KINDS, clampDay, dayField, readDay,
   params, writeParams, personLink, showTable, note, reasonOf, countryName, number, esc,
-} from './kit.js';
-import { membersOf, crossingDays } from './lookup.js';
-import { countThrough } from './engine.js';
-import { readResult, resultHint } from './input.js';
-import { formatResult } from './format.js';
-import { isoToDay, dayToISO, formatLong, formatMedium } from './dates.js';
-import { people, nth } from './text.js';
-import { largestTop, listFile, isDeeper, fileListed, ranksResults } from './lists.js';
-import { clubMembers, clubGrowth } from './statlib.js';
-import { drawChart } from './plot.js';
+} from '../ui/kit.js';
+import { membersOf, crossingDays } from '../core/lookup.js';
+import { countThrough } from '../core/engine.js';
+import { readResult, resultHint } from '../core/input.js';
+import { formatResult } from '../core/format.js';
+import { isoToDay, dayToISO, formatLong, formatMedium } from '../core/dates.js';
+import { people, nth } from '../core/text.js';
+import { largestTop, listFile, isDeeper, fileListed, ranksResults } from '../core/lists.js';
+import { clubMembers, clubGrowth } from '../core/statlib.js';
+import { drawChart } from '../ui/plot.js';
 
 const SHOWN = 200;            // members of the list that are on the page
 

@@ -1,11 +1,11 @@
 // Cubing Time Machine – on this day (today.html): the records that were set on a day of the year, year by year.
 
-import { $, start, load, loadRanking, fillSelect, params, writeParams, personLink, note, reasonOf, countryName, number, esc } from './kit.js';
-import { regionKeysOfCountry } from './stats.js';
-import { formatResult } from './format.js';
-import { MS_PER_DAY } from './dates.js';
-import { prepareIndex } from './psych.js';
-import { recordsBeaten, barrierBroken } from './statlib.js';
+import { $, start, load, loadRanking, fillSelect, params, writeParams, personLink, note, reasonOf, countryName, number, esc } from '../ui/kit.js';
+import { regionKeysOfCountry } from '../core/stats.js';
+import { formatResult } from '../core/format.js';
+import { MS_PER_DAY } from '../core/dates.js';
+import { prepareIndex } from '../core/psych.js';
+import { recordsBeaten, barrierBroken } from '../core/statlib.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const CODES = { world: 'WR', africa: 'AfR', asia: 'AsR', europe: 'ER', 'north-america': 'NAR', oceania: 'OcR', 'south-america': 'SAR' };

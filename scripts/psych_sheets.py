@@ -79,7 +79,7 @@ import re
 FOLDER = "competitions"         # data/competitions/
 INDEX_NAME = "index"            # data/competitions/index.json: no competition can have this id
 B_FINAL = "b"                   # round_types.id of the B final
-# Results, ranks and places have to fit into 32 bits: js/psych.js keeps them in such arrays. The
+# Results, ranks and places have to fit into 32 bits: js/core/psych.js keeps them in such arrays. The
 # largest value there is, an old-style multi-blind result, stays below 2,000,000,000.
 LIMIT = 2 ** 31 - 1
 # The days a page can print: a Date reaches 100,000,000 days to either side of 1970-01-01.
@@ -650,7 +650,7 @@ class Sheets:
 
 
 # --------------------------------------------------------------------------
-# Reading the files back, the way the page does (js/psych.js has the same checks)
+# Reading the files back, the way the page does (js/core/psych.js has the same checks)
 # --------------------------------------------------------------------------
 
 class Competition:

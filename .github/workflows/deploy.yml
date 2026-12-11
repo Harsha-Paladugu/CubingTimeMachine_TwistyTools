@@ -131,10 +131,24 @@ jobs:
         run: node tests/check_engine.mjs "$RUNNER_TEMP/fixtures.json" data
 
       # Every page in the top folder goes along, whatever it is called.
+      # The stylesheets and the scripts are published under a folder that is named after the commit, and the
+      # pages are pointed at it: a new version of the site has new addresses for all of them, so that no
+      # browser and no cache in front of the site can put an old stylesheet or script under a new page.
+      # (The scripts name each other by relative paths, so they all come from the same folder. The data
+      # files stay where they are: they are asked for with the time of their build at the end.)
       - name: Assemble the site
         run: |
-          mkdir _site
-          cp -r ./*.html css js data _site/
+          version="${GITHUB_SHA::12}"
+          mkdir -p "_site/assets/$version"
+          cp -r css js "_site/assets/$version/"
+          for page in ./*.html; do
+            sed -E "s#(href|src)=\"(css|js)/#\\1=\"assets/$version/\\2/#g" "$page" > "_site/$(basename "$page")"
+          done
+          if grep -l -E '(href|src)="(css|js)/' _site/*.html; then
+            echo "::error::A page still names a stylesheet or a script outside assets/$version."
+            exit 1
+          fi
+          cp -r data _site/
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5

@@ -1,4 +1,4 @@
-"""Make js/worldmap.js, the outlines of the countries for map.html.
+"""Make js/ui/worldmap.js, the outlines of the countries for map.html.
 
     python scripts/make_map.py countries-110m.json
 
@@ -161,7 +161,7 @@ def main(source: str) -> int:
         points[key] = [x, y]
         names[key] = name
     height = round((top - bottom) * unit) + 80
-    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "js", "worldmap.js")
+    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "js", "ui", "worldmap.js")
     with open(out, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("// Cubing Time Machine - the outlines of the countries for map.html. Made by scripts/make_map.py from Natural\n"
                      "// Earth's 1:110m map (naturalearthdata.com, public domain): do not edit, run the script again instead.\n"

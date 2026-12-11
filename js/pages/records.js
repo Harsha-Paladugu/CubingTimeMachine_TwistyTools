@@ -2,11 +2,11 @@
 
 import {
   $, start, loadRanking, fillSelect, KINDS, clampDay, dayField, readDay, params, writeParams, personLink, showTable, note, reasonOf, number, esc,
-} from './kit.js';
-import { recordsAt, regionKeysOfCountry } from './stats.js';
-import { formatResult } from './format.js';
-import { isoToDay, dayToISO, formatLong, formatMedium, wholeYears } from './dates.js';
-import { beatenAfter } from './statlib.js';
+} from '../ui/kit.js';
+import { recordsAt, regionKeysOfCountry } from '../core/stats.js';
+import { formatResult } from '../core/format.js';
+import { isoToDay, dayToISO, formatLong, formatMedium, wholeYears } from '../core/dates.js';
+import { beatenAfter } from '../core/statlib.js';
 
 const SHOWN = 100;
 

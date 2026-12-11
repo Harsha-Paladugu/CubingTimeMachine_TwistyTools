@@ -1,16 +1,16 @@
 // Cubing Time Machine – world map (map.html): the countries shaded by their national record or by how many
-// people they have in the world's list, on any day. The outlines come from js/worldmap.js.
+// people they have in the world's list, on any day. The outlines come from js/ui/worldmap.js.
 
 import {
   $, start, loadRanking, fillSelect, eventOptions, KINDS, clampDay, dayField, readDay, params, writeParams, showTable, note, reasonOf, number, esc,
-} from './kit.js';
-import { rankingAt } from './engine.js';
-import { recordsAt, regionKeysOfCountry } from './stats.js';
-import { formatResult } from './format.js';
-import { isoToDay, dayToISO, formatLong } from './dates.js';
-import { plural, nth } from './text.js';
-import { largestTop, listFile } from './lists.js';
-import { VIEW, SHAPES, POINTS, NAMES } from './worldmap.js';
+} from '../ui/kit.js';
+import { rankingAt } from '../core/engine.js';
+import { recordsAt, regionKeysOfCountry } from '../core/stats.js';
+import { formatResult } from '../core/format.js';
+import { isoToDay, dayToISO, formatLong } from '../core/dates.js';
+import { plural, nth } from '../core/text.js';
+import { largestTop, listFile } from '../core/lists.js';
+import { VIEW, SHAPES, POINTS, NAMES } from '../ui/worldmap.js';
 
 const SQUARE = 80;            // the side of the square of a country that is too small for the map
 const RECORD_STEPS = [5, 15, 30, 60];                 // the best five countries are the darkest, and so on

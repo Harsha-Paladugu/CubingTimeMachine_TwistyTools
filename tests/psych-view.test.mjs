@@ -1,4 +1,4 @@
-// Unit tests of what the psych sheet page shows and says (js/psych-view.js). Run with:  node --test tests/psych-view.test.mjs
+// Unit tests of what the psych sheet page shows and says (js/core/psych-view.js). Run with:  node --test tests/psych-view.test.mjs
 //
 // This file is plain ASCII on purpose: characters outside ASCII are built from their code points
 // (see `ch` below), so no editor or tool can change them by accident.
@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import * as view from '../js/psych-view.js';
+import * as view from '../js/core/psych-view.js';
 import {
   FIND_ROWS, FIND_MORE, SHEET_ROWS, SHEET_SLACK, ADDRESS_MS, ANNOUNCE_MS, KEPT_COMPETITIONS, MAX_ID, SHOWN_ID,
   readAddress, addressOf, saveEntry, readEntry, writeRule,
@@ -17,9 +17,9 @@ import {
   START_TITLE, documentTitle, LOADING_HEADING, NOT_FOUND_HEADING, NOT_FOUND_STATUS,
   nameOf, hostName, cityAndCountry, matchTexts, headLines, headOf, notFoundSentence,
   reasonOf, listFailure, sheetFailure, hasCompetitionFiles, dataNote,
-} from '../js/psych-view.js';
-import { prepareIndex, prepareCompetition, sheetOf, searchCompetitions } from '../js/psych.js';
-import { formatRange, formatLong, formatMedium } from '../js/dates.js';
+} from '../js/core/psych-view.js';
+import { prepareIndex, prepareCompetition, sheetOf, searchCompetitions } from '../js/core/psych.js';
+import { formatRange, formatLong, formatMedium } from '../js/core/dates.js';
 
 const ch = (...codePoints) => String.fromCodePoint(...codePoints);
 // Browsers put narrow or non-breaking spaces into dates, so white space is normalised before a date is compared.
@@ -103,14 +103,14 @@ function newest() {
 const ids = (rows) => rows.map((row) => row.person.id);
 
 test('the module needs no page to be loaded, and its opening comment lists everything it offers', () => {
-  // This file imported js/psych-view.js in Node, at its top: nothing in the module reached for a document on the way.
+  // This file imported js/core/psych-view.js in Node, at its top: nothing in the module reached for a document on the way.
   assert.equal(typeof document, 'undefined');
   assert.equal(typeof window, 'undefined');
   const offered = Object.keys(view).sort();
   assert.ok(offered.length > 0);
 
   // The list at the top of the file is what somebody who works on the page reads first.
-  const source = fs.readFileSync(new URL('../js/psych-view.js', import.meta.url), 'utf8');
+  const source = fs.readFileSync(new URL('../js/core/psych-view.js', import.meta.url), 'utf8');
   const opening = source.slice(0, source.indexOf('\nimport ')).split(/\r?\n/);
   const start = opening.findIndex((line) => line.includes('What is in here:'));
   assert.ok(start > 0, 'the opening comment has a list headed "What is in here:"');
@@ -1039,7 +1039,7 @@ test('what the page says about an id that the data does not have', () => {
 // ---------- what could not be loaded ----------
 
 test('the sentences for a list of competitions, and for a competition, that could not be loaded', () => {
-  // What fetchJson of js/site.js throws when the server refuses: the address it asked for ends in the version of the data.
+  // What fetchJson of js/ui/site.js throws when the server refuses: the address it asked for ends in the version of the data.
   const refused = (url) => Object.assign(new Error(`HTTP 503 for ${url}`), { status: 503 });
   assert.equal(listFailure(refused(listUrl('2026-12-07T16%3A44%3A40Z'))),
     'The list of competitions could not be loaded (HTTP 503 for data/competitions/index.json). Without it no competition can be looked up.');

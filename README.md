@@ -77,7 +77,7 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   a psych sheet says what then happened: the podium and its seeds, the
   biggest climbs, and the records set at the competition.
 - A menu at the top of every page leads from one statistic to the next (the
-  list is in `js/menu.js`), and a link beside it back to
+  list is in `js/ui/menu.js`), and a link beside it back to
   <https://twistytools.com/>.
 - Filter a list by name or country (the Top 100 and the Record history also by
   competition), and copy a link that opens exactly the view you are looking
@@ -116,7 +116,11 @@ domain, if the repository has one (a `CNAME` file in this folder and the
 **Custom domain** field on the same settings page).
 
 The workflow (`.github/workflows/deploy.yml`) downloads the newest WCA export,
-rebuilds the data, checks it and publishes the site. It runs on every push,
+rebuilds the data, checks it and publishes the site. It publishes the
+stylesheets and scripts under a folder named after the commit
+(`assets/<commit>/css`, `assets/<commit>/js`) and points the pages at it, so
+that a browser, or a cache in front of the site such as Cloudflare, can
+never put an old stylesheet or script under a new page. It runs on every push,
 once a day, and whenever you press **Run workflow**.
 
 Good to know:
@@ -550,7 +554,7 @@ A few things worth knowing about these files:
 - **The same export always gives the same files**, byte for byte, in whatever
   order its rows come.
 
-`js/psych.js` reads both kinds of file the way the page needs them and puts
+`js/core/psych.js` reads both kinds of file the way the page needs them and puts
 the sheet of an event together, ordered by single or by average.
 
 ### The competitor files
@@ -629,7 +633,7 @@ competition files,
 makes sure that the list of competitions names exactly the competitions and
 events that the results table has rows for, and saves the sheets in the
 reference file under `sheets`. `check_engine.mjs` then reads the list and
-every competition file the way the page does (`js/psych.js`), holds them
+every competition file the way the page does (`js/core/psych.js`), holds them
 against each other, against `meta.json` and against `manifest.json`, and has
 to get every reference sheet out of them row by row. For data that was built
 with `--no-competitions` it says that it left this part out.
@@ -676,34 +680,64 @@ Example: `person.html?id=2009ZEMD01&date=2015-03-14`
 
 ## What is in this folder
 
+Every statistic is one page. A page `<name>.html` is the frame, and
+`js/pages/<name>.js` is the script that fills it (`index.html`, the rankings,
+is filled by `js/pages/rankings.js`). The scripts lie in three folders, and
+each folder only uses the ones above it in this list:
+
+| Folder | What is in it | Rule |
+| --- | --- | --- |
+| `js/core/` | The arithmetic and the reading of the data files. | No document, no network: plain functions, so the tests in `tests/` can run them. |
+| `js/ui/` | What the pages share on screen: the menu, how a page starts and loads its files, the charts. | Knows the document, but no single page. |
+| `js/pages/` | One script per page. | Reads its controls, asks `js/core/` for the answer and writes it into the page. |
+
 | Path | What it is |
 | --- | --- |
-| `index.html`, `psych.html`, `person.html`, `css/`, `js/` | The site: the rankings, the psych sheets and the competitor profiles. No build step, no dependencies. |
-| `js/engine.js` | Rebuilds a ranking for a date from a data file. |
-| `js/stats.js` | Record histories, days at No. 1 and in the top 100, countries. |
-| `js/chart.js` | The timeline chart, which doubles as the date slider. |
-| `js/app.js` | The rankings page itself: controls, views, loading. |
-| `js/lists.js`, `js/input.js` | The sizes a list can have, and what may be typed into the fields. |
-| `js/lookup.js` | Reads an everyone file: the place of any result on any day. |
-| `js/psych.js` | Reads the competition files: the psych sheet of any event at any competition. |
-| `js/psych-page.js`, `js/psych-view.js` | The psych sheet page itself, and the rules and sentences it goes by. |
-| `js/person.js`, `js/person-page.js` | Read the files of the competitor profiles, and the profile page itself. |
-| `js/menu.js` | The menu of the statistics: one list for every page. |
-| `js/kit.js`, `js/plot.js`, `js/statlib.js` | What the pages of the further statistics share: how a page starts and loads, a small line chart, and the arithmetic. |
-| `js/versus.js`, `js/whatif.js`, `js/clubs.js`, `js/countries.js`, `js/sor.js`, `js/records.js`, `js/today.js` | One page each: head-to-head, your times, sub-X clubs, country race, sum of ranks, oldest records, on this day. |
-| `js/map.js`, `js/worldmap.js` | The world map, and the outlines of its countries: made by `scripts/make_map.py` from Natural Earth's 1:110m map (public domain). |
-| `js/site.js` | What the pages share: links, the event strip, loading, the theme switch. |
-| `CNAME` | The custom domain of the live site (delete it in a copy of your own). |
-| `data/` | Generated: the ranking files of every event and region, the records, the everyone files, the competition files and `meta.json` (see [The data files](#the-data-files)). |
+| `*.html` | The pages. `index.html` rankings · `psych.html` psych sheets · `person.html` competitors · `versus.html` head-to-head · `whatif.html` your times · `clubs.html` sub-X clubs · `countries.html` country race · `sor.html` sum of ranks · `records.html` oldest records · `today.html` on this day · `map.html` world map. |
+| `js/core/engine.js` | Rebuilds a ranking for a date from a data file. |
+| `js/core/stats.js` | Record histories, days at No. 1 and in the top 100, countries. |
+| `js/core/lookup.js` | Reads an everyone file: the place of any result on any day. |
+| `js/core/psych.js`, `js/core/psych-view.js` | Read the competition files (the psych sheet of any event at any competition), and the rules and sentences of the psych sheet page. |
+| `js/core/person.js` | Reads the files of the competitor profiles and the lists a name is looked up in. |
+| `js/core/statlib.js` | The arithmetic of the further statistics: head-to-head, clubs, sum of ranks, records, the recap of a competition. |
+| `js/core/lists.js`, `js/core/input.js`, `js/core/format.js`, `js/core/dates.js`, `js/core/text.js`, `js/core/url.js`, `js/core/axis.js` | Small helpers: the sizes a list can have, what may be typed into a field, how results, dates and numbers are written, the address of the rankings page, the ticks of an axis. |
+| `js/ui/menu.js` | The menu of the statistics: one list for every page. |
+| `js/ui/site.js` | What every page needs: links, the event strip, loading, the theme switch. |
+| `js/ui/kit.js` | What the pages of the further statistics share: how a page starts, its cached files, its controls, its address, the field somebody is looked up in. |
+| `js/ui/plot.js`, `js/ui/chart.js` | A small line chart for the further statistics, and the timeline chart of the rankings (which doubles as the date slider). |
+| `js/ui/worldmap.js` | The outlines of the countries for the map: made by `scripts/make_map.py` from Natural Earth's 1:110m map (public domain). |
+| `js/ui/theme.js` | Light and dark, and the message when the scripts of a page cannot be loaded. |
+| `css/styles.css` | The look of everything, and the rankings page. |
+| `css/psych.css`, `css/person.css`, `css/stats.css` | What the psych sheets, the profiles and the further statistics add to it (each page loads the ones it needs, in this order). |
 | `scripts/build_data.py` | Turns the WCA export into `data/`. |
-| `scripts/psych_sheets.py` | The part of it that makes and checks the competition files. |
-| `scripts/person_profiles.py` | The part of it that makes the files of the competitor profiles. |
-| `tests/` | Unit tests and the end-to-end check. |
+| `scripts/psych_sheets.py`, `scripts/person_profiles.py` | The parts of it that make the competition files and the files of the competitor profiles. |
+| `scripts/new_page.py`, `scripts/templates/` | Start a new statistic from a template (see below). |
+| `scripts/make_map.py` | Makes `js/ui/worldmap.js`. |
+| `tests/` | Unit tests (`*.test.mjs` for `js/core/`, `test_*.py` for the build) and the end-to-end check (`check_engine.mjs`). |
+| `data/` | Generated, not in the repository: see [The data files](#the-data-files). |
 | `.github/workflows/deploy.yml` | Daily rebuild and deployment to GitHub Pages. |
-| `.nojekyll` | Tells GitHub Pages to publish the files as they are. |
-| `.gitattributes` | Keeps line endings the same on every computer. |
+| `CNAME` | The custom domain of the live site (delete it in a copy of your own). |
+| `.nojekyll`, `.gitattributes` | Publish the files as they are; keep line endings the same on every computer. |
 
-The page loads nothing from other sites except the event icons
+### Adding a statistic
+
+1. `python scripts/new_page.py streaks "Streaks" "Who improved at the most competitions in a row."`
+   writes `streaks.html` and `js/pages/streaks.js`: a small page that works, with
+   an event, a kind and a date to choose and a table.
+2. Add the line it prints to the group it belongs to in `js/ui/menu.js`. That
+   puts the page into the menu of every page.
+3. Replace `run()` in `js/pages/streaks.js` with your own. `js/ui/kit.js` has the
+   loaders (`loadRanking`, `loadEveryone`, `loadPerson`, every file is asked
+   for once and kept), the controls (`fillSelect`, `regionOptions`,
+   `dayField`), the address (`params`, `writeParams`) and `showTable`;
+   `js/ui/plot.js` draws a line chart into `<div id="chart">`.
+4. Put the arithmetic into `js/core/statlib.js` as plain functions and test
+   them in `tests/statlib.test.mjs`.
+5. If the statistic needs data the files do not have yet, add it to the build
+   (`scripts/build_data.py`; `scripts/person_profiles.py` shows how a part of
+   its own is hooked in) and to `tests/check_engine.mjs`.
+
+The pages load nothing from other sites except the event icons
 ([cubing/icons](https://github.com/cubing/icons), from cdn.cubing.net). They
 are decorative and fetched after the page is on screen; without them the
 event buttons simply show their names. A Content-Security-Policy in every

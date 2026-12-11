@@ -1,5 +1,5 @@
 // Cubing Time Machine – what the pages of the site have in common.
-// Every page has a script of its own (js/app.js is the one of the rankings). What more than one page needs in
+// Every page has a script of its own (js/pages/rankings.js is the one of the rankings). What more than one page needs in
 // exactly the same form is kept here, once: the links to the WCA website, the cells of the event strip, the theme
 // switch, the start of a page, loading meta.json, and the words for what could not be loaded or is still missing.
 //
@@ -27,9 +27,9 @@
 //   fillExportDate(element, meta)         " as of December 6, 2026", for the footer
 //   pendingCompetitions(pending, day, ending)   the sentence about results the WCA had not published yet
 
-import { SUPPORTED_SCHEMA } from './engine.js';
-import { isoToDay, formatDate, formatMedium } from './dates.js';
-import { splitName, plural } from './text.js';
+import { SUPPORTED_SCHEMA } from '../core/engine.js';
+import { isoToDay, formatDate, formatMedium } from '../core/dates.js';
+import { splitName, plural } from '../core/text.js';
 
 // ───────────────────────── names that are links ─────────────────────────
 
@@ -136,7 +136,7 @@ function syncThemeButton(button) {
 
 /**
  * `button` is the text button of the masthead; it is named after the theme it switches to. A theme that was chosen
- * by hand is kept in localStorage ("ctm-theme"), where js/theme.js finds it before the next page is painted:
+ * by hand is kept in localStorage ("ctm-theme"), where js/ui/theme.js finds it before the next page is painted:
  * that is how every page of the site comes up in the same theme.
  */
 export function wireThemeSwitch(button) {
@@ -161,7 +161,7 @@ export function wireThemeSwitch(button) {
 /**
  * Start a page, once everything in its script is defined. `boot` is the async function that loads the data and
  * draws the page; `fail(message)` has to put a message on the page when that could not be done.
- * js/theme.js shows a message when the script of a page never gets this far. It also takes the "no-js" class off
+ * js/ui/theme.js shows a message when the script of a page never gets this far. It also takes the "no-js" class off
  * <html>, which hides the controls - but when that one file is what failed to load, this has to do it.
  */
 export function startPage(boot, fail) {

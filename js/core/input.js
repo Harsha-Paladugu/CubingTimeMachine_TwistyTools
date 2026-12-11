@@ -1,6 +1,6 @@
 // What a visitor types into the two free fields of the page, read into the numbers the page works with:
 // the list size ("Top") and a result to rank ("Rank a result"). An address carries both the way they
-// are typed, so js/url.js reads them through here as well. Pure functions, no DOM access.
+// are typed, so js/core/url.js reads them through here as well. Pure functions, no DOM access.
 
 import { formatResult } from './format.js';
 
@@ -92,7 +92,7 @@ function readMoves(text, kind) {
 
 /**
  * A multi-blind result: "12/13 58:21", "12 / 13 58:21", "12/13 in 58:21", "12/13 1:00:00".
- * Returns its value (in the encoding the WCA uses today, see js/format.js), null when the text is no such
+ * Returns its value (in the encoding the WCA uses today, see js/core/format.js), null when the text is no such
  * result, or { dnf: "5/12" } for one that the WCA would not count: fewer cubes solved than missed, or one cube.
  */
 function readMulti(text) {

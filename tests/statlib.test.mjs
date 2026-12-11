@@ -1,10 +1,10 @@
-// Unit tests of js/statlib.js: the arithmetic of the further statistics.
+// Unit tests of js/core/statlib.js: the arithmetic of the further statistics.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compareBests, clubMembers, clubGrowth, activeEvents, bestsOf, sumOfRanks, beatenAfter, recordsBeaten, barrierBroken,
   podiumOf, climbsOf, recordsSetAt,
-} from '../js/statlib.js';
+} from '../js/core/statlib.js';
 
 const table = (rows) => ({ n: rows.length, d: Int32Array.from(rows.map((r) => r[0])), p: rows.map((r) => r[1]), v: rows.map((r) => r[2]),
   k: rows.map((r) => r[3] || 0), c: rows.map((r) => r[4] || 0), m: rows.map((r) => r[5] || 0) });

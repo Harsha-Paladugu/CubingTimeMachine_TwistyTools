@@ -1189,7 +1189,7 @@ def encode_everyone(export: Export, event_id: str, kind: str, segments: dict) ->
     return Everyone(encode_json(payload), owners, countries, len(positions), len(d))
 
 
-# What follows reads an everyone file the way the page does (js/lookup.js has the same functions
+# What follows reads an everyone file the way the page does (js/core/lookup.js has the same functions
 # under the names prepareEveryone, membersOf, placeOf and crossingDays). The checks take what they
 # compare from the text of the file through these functions, never from the lists it was made of.
 
@@ -1297,7 +1297,7 @@ def prepare_everyone(raw) -> EveryoneData:
 
 
 def region_keys_of_country(countries: dict, country_id: str) -> list:
-    """The regions a country counts for, read from meta.json "countries" (regionKeysOfCountry in js/stats.js)."""
+    """The regions a country counts for, read from meta.json "countries" (regionKeysOfCountry in js/core/stats.js)."""
     keys = [WORLD]
     info = countries.get(country_id)
     if info:

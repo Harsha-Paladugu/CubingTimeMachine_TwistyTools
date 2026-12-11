@@ -720,7 +720,7 @@ class Story(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("8 competition files and the list of them are well-formed and agree with each other, with "
                       "meta.json and with manifest.json", done.stdout)
-        self.assertIn("11 of 11 reference psych sheets reproduced with js/psych.js", done.stdout)
+        self.assertIn("11 of 11 reference psych sheets reproduced with js/core/psych.js", done.stdout)
 
     @unittest.skipUnless(NODE, "node is not installed")
     def test_check_engine_notices_what_is_wrong_with_the_files(self) -> None:
@@ -1460,7 +1460,7 @@ class WithoutThem(PsychCase):
                                   cwd=ROOT)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertIn(line, done.stdout)
-            self.assertNotIn("reproduced with js/psych.js", done.stdout)
+            self.assertNotIn("reproduced with js/core/psych.js", done.stdout)
 
 
 class OutdatedFiles(PsychCase):

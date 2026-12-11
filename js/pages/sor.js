@@ -5,12 +5,12 @@
 import {
   $, start, load, loadEveryone, loadPerson, fillSelect, regionOptions, regionName, KINDS, clampDay, dayField, readDay, params, writeParams,
   personLink, showTable, note, reasonOf, countryName, number, esc,
-} from './kit.js';
-import { membersOf } from './lookup.js';
-import { countryAt } from './person.js';
-import { isoToDay, dayToISO, formatLong } from './dates.js';
-import { SHORT_NAMES } from './site.js';
-import { activeEvents, bestsOf, sumOfRanks } from './statlib.js';
+} from '../ui/kit.js';
+import { membersOf } from '../core/lookup.js';
+import { countryAt } from '../core/person.js';
+import { isoToDay, dayToISO, formatLong } from '../core/dates.js';
+import { SHORT_NAMES } from '../ui/site.js';
+import { activeEvents, bestsOf, sumOfRanks } from '../core/statlib.js';
 
 const TOP = 100;
 const AT_ONCE = 4;            // events whose files are loaded at the same time

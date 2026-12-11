@@ -31,7 +31,7 @@ Everything lies in the folder "persons", in two kinds of file:
       name nobody; with these the sum of ranks can tell people apart across the events.
 
 Days are days since 1970-01-01, values are raw WCA values, as everywhere in the data.
-js/person.js reads the files and has the same rules for the words of a name.
+js/core/person.js reads the files and has the same rules for the words of a name.
 """
 from __future__ import annotations
 
@@ -47,14 +47,14 @@ BUCKET_LENGTH = 6
 ID_SHAPE = re.compile(r"[0-9]{4}[A-Z]{4}[0-9]{2}", re.ASCII)
 SHIFT = 20          # a person and a competition in one number: room for a million competitions
 WORD = re.compile(r"[a-z0-9]+", re.ASCII)
-# The letters that fold() of js/text.js spells out, in the same way.
+# The letters that fold() of js/core/text.js spells out, in the same way.
 SPECIAL_LETTERS = {"ł": "l", "đ": "d", "ð": "d", "ø": "o", "æ": "ae", "œ": "oe",
                    "ß": "ss", "ı": "i", "þ": "th", "ħ": "h", "ə": "a", "ʻ": "",
                    "ʼ": ""}
 
 
 def fold(text: str) -> str:
-    """Text as somebody types it without accents on the keyboard: fold() of js/text.js."""
+    """Text as somebody types it without accents on the keyboard: fold() of js/core/text.js."""
     return "".join(SPECIAL_LETTERS.get(letter, letter) for letter in unicodedata.normalize("NFD", text.lower())
                    if not "̀" <= letter <= "ͯ")
 

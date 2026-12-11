@@ -1354,7 +1354,7 @@ class StandardBuild(unittest.TestCase):
         checked = 0
         for (event, kind, region, iso), values in PLACES.items():
             # Counted twice: by the reader of this test, and by the functions with which the build
-            # checks its own files (the page has the same ones in js/lookup.js).
+            # checks its own files (the page has the same ones in js/core/lookup.js).
             data = build_data.prepare_everyone(read_json(self.out, event, f"everyone.{kind}.json"))
             members = build_data.members_of(data, countries, region)
             for value, expected in values.items():

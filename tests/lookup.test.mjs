@@ -1,4 +1,4 @@
-// Unit tests of the rank lookup (js/lookup.js). Run with:  node --test tests/lookup.test.mjs
+// Unit tests of the rank lookup (js/core/lookup.js). Run with:  node --test tests/lookup.test.mjs
 //
 // This file is plain ASCII on purpose: characters outside ASCII are built from their code points
 // (see `ch` below), so no editor or tool can change them by accident.
@@ -6,9 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { prepareEveryone, membersOf, placeOf, crossingDays, parseResult, resultHint } from '../js/lookup.js';
-import { countThrough } from '../js/engine.js';
-import { formatResult, decodeMulti } from '../js/format.js';
+import { prepareEveryone, membersOf, placeOf, crossingDays, parseResult, resultHint } from '../js/core/lookup.js';
+import { countThrough } from '../js/core/engine.js';
+import { formatResult, decodeMulti } from '../js/core/format.js';
 
 const ch = (...codePoints) => String.fromCodePoint(...codePoints);
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -1322,7 +1322,7 @@ const madeUpMeta = {
   countries: Object.fromEntries(COUNTRIES.filter(([, key]) => key !== '').map(([id, key, continent]) => [id, [id, key, continent]])),
 };
 const REGIONS = ['world', 'north-america', 'europe', 'asia', 'africa', 'oceania', 'CA', 'DE', 'JP', 'KE', 'PL', 'US', 'XC', 'XT', 'XW', 'XX'];
-// Which countries a region is made of - written down once more, independently of js/stats.js.
+// Which countries a region is made of - written down once more, independently of js/core/stats.js.
 const belongsTo = (region) => {
   const ids = new Set(COUNTRIES.filter(([, key, continent]) => region === 'world' || region === key || region === continent).map(([id]) => id));
   return (country) => ids.has(country);
@@ -1362,7 +1362,7 @@ function makePeople(random, shape) {
   return people;
 }
 
-// Writes people into an everyone file, following the description at the top of js/lookup.js to the letter.
+// Writes people into an everyone file, following the description at the top of js/core/lookup.js to the letter.
 function writeEveryone(people) {
   const segments = [];
   for (const person of people) {

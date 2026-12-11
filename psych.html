@@ -15,14 +15,14 @@
   <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
 
-  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/psych-page.js adds their stylesheet
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/pages/psych.js adds their stylesheet
        once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
   <link rel="preconnect" href="https://cdn.cubing.net">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/psych.css">
 
-  <script src="js/theme.js"></script>
-  <script type="module" src="js/psych-page.js"></script>
+  <script src="js/ui/theme.js"></script>
+  <script type="module" src="js/pages/psych.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#results" hidden>Skip to the psych sheet</a>
@@ -41,9 +41,9 @@
           </svg>
         Cubing Time Machine
       </h1>
-      <!-- The statistics of the site: js/menu.js holds the list and fills this in as the page is read. -->
+      <!-- The statistics of the site: js/ui/menu.js holds the list and fills this in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Statistics"></nav>
-      <script src="js/menu.js"></script>
+      <script src="js/ui/menu.js"></script>
       <p class="tagline">The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.</p>
     </div>
   </header>
@@ -110,7 +110,7 @@
         <!-- What happened: the podium and the surprises of the event, the records of the competition. -->
         <div id="recap" class="recap" hidden></div>
 
-        <!-- The note above the table. A long sheet ends it with a button ("Show all 1,823"): one element that stays, js/psych-page.js only changes its text. -->
+        <!-- The note above the table. A long sheet ends it with a button ("Show all 1,823"): one element that stays, js/pages/psych.js only changes its text. -->
         <p id="notice" class="notice" hidden><span id="notice-text"></span> <button type="button" id="notice-list" class="plain-button" data-list="all" hidden></button></p>
 
         <div class="table-wrap table-main">

@@ -3,13 +3,13 @@
 import {
   $, start, loadEveryone, loadPerson, fillSelect, regionOptions, regionName, hasKind, params, writeParams, personPicker, note,
   reasonOf, number, esc,
-} from './kit.js';
-import { membersOf, crossingDays } from './lookup.js';
-import { readResult, resultHint } from './input.js';
-import { formatResult } from './format.js';
-import { formatMedium } from './dates.js';
-import { bestAt } from './person.js';
-import { ranksResults } from './lists.js';
+} from '../ui/kit.js';
+import { membersOf, crossingDays } from '../core/lookup.js';
+import { readResult, resultHint } from '../core/input.js';
+import { formatResult } from '../core/format.js';
+import { formatMedium } from '../core/dates.js';
+import { bestAt } from '../core/person.js';
+import { ranksResults } from '../core/lists.js';
 
 start(async (meta) => {
   const query = params();

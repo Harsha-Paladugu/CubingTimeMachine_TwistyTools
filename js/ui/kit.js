@@ -1,11 +1,11 @@
 // Cubing Time Machine – what the pages of the further statistics share: how a page starts, how it gets its files,
 // its controls, its address and the field somebody is looked up in.
 
-import { number, plural, splitName } from './text.js';
-import { isoToDay, dayToISO } from './dates.js';
-import { prepareEveryone } from './lookup.js';
-import { prepareFile } from './engine.js';
-import { bucketOf, bucketUrl, findUrl, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind } from './person.js';
+import { plural, splitName } from '../core/text.js';
+import { isoToDay, dayToISO } from '../core/dates.js';
+import { prepareEveryone } from '../core/lookup.js';
+import { prepareFile } from '../core/engine.js';
+import { bucketOf, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind } from '../core/person.js';
 import {
   esc, loadIconFont, wireThemeSwitch, startPage, fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, fillExportDate,
 } from './site.js';
@@ -185,4 +185,6 @@ export function personPicker(input, list, meta, onPick) {
   });
 }
 
-export { number, plural, esc, bucketUrl, findUrl };
+// What the pages need from the modules below this one, handed on so that they have one place to import from.
+export { number, plural } from '../core/text.js';
+export { esc } from './site.js';

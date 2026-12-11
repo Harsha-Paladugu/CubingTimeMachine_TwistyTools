@@ -3,12 +3,12 @@
 import {
   $, start, loadRanking, fillSelect, eventOptions, KINDS, clampDay, dayField, readDay, params, writeParams, showTable, note, reasonOf,
   countryName, number, esc,
-} from './kit.js';
-import { rankingAt } from './engine.js';
-import { isoToDay, dayToISO, formatLong, yearOf } from './dates.js';
-import { plural } from './text.js';
-import { largestTop, listFile } from './lists.js';
-import { drawChart, legendHtml } from './plot.js';
+} from '../ui/kit.js';
+import { rankingAt } from '../core/engine.js';
+import { isoToDay, dayToISO, formatLong, yearOf } from '../core/dates.js';
+import { plural } from '../core/text.js';
+import { largestTop, listFile } from '../core/lists.js';
+import { drawChart, legendHtml } from '../ui/plot.js';
 
 const EVERY = 91;             // the list is looked at four times a year
 const LINES = 8;

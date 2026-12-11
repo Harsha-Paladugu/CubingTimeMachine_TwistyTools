@@ -19,7 +19,7 @@
 /* ───────────── looking up a competition ───────────── */
 
 /* On a phone the keyboard covers the lower half of the screen: the field goes to the top edge when it is
-   used (js/psych-page.js), and stops this far under it. */
+   used (js/pages/psych.js), and stops this far under it. */
 .finder {
   scroll-margin-top: 8px;
 }

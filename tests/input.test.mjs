@@ -1,4 +1,4 @@
-// Unit tests of js/input.js: what is typed into "Top" and into "Rank a result".
+// Unit tests of js/core/input.js: what is typed into "Top" and into "Rank a result".
 // Run with:  node --test tests/input.test.mjs
 //
 // This file is plain ASCII on purpose: characters outside ASCII are built from their code points
@@ -7,8 +7,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_TOP, readTop, readResult, resultHint } from '../js/input.js';
-import { formatResult, decodeMulti } from '../js/format.js';
+import { DEFAULT_TOP, readTop, readResult, resultHint } from '../js/core/input.js';
+import { formatResult, decodeMulti } from '../js/core/format.js';
 
 const ch = (...codePoints) => String.fromCodePoint(...codePoints);
 

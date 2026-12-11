@@ -2,12 +2,12 @@
 
 import {
   $, start, loadPerson, fillSelect, KINDS, params, writeParams, personPicker, personLink, showTable, note, reasonOf, number, esc,
-} from './kit.js';
-import { formatResult } from './format.js';
-import { formatMedium, formatLong } from './dates.js';
-import { splitName } from './text.js';
-import { compareBests } from './statlib.js';
-import { drawChart, legendHtml } from './plot.js';
+} from '../ui/kit.js';
+import { formatResult } from '../core/format.js';
+import { formatMedium, formatLong } from '../core/dates.js';
+import { splitName } from '../core/text.js';
+import { compareBests } from '../core/statlib.js';
+import { drawChart, legendHtml } from '../ui/plot.js';
 
 start(async (meta) => {
   const query = params();

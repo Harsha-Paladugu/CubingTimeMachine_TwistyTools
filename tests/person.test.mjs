@@ -1,10 +1,10 @@
-// Unit tests of js/person.js: the files of the competitor profiles and what a profile shows.
+// Unit tests of js/core/person.js: the files of the competitor profiles and what a profile shows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   WCA_ID, bucketOf, wordsOf, nameWords, wordKey, idPrefix, prepareBucket, prepareFind, searchFind,
   countryAt, competitionsBy, bestAt, profileAt,
-} from '../js/person.js';
+} from '../js/core/person.js';
 
 const bucket = () => ({
   schema: 2,

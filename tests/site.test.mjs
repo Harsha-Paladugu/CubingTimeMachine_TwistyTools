@@ -1,9 +1,9 @@
-// Unit tests of what the pages of the site have in common (js/site.js). Run with:  node --test tests/site.test.mjs
+// Unit tests of what the pages of the site have in common (js/ui/site.js). Run with:  node --test tests/site.test.mjs
 //
 // This file is plain ASCII on purpose: characters outside ASCII are built from their code points
 // (see `ch` below), so no editor or tool can change them by accident.
 //
-// js/site.js is written for the browser, but it asks little of one. A test that needs some of it puts a
+// js/ui/site.js is written for the browser, but it asks little of one. A test that needs some of it puts a
 // stand-in in place for as long as it runs (see `withGlobals`): a `location`, a `fetch` that answers what the
 // test tells it to, a `document` of two or three properties, a clock that only the test moves.
 
@@ -11,14 +11,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import * as site from '../js/site.js';
+import * as site from '../js/ui/site.js';
 import {
   WCA, esc, personHtml, compLinkHtml, SHORT_NAMES, ICON_EVENTS, ICON_CLASS, eventCellHtml, loadIconFont,
   wireThemeSwitch, startPage, fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert,
   exportDayOf, fillExportDate, pendingCompetitions,
-} from '../js/site.js';
-import { SUPPORTED_SCHEMA } from '../js/engine.js';
-import { isoToDay, formatMedium } from '../js/dates.js';
+} from '../js/ui/site.js';
+import { SUPPORTED_SCHEMA } from '../js/core/engine.js';
+import { isoToDay, formatMedium } from '../js/core/dates.js';
 
 const ch = (...codePoints) => String.fromCodePoint(...codePoints);
 // Browsers put narrow or non-breaking spaces into dates, so white space is normalised before a date is compared.
@@ -72,14 +72,14 @@ const HOSTILE = [
 ];
 
 test('the module needs no page to be loaded, and its opening comment lists everything it offers', () => {
-  // This file imported js/site.js in Node, at its top: nothing in the module reached for a document on the way.
+  // This file imported js/ui/site.js in Node, at its top: nothing in the module reached for a document on the way.
   assert.equal(typeof document, 'undefined');
   assert.equal(typeof window, 'undefined');
   const offered = Object.keys(site).sort();
   assert.ok(offered.length > 0);
 
   // The list at the top of the file is what somebody who writes another page reads first.
-  const source = fs.readFileSync(new URL('../js/site.js', import.meta.url), 'utf8');
+  const source = fs.readFileSync(new URL('../js/ui/site.js', import.meta.url), 'utf8');
   const opening = source.slice(0, source.indexOf('\nimport ')).split(/\r?\n/);
   const start = opening.findIndex((line) => line.includes('What it offers:'));
   assert.ok(start > 0, 'the opening comment has a list headed "What it offers:"');
@@ -699,7 +699,7 @@ test('the theme switch: the other theme by hand, back to what the system uses, a
     assert.deepEqual(dark.now(), ['Light mode', null, null, '#ffffff #191919']);
   });
 
-  // A page that comes up with a theme kept from before (js/theme.js has put it on the root element by then).
+  // A page that comes up with a theme kept from before (js/ui/theme.js has put it on the root element by then).
   const kept = browser(false);
   kept.root.dataset.theme = 'dark';
   kept.stored.set('ctm-theme', 'dark');
@@ -739,7 +739,7 @@ test('starting a page: it is marked as started, and a start that fails is said o
     return { classes, document: { documentElement: { dataset: {}, classList: { remove: (name) => classes.delete(name) } } } };
   };
 
-  // The page is marked before anything is loaded: js/theme.js looks for that mark shortly after the page arrived.
+  // The page is marked before anything is loaded: js/ui/theme.js looks for that mark shortly after the page arrived.
   const fine = page();
   const steps = [];
   await withGlobals({ document: fine.document }, async () => {

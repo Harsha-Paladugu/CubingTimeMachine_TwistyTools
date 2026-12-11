@@ -15,7 +15,7 @@
     }
   } catch (error) { /* storage unavailable: follow the system setting */ }
 
-  // The page itself is a module script (js/app.js, or js/psych-page.js for the psych sheets) that
+  // The page itself is a module script (js/pages/rankings.js, or js/pages/psych.js for the psych sheets) that
   // marks <html data-app> once it runs.
   // If it never does - blocked, failed to load, opened from disk, a very old browser - say so
   // instead of leaving "Loading" on the screen for ever.

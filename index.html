@@ -15,13 +15,13 @@
   <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
 
-  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/app.js adds their stylesheet
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/pages/rankings.js adds their stylesheet
        once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
   <link rel="preconnect" href="https://cdn.cubing.net">
   <link rel="stylesheet" href="css/styles.css">
 
-  <script src="js/theme.js"></script>
-  <script type="module" src="js/app.js"></script>
+  <script src="js/ui/theme.js"></script>
+  <script type="module" src="js/pages/rankings.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#results">Skip to the results</a>
@@ -40,9 +40,9 @@
           </svg>
         Cubing Time Machine
       </h1>
-      <!-- The statistics of the site: js/menu.js holds the list and fills this in as the page is read. -->
+      <!-- The statistics of the site: js/ui/menu.js holds the list and fills this in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Statistics"></nav>
-      <script src="js/menu.js"></script>
+      <script src="js/ui/menu.js"></script>
       <p class="tagline">Official WCA rankings and records as they stood on any day in history – for the world, every continent and every country.</p>
     </div>
   </header>
@@ -81,7 +81,7 @@
         </div>
 
         <!-- How many places the lists have. A text field, not a number field: no spinner, no changes by the
-             mouse wheel, and "1,000" can be typed and shown. js/app.js sets the largest size the data holds. -->
+             mouse wheel, and "1,000" can be typed and shown. js/pages/rankings.js sets the largest size the data holds. -->
         <div class="field field-top">
           <label class="field-label" for="top">Top</label>
           <input id="top" class="number-input" type="text" inputmode="numeric" enterkeyhint="done"
@@ -198,7 +198,7 @@
 
         <!-- The note above the table. It begins with the sentence about how much of the list is on screen; for a long
              list that sentence keeps a line to itself and ends in a button ("Show all 995 people"): one element that
-             stays, js/app.js only changes its text. -->
+             stays, js/pages/rankings.js only changes its text. -->
         <p id="notice" class="notice" hidden><span id="notice-line" hidden><span id="notice-showing"></span> <button type="button" id="notice-list" class="link-button" data-list="all" data-from="top" hidden></button></span><span id="notice-text"></span></p>
 
         <div class="table-wrap table-main">

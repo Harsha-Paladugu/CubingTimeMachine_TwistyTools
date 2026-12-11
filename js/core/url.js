@@ -51,7 +51,7 @@ export function kindFor(eventMeta, wanted) {
  * `type` is the kind of result that is shown, `wanted` the one that was asked for (they differ
  * for an event that does not have it; the wanted one comes back with the next event that does).
  * `only` is the switch of the tenure view ("only=current": only the people who are in the list on the chosen day).
- * `top` is the list size, read like the field that holds it (js/input.js): "1,000" is 1000, a whole number
+ * `top` is the list size, read like the field that holds it (js/core/input.js): "1,000" is 1000, a whole number
  * outside the range becomes the nearest end, anything else the size that needs no asking.
  * `result` is a result to rank, as it was typed: whether it can be read depends on the event, so the page sees to that.
  *

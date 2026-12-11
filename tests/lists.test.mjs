@@ -1,4 +1,4 @@
-// Unit tests of js/lists.js: the sizes the lists can have and the files they are built from.
+// Unit tests of js/core/lists.js: the sizes the lists can have and the files they are built from.
 // Run with:  node --test tests/lists.test.mjs
 
 import test from 'node:test';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import {
   CUT_ROWS, largestTop, standardTop, listFile, isDeeper, fileListed, longerSizes, sizeFor, rowLimit, ranksResults,
-} from '../js/lists.js';
+} from '../js/core/lists.js';
 
 // meta.json as a build with longer lists writes it, cut down to what these functions read, and as an older
 // build wrote it: no largest size, no deeper files, no files with everybody's results.

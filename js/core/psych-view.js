@@ -3,7 +3,7 @@
 // Pure functions, no DOM access, so the same module runs in the browser and in
 // Node (see tests/psych-view.test.mjs).
 //
-// js/psych.js reads the data files and builds a sheet. js/psych-page.js fetches those files and puts
+// js/core/psych.js reads the data files and builds a sheet. js/pages/psych.js fetches those files and puts
 // everything on the page (psych.html). What lies between the two is kept here, where it can be tested
 // without a browser: what an address asks for and how the page writes one, what an entry of the browser
 // history remembers, which file is asked for when, what stands in the place of a sheet while its file is
@@ -207,7 +207,7 @@ export function listedAs(index, id) {
 }
 
 /**
- * The addresses of the two kinds of file. `version` is what dataVersion of js/site.js makes of
+ * The addresses of the two kinds of file. `version` is what dataVersion of js/ui/site.js makes of
  * meta.json: it ends every address, so that the files of a new build are not taken from the
  * browser's cache.
  */
@@ -354,7 +354,7 @@ export function sheetView(competition, eventId, wanted) {
 
 // ───────────────────────── looking up a competition ─────────────────────────
 
-// What the search makes its words of (searchCompetitions in js/psych.js): letters and digits. Accents
+// What the search makes its words of (searchCompetitions in js/core/psych.js): letters and digits. Accents
 // and the two letters that are apostrophes are dropped first, and whatever else there is only stands
 // between two words.
 const DROPPED = /[\u0300-\u036f\u02bb\u02bc]/g;

@@ -1,31 +1,31 @@
 // Cubing Time Machine – user interface of the rankings (index.html).
 // Loads the pruned data files, rebuilds the picture of the selected day with
-// js/engine.js and js/stats.js and renders it. No framework, no build step.
-// What every page of the site needs in the same form comes from js/site.js.
+// js/core/engine.js and js/core/stats.js and renders it. No framework, no build step.
+// What every page of the site needs in the same form comes from js/ui/site.js.
 
-import { prepareFile, rankingAt, countThrough, timelineOf, timelineIndexAt, nextChangeAfter } from './engine.js';
+import { prepareFile, rankingAt, countThrough, timelineOf, timelineIndexAt, nextChangeAfter } from '../core/engine.js';
 import {
   recordProgression, daysAtNumberOne, daysInTopN, sharingTheLead, longestGap, countryBreakdown, regionKeysOfCountry, recordsAt,
-} from './stats.js';
-import { formatResult, formatAttempts, describeChange, decodeMulti, formatSeconds } from './format.js';
+} from '../core/stats.js';
+import { formatResult, formatAttempts, describeChange, decodeMulti, formatSeconds } from '../core/format.js';
 import {
   isoToDay, dayToISO, readTypedDate, addMonths, addStep, startOfYear, yearOf, wholeYears,
   formatLong, formatMedium, formatMonth, formatRange,
-} from './dates.js';
+} from '../core/dates.js';
 import {
   fold, queryWords, nth, splitName, number, plural, people, peopleHave, mostDays, countriesOfLanguages,
   nounFor, keyLinks, countriesTitle, percent, topHint, topCorrected, longerListFailed, sharedLastPlace, shortList, listNote,
-} from './text.js';
-import { secondsLabel, timeTicks, fallbackTimeTicks, linearTicks } from './axis.js';
-import { VIEWS, SORTS, readParams, writeParams, kindFor, saveState, readSaved } from './url.js';
-import { DEFAULT_TOP, readTop, readResult, resultHint } from './input.js';
-import { prepareEveryone, membersOf, placeOf, crossingDays } from './lookup.js';
-import { largestTop, standardTop, listFile, isDeeper, fileListed, longerSizes, rowLimit, ranksResults, sizeFor } from './lists.js';
-import { createTimeline } from './chart.js';
+} from '../core/text.js';
+import { secondsLabel, timeTicks, fallbackTimeTicks, linearTicks } from '../core/axis.js';
+import { VIEWS, SORTS, readParams, writeParams, kindFor, saveState, readSaved } from '../core/url.js';
+import { DEFAULT_TOP, readTop, readResult, resultHint } from '../core/input.js';
+import { prepareEveryone, membersOf, placeOf, crossingDays } from '../core/lookup.js';
+import { largestTop, standardTop, listFile, isDeeper, fileListed, longerSizes, rowLimit, ranksResults, sizeFor } from '../core/lists.js';
+import { createTimeline } from '../ui/chart.js';
 import {
   esc, personHtml, compLinkHtml, eventCellHtml, loadIconFont, wireThemeSwitch, startPage,
   fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, exportDayOf, fillExportDate, pendingCompetitions,
-} from './site.js';
+} from '../ui/site.js';
 
 const TIMELINE_START = isoToDay('2003-01-01');     // the modern WCA era; the lone 1982 championship stays reachable by date
 const MAX_FILES = 150;                             // data files kept in memory ...
@@ -162,7 +162,7 @@ let fileCounter = 0;
 
 /**
  * The state of one data file: data/<event>/<name>.json, where name is a region key, the name of the deeper
- * file of a region (see listFile in js/lists.js) or "records".
+ * file of a region (see listFile in js/core/lists.js) or "records".
  * The first call starts the download; the page is rendered again when it arrives.
  */
 function getFile(eventId, name) {
@@ -222,7 +222,7 @@ function showPageAlert(message, retry) {
 
 /**
  * What the rankings read in meta.json on top of what every page reads (that part is checked by checkMeta in
- * js/site.js, which asks this once it is in order): the regions of every event, and the days the data spans.
+ * js/ui/site.js, which asks this once it is in order): the regions of every event, and the days the data spans.
  */
 function rankingsMetaOk(data) {
   const whole = (value) => Number.isInteger(value);
@@ -452,7 +452,7 @@ const FILTER_HINTS = {
 /**
  * Put the view on screen into the address bar and the page title. The entry of the browser history is replaced, not
  * added to: only a jump made inside a table adds one (see openRegion). The entry also keeps the state itself,
- * because the address does not hold all of it (see saveState in js/url.js).
+ * because the address does not hold all of it (see saveState in js/core/url.js).
  */
 function writeAddress() {
   const event = eventsById.get(state.event);
@@ -602,7 +602,7 @@ function setView(view) {
 
 /**
  * The lists on screen: how many places they have, and the files they are built from.
- * A list of the size that was asked for may need the deeper file of its region (see listFile in js/lists.js).
+ * A list of the size that was asked for may need the deeper file of its region (see listFile in js/core/lists.js).
  * When such a file could not be loaded, the page goes on with the standard files and the size they are good
  * for - all of its lists, so that no label says more than the list under it holds.
  * Returns { top, name, mainEntry, failed }:
@@ -1065,7 +1065,7 @@ const regionWho = (region) => (region.level === 'world' ? '' : `for ${region.nam
 // The result that is ranked and how the page spells it, or the sentence for a text that cannot be read.
 const lookup = { value: 0, shown: '', error: '' };
 // "event/kind" -> { id, status: "loading" | "ready" | "error", data, error, members }: the files with everybody's
-// results (see js/lookup.js). One is asked for when the first readable result is there, not before.
+// results (see js/core/lookup.js). One is asked for when the first readable result is there, not before.
 const everyoneFiles = new Map();
 let lookupSpoken = '';            // the answer in plain words, for the status line
 let showLine = false;             // "Show in the list" was pressed: go to the line of the result once its list is on screen
@@ -1192,7 +1192,7 @@ function everyoneFile() {
   return entry;
 }
 
-/** The part of such a file that belongs to a region (see membersOf in js/lookup.js), worked out once and kept with the file. */
+/** The part of such a file that belongs to a region (see membersOf in js/core/lookup.js), worked out once and kept with the file. */
 function membersFor(entry, regionKey) {
   let members = entry.members.get(regionKey);
   if (!members) {
@@ -1675,7 +1675,7 @@ function shareCell(fraction) {
 }
 
 /**
- * Who has the most days, for the status line (see mostDays in js/text.js: nothing while that is 0 days, no single
+ * Who has the most days, for the status line (see mostDays in js/core/text.js: nothing while that is 0 days, no single
  * name when several people share them). `board` is ordered by days, most first, and not empty.
  */
 function mostDaysText(board, nameOf) {
@@ -1893,7 +1893,7 @@ function regionsOfCountry(file) {
 
 /**
  * The region whose countries the countries view lists: the continent of a selected country, else the selected region itself.
- * (What that list is called, in its panel and in the title of the page: countriesTitle in js/text.js.)
+ * (What that list is called, in its panel and in the title of the page: countriesTitle in js/core/text.js.)
  */
 function countriesScope(region) {
   const key = region.level === 'country' ? (regionInfo.has(region.continent) ? region.continent : 'world') : region.key;
@@ -3132,6 +3132,6 @@ function wireControls() {
   wireThemeSwitch(dom.theme);
 }
 
-// Set the page going. This stands last because boot() uses what is defined above; startPage (js/site.js) also
-// tells js/theme.js that the script got this far.
+// Set the page going. This stands last because boot() uses what is defined above; startPage (js/ui/site.js) also
+// tells js/ui/theme.js that the script got this far.
 startPage(boot, showStartFailure);

@@ -6,26 +6,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatCentiseconds, formatSeconds, decodeMulti, formatResult, formatAttempts, describeChange } from '../js/format.js';
+import { formatCentiseconds, formatSeconds, decodeMulti, formatResult, formatAttempts, describeChange } from '../js/core/format.js';
 import {
   isoToDay, dayToISO, readTypedDate, addMonths, addStep, startOfYear, yearOf, wholeYears,
   formatLong, formatDate, formatMedium, formatMonth, formatRange,
-} from '../js/dates.js';
+} from '../js/core/dates.js';
 import {
   countThrough, lowerBound, prepareFile, rankingAt, buildTimeline, timelineOf, timelineIndexAt, nextChangeAfter,
-} from '../js/engine.js';
+} from '../js/core/engine.js';
 import {
   recordProgression, reignsOf, daysAtNumberOne, staysInTopN, daysInTopN, sharingTheLead, longestGap, countryBreakdown,
   regionKeysOfCountry, recordsAt,
-} from '../js/stats.js';
+} from '../js/core/stats.js';
 import {
   fold, queryWords, ordinal, splitName, number, plural, people, peopleHave, mostDays, countriesOfLanguages,
   nounFor, keyLinks, countriesTitle, percent, nth, topHint, topCorrected, longerListFailed, sharedLastPlace, shortList, listNote,
-} from '../js/text.js';
-import { secondsLabel, timeTicks, fallbackTimeTicks, linearTicks } from '../js/axis.js';
+} from '../js/core/text.js';
+import { secondsLabel, timeTicks, fallbackTimeTicks, linearTicks } from '../js/core/axis.js';
 import {
   VIEWS, SORTS, COMPARES, MAX_QUERY, MAX_RESULT, cutQuery, readParams, writeParams, kindFor, saveState, readSaved,
-} from '../js/url.js';
+} from '../js/core/url.js';
 
 const ch = (...codePoints) => String.fromCodePoint(...codePoints);
 

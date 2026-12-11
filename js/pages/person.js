@@ -1,24 +1,24 @@
 // Cubing Time Machine – user interface of the competitor profiles (person.html).
 // Looks somebody up by name or WCA id, loads the file their profile is in and shows their personal bests
 // as they stood on any day, with the place each of them had in the country, the continent and the world.
-//   js/person.js   reads the files of the profiles and answers what a profile shows
-//   js/lookup.js   the place of a result on a day, from the everyone file of its event
+//   js/core/person.js   reads the files of the profiles and answers what a profile shows
+//   js/core/lookup.js   the place of a result on a day, from the everyone file of its event
 //   this file      wires both to the document, the network and the history of the browser
 
-import { number, plural, splitName } from './text.js';
-import { formatResult } from './format.js';
-import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from './dates.js';
-import { prepareEveryone, membersOf, placeOf, crossingDays } from './lookup.js';
-import { countThrough } from './engine.js';
-import { drawChart } from './plot.js';
+import { number, plural, splitName } from '../core/text.js';
+import { formatResult } from '../core/format.js';
+import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from '../core/dates.js';
+import { prepareEveryone, membersOf, placeOf, crossingDays } from '../core/lookup.js';
+import { countThrough } from '../core/engine.js';
+import { drawChart } from '../ui/plot.js';
 import {
   WCA_ID, bucketOf, bucketUrl, findUrl, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind,
   countryAt, competitionsBy, profileAt,
-} from './person.js';
+} from '../core/person.js';
 import {
   WCA, esc, SHORT_NAMES, ICON_CLASS, ICON_EVENTS, loadIconFont, wireThemeSwitch, startPage,
   fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, exportDayOf, fillExportDate,
-} from './site.js';
+} from '../ui/site.js';
 
 const MATCHES = 10;           // matches of a search that are shown at first ...
 const MORE = 30;              // ... and how many "Show more" adds
