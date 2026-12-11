@@ -5,6 +5,7 @@ import {
   countryName, number, esc,
 } from '../ui/kit.js';
 import { rankingAt } from '../core/engine.js';
+import { firstOf } from '../core/statlib.js';
 import { isoToDay, dayToISO, formatLong, yearOf } from '../core/dates.js';
 import { plural } from '../core/text.js';
 import { largestTop, listFile } from '../core/lists.js';
@@ -37,7 +38,8 @@ start(async (meta) => {
       const table = file[kind];
       const countOn = (when) => {
         const counts = new Map();
-        for (const { row } of rankingAt(table, file.persons.length, when, size)) counts.set(table.k[row], (counts.get(table.k[row]) || 0) + 1);
+        // Exactly `size` people: of those who share the last place, the ones who got there first.
+        for (const { row } of firstOf(rankingAt(table, file.persons.length, when, size), table, size)) counts.set(table.k[row], (counts.get(table.k[row]) || 0) + 1);
         return counts;
       };
       // The race: one look at the list every quarter of a year, and one on the newest day.

@@ -5,6 +5,7 @@ import {
   $, start, loadRanking, fillSelect, eventOptions, KINDS, clampDay, dayField, readDay, params, writeParams, showTable, note, reasonOf, number, esc,
 } from '../ui/kit.js';
 import { rankingAt } from '../core/engine.js';
+import { firstOf } from '../core/statlib.js';
 import { recordsAt, regionKeysOfCountry } from '../core/stats.js';
 import { formatResult } from '../core/format.js';
 import { isoToDay, dayToISO, formatLong } from '../core/dates.js';
@@ -68,7 +69,7 @@ start(async (meta) => {
         if (mine !== token) return;
         const table = file[kind];
         const counts = new Map();
-        for (const { row } of rankingAt(table, file.persons.length, day, size)) counts.set(table.k[row], (counts.get(table.k[row]) || 0) + 1);
+        for (const { row } of firstOf(rankingAt(table, file.persons.length, day, size), table, size)) counts.set(table.k[row], (counts.get(table.k[row]) || 0) + 1);
         const limits = [2, 5, 10, 20].map((limit) => (limit * size) / 100);
         labels = [`${number(limits[3])} or more`, ...[3, 2, 1].map((i) => `${number(limits[i - 1])} to ${number(limits[i] - 1)}`), `1 to ${number(limits[0] - 1)}`];
         if (limits[0] === 2) labels[4] = '1';

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compareBests, clubMembers, clubGrowth, activeEvents, bestsOf, sumOfRanks, beatenAfter, recordsBeaten, barrierBroken,
-  podiumOf, climbsOf, recordsSetAt,
+  podiumOf, climbsOf, recordsSetAt, prepareFast, fastCovers, timesUnder, firstOf, collectionOf, daysHeld, barriersOf, numberOf,
 } from '../js/core/statlib.js';
 
 const table = (rows) => ({ n: rows.length, d: Int32Array.from(rows.map((r) => r[0])), p: rows.map((r) => r[1]), v: rows.map((r) => r[2]),
@@ -44,6 +44,8 @@ test('sum of ranks: ranks, penalties and shared places', () => {
   // Event one: 2 > 0 > 1 (ranks 1, 2, 3). Event two: person 1 first, the unnamed 450 second, person 0 third, person 2 gets 4.
   assert.deepEqual(rows.map((row) => [row.who, row.place, row.sum, row.ranks]), [[1, 1, 4, [3, 1]], [0, 2, 5, [2, 3]], [2, 2, 5, [1, null]]]);
   assert.equal(sumOfRanks([one, two], 3, 1).rows.length, 1);
+  assert.deepEqual(sumOfRanks([one, two], 3, 1, 2).mine, { place: 2, sum: 5 });       // also when not among the first
+  assert.equal(sumOfRanks([one, two], 3, 1).mine, null);
 });
 
 test('the events that count on a day', () => {
@@ -80,4 +82,42 @@ test('a competition, looked back at', () => {
   const file = { comps: [['A'], ['B']], markers: ['', 'NR', 'WR'], single: table([[1, 0, 500, 0, 0, 1], [2, 1, 400, 0, 1, 2], [3, 2, 450, 0, 1, 0]]), average: null };
   assert.deepEqual(recordsSetAt(file, 'single', 'B'), [1]);
   assert.deepEqual(recordsSetAt(file, 'average', 'B'), []);
+});
+
+test('how often somebody was under a barrier', () => {
+  const fast = prepareFast({ limit: 100, persons: [['A'], ['B'], ['C']], p: [0, 1, 0, 0, 2, 1], v: [90, 95, 80, 99, 70, 50], d: [10, 0, 5, 5, 0, 10] });
+  assert.deepEqual(Array.from(fast.d), [10, 10, 15, 20, 20, 30]);
+  assert.deepEqual(timesUnder(fast, 96, 30, 2), [{ person: 0, count: 2, best: 80, reached: 15 }, { person: 1, count: 2, best: 50, reached: 30 }]);
+  assert.deepEqual(timesUnder(fast, 96, 20, 1).map((item) => [item.person, item.count, item.reached]), [[0, 2, 10], [1, 1, 10], [2, 1, 20]]);
+  assert.deepEqual(timesUnder(fast, 96, 30, 1, (person) => person !== 0).map((item) => item.person), [1, 2]);
+  assert.ok(fastCovers(fast, 100) && !fastCovers(fast, 101) && fastCovers({ limit: 0 }, 99999));
+  assert.throws(() => prepareFast({ limit: 1, persons: [], p: [0], v: [], d: [] }), /fastest results/);
+});
+
+test('a list that is exactly as long as it says', () => {
+  const ranking = [{ rank: 1, row: 5 }, { rank: 2, row: 1 }, { rank: 2, row: 0 }, { rank: 2, row: 3 }];
+  const days = { d: [30, 10, 0, 20, 0, 5] };
+  assert.deepEqual(firstOf(ranking, days, 2).map((entry) => entry.row), [5, 1]);
+  assert.deepEqual(firstOf(ranking, days, 3).map((entry) => entry.row), [5, 1, 3]);
+  assert.equal(firstOf(ranking, days, 4), ranking);
+});
+
+test("one person's records, barriers and number", () => {
+  const file = { persons: [['A'], ['B']], markers: ['', 'NR', 'WR', 'ER'],
+    single: table([[1, 0, 500, 0, 0, 1], [2, 1, 400, 0, 0, 2], [3, 0, 450, 0, 0, 3], [9, 0, 300, 0, 0, 2]]), average: null };
+  assert.deepEqual(collectionOf(file, 'single', 'A', 5), { WR: [], CR: [2], NR: [0] });
+  assert.deepEqual(collectionOf(file, 'single', 'A', 9).WR, [3]);
+  assert.deepEqual(collectionOf(file, 'average', 'A', 9), { WR: [], CR: [], NR: [] });
+  const beaten = [{ day: 10, row: 0 }, { day: 20, row: 1 }, { day: 50, row: 2 }];
+  const mine = (row) => row !== 1;
+  assert.equal(daysHeld(beaten, mine, 59), 20);
+  assert.equal(daysHeld(beaten, mine, 14), 5);
+  assert.equal(daysHeld(beaten, mine, 9), 0);
+  const barriers = barriersOf([10, 2150, 20, 1890, 30, 985]);
+  assert.deepEqual(barriers.slice(0, 3), [{ barrier: 2000, day: 20 }, { barrier: 1900, day: 20 }, { barrier: 1800, day: 30 }]);
+  assert.equal(barriers.length, 11);
+  assert.deepEqual(barriersOf([10, 2000, 20, 1999]), [{ barrier: 2000, day: 20 }]);
+  assert.deepEqual(barriersOf([10, 700]), []);
+  assert.equal(numberOf('AAAAAAAAAABBBBBBBBBBCCCCCCCCCC', 'BBBBBBBBBB'), 1);
+  assert.equal(numberOf('AAAAAAAAAABBBBBBBBBBCCCCCCCCCC', 'ABBBBBBBBB'), -1);
 });

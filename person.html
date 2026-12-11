@@ -83,6 +83,7 @@
       <header class="results-head">
         <h2 id="results-title"></h2>
         <dl id="results-place" class="profile-facts"></dl>
+        <p id="results-links" class="profile-links" hidden></p>
         <p id="results-asof" class="sheet-asof"></p>
       </header>
 
@@ -113,6 +114,14 @@
         <p id="key" class="key" hidden></p>
         <div id="empty" class="empty" hidden></div>
       </div>
+      <!-- The records somebody set and holds. -->
+      <div id="honours" hidden>
+        <div class="panel-head">
+          <h3 class="panel-title">Records</h3>
+        </div>
+        <div id="honours-body"></div>
+      </div>
+
       <!-- One event through the whole career. -->
       <div id="career" hidden>
         <div class="panel-head">
@@ -131,6 +140,17 @@
         <p id="career-note" class="notice"></p>
         <div id="career-plot" class="plot"></div>
         <ul id="career-jumps" class="day-list"></ul>
+        <ul id="career-barriers" class="day-list"></ul>
+      </div>
+
+      <!-- Where the person stands with all events added up: worked out when it is asked for. -->
+      <div id="allround" hidden>
+        <div class="panel-head">
+          <h3 class="panel-title">Sum of ranks</h3>
+        </div>
+        <p class="notice">Where this person stands in the world, the continent and the country when the ranks in all events are added up, on the chosen day. Working it out loads the personal bests of every event.</p>
+        <p><button type="button" id="allround-go" class="btn">Work it out</button> <span id="allround-note" class="notice" aria-live="polite"></span></p>
+        <div id="allround-body"></div>
       </div>
       <p id="status" class="visually-hidden" aria-live="polite"></p>
     </section>
@@ -145,6 +165,8 @@
         <li><strong>The country</strong> is the one the person represented in their newest result by that day; the national and continental places are places in that country and its continent.</li>
         <li><strong>Competitions</strong> counts the competitions the person has a successful result at.</li>
         <li><strong>World rank through time</strong> follows one event through the whole career. While a personal best stands, its rank slowly gets worse as other people overtake it; a new personal best is a step up.</li>
+        <li><strong>Records</strong> counts the results the WCA marked as a world, continental or national record, says for how many days the person was the holder of a world record (a record belongs to whoever set it until it is beaten), and lists the records they hold on the chosen day.</li>
+        <li><strong>Barriers</strong>, under the chart, are the round times the person went under in that event, and the how-manieth person in the world they were to do so.</li>
         <li><strong>The search</strong> finds people by the words of their name as it is written in Latin letters, or by their WCA ID from the year on (2009ZE…).</li>
       </ul>
       <p id="data-note" class="data-note"></p>

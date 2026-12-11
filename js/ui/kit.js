@@ -5,6 +5,7 @@ import { plural, splitName } from '../core/text.js';
 import { isoToDay, dayToISO } from '../core/dates.js';
 import { prepareEveryone } from '../core/lookup.js';
 import { prepareFile } from '../core/engine.js';
+import { prepareFast } from '../core/statlib.js';
 import { bucketOf, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind } from '../core/person.js';
 import {
   esc, loadIconFont, wireThemeSwitch, startPage, fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, fillExportDate,
@@ -48,6 +49,7 @@ export function load(path, prepare = (raw) => raw) {
 }
 export const loadEveryone = (event, kind) => load(`${event}/everyone.${kind}`, (raw) => ({ everyone: prepareEveryone(raw), members: new Map() }));
 export const loadRanking = (event, name) => load(`${event}/${name}`, prepareFile);
+export const loadFast = (event, kind) => load(`${event}/fast.${kind}`, prepareFast);
 export const loadBucket = (id) => load(`persons/${bucketOf(id)}`, (raw) => prepareBucket(raw, bucketOf(id)));
 /** Somebody's profile, or null when the data has nobody with that id. */
 export async function loadPerson(id) {

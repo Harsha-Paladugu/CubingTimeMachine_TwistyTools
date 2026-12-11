@@ -36,6 +36,7 @@ js/core/person.js reads the files and has the same rules for the words of a name
 from __future__ import annotations
 
 import array
+import heapq
 import json
 import random
 import re
@@ -257,3 +258,79 @@ class Profiles:
                                 "country": export.country_ids[lands.pop()] if len(lands) == 1 else None,
                                 "competitions": len({row[5] for row in by_then}), "bests": bests})
         return samples
+
+
+FAST = 100_000      # how many of the fastest results of an event and kind a fast file holds
+
+
+class FastResults:
+    """The fastest results of every event, one by one: what "how often was somebody under X?" is answered from.
+
+    <event>/fast.<kind>.json                                      e.g. pyram/fast.single.json
+        {"schema":2,"event":"pyram","kind":"single","limit":118,"persons":[[id, name, country id], ...],
+         "p":[...],"v":[...],"d":[...]}
+        Result i was set by persons[p[i]], is v[i] and counts from the day that the d of the file add
+        up to at i (the first d is a day number, every other one the days since the one before): the
+        results are in the order of their days. For "single" a result is one solve - every attempt
+        counts, not only the best of a round -, for "average" the average of a round.
+        "limit" says how far the file goes: it holds every result that is better than that value
+        (0: it holds all results there are). The country is the one the person represents today.
+
+    The solves are in the table of the attempts, which build_data.py reads once: `result_ids` are the
+    results whose attempts this needs, and files() takes what was read.
+    """
+
+    def __init__(self, export, event_ids: list, schema: int, size: int = FAST) -> None:
+        self.export = export
+        self.event_ids = list(event_ids)
+        self.schema = schema
+        self.size = size
+        self.rounds = {}            # event -> the rows whose solves can be among the fastest
+        self.result_ids = set()
+        for event_id in self.event_ids:
+            ev = export.rows[event_id]
+            # A solve is at best as good as the best single of its round: the rounds with the `size` best
+            # singles hold the `size` best solves, and more.
+            best = heapq.nsmallest(size, ((value, row) for row, value in enumerate(ev.best) if value > 0))
+            self.rounds[event_id] = [row for _value, row in best]
+            self.result_ids.update(ev.rid[row] for _value, row in best)
+
+    def _encode(self, event_id: str, kind: str, results: list, complete_below: int) -> str:
+        """`results` are (value, day, person); those under `complete_below` (0: all of them) are all there are."""
+        results.sort()
+        limit = complete_below
+        if len(results) > self.size:
+            limit = results[self.size][0] if not limit else min(limit, results[self.size][0])
+        if limit:
+            results = [result for result in results if result[0] < limit]
+        results.sort(key=lambda result: (result[1], result[0], result[2]))
+        export = self.export
+        local, persons = {}, []
+        for _value, _day, person in results:
+            if person not in local:
+                wca_id = export.person_ids[person]
+                local[person] = len(persons)
+                persons.append([wca_id, export.current_name.get(wca_id) or wca_id, export.current_country.get(wca_id) or ""])
+        days = [day for _value, day, _person in results]
+        gaps = days[:1] + [day - before for before, day in zip(days, days[1:])]
+        return (f'{{"schema":{self.schema},"event":"{event_id}","kind":"{kind}","limit":{limit},"persons":{dump(persons)},'
+                f'"p":{dump([local[person] for _value, _day, person in results])},"v":{dump([value for value, _day, _person in results])},'
+                f'"d":{dump(gaps)}}}')
+
+    def files(self, attempts: dict):
+        """(path, text) of every fast file. `attempts` is {result id: [solves]} for at least `result_ids`."""
+        for event_id in self.event_ids:
+            ev = self.export.rows[event_id]
+            rows = self.rounds[event_id]
+            if not rows:
+                continue
+            # Every solve under the worst of the best singles of these rounds is in these rounds.
+            below = ev.best[rows[-1]] if len(rows) == self.size else 0
+            solves = []
+            for row in rows:
+                values = [value for value in attempts.get(ev.rid[row], ()) if value > 0] or [ev.best[row]]
+                solves += [(value, ev.eday[row], ev.person[row]) for value in values if not below or value < below]
+            yield f"{event_id}/fast.single.json", self._encode(event_id, "single", solves, below)
+            averages = heapq.nsmallest(self.size + 1, ((value, ev.eday[row], ev.person[row]) for row, value in enumerate(ev.avg) if value > 0))
+            if averages:
+                yield f"{event_id}/fast.average.json", self._encode(event_id, "average", averages, 0)

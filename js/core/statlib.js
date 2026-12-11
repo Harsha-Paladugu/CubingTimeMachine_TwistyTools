@@ -103,12 +103,13 @@ export function bestsOf(everyone, owners, members, day, personCount) {
 
 /**
  * The sum of ranks. `events` is one { best, others } of bestsOf per event. Somebody without a result in an event
- * gets the rank after its last person. Returns { rows, total, worst }:
+ * gets the rank after its last person. Returns { rows, total, worst, mine }:
  *   rows    the first `top` people (more when the last place is shared): { who, place, sum, ranks }, where
  *           ranks[i] is the rank in event i, or null where `worst[i]` was counted instead
  *   total   how many people have a result in at least one of the events
+ *   mine    { place, sum } of the person with the number `whom`, or null when they have no result (or none was asked for)
  */
-export function sumOfRanks(events, personCount, top) {
+export function sumOfRanks(events, personCount, top, whom = -1) {
   const off = new Float64Array(personCount);
   const listed = new Uint8Array(personCount);
   const ordered = [];
@@ -136,7 +137,14 @@ export function sumOfRanks(events, personCount, top) {
     if (place > top) break;
     rows.push({ who, place, sum: penalty + off[who], ranks: events.map(({ best }, e) => (best[who] > 0 ? lowerBound(ordered[e], best[who]) + 1 : null)) });
   }
-  return { rows, total: people.length, worst: ordered.map((sorted) => sorted.length + 1) };
+  // Somebody in particular (`whom`, the number of a person): their sum and place, also when they are not among the first.
+  let mine = null;
+  if (whom >= 0 && whom < personCount && listed[whom]) {
+    let ahead = 0;
+    for (const who of people) if (off[who] < off[whom]) ahead++;
+    mine = { place: ahead + 1, sum: penalty + off[whom] };
+  }
+  return { rows, total: people.length, worst: ordered.map((sorted) => sorted.length + 1), mine };
 }
 
 // ───────────────────────── records ─────────────────────────
@@ -217,4 +225,131 @@ export function recordsSetAt(file, kind, competitionId) {
     if (file.comps[table.c[i]][0] === competitionId && file.markers[table.m[i]] !== '') rows.push(i);
   }
   return rows;
+}
+
+// ───────────────────────── how often under a barrier ─────────────────────────
+
+/**
+ * Read a fast file (data/<event>/fast.<kind>.json, see scripts/person_profiles.py): the fastest results of an
+ * event one by one, in the order of their days. Returns { limit, persons, n, p, v, d } with the days in full;
+ * every result better than `limit` is in the file (0: all results there are).
+ */
+export function prepareFast(raw) {
+  if (!raw || !Array.isArray(raw.persons) || !Array.isArray(raw.p) || !Array.isArray(raw.v) || !Array.isArray(raw.d)
+    || raw.p.length !== raw.v.length || raw.p.length !== raw.d.length || !Number.isInteger(raw.limit)) {
+    throw new Error('Unexpected content in a file of the fastest results');
+  }
+  const d = new Int32Array(raw.d.length);
+  let day = 0;
+  for (let i = 0; i < d.length; i++) d[i] = (day += raw.d[i]);
+  return { limit: raw.limit, persons: raw.persons, n: d.length, p: raw.p, v: raw.v, d };
+}
+
+/** Whether a fast file can say how often somebody was under a barrier: only when it holds every result under it. */
+export const fastCovers = (fast, barrier) => fast.limit === 0 || barrier <= fast.limit;
+
+/**
+ * Who was under a barrier at least `times` times by the end of a day, from a fast file.
+ * Returns [{ person, count, best, reached }], the people with the most results first:
+ *   person    the position in fast.persons            count     how many results under the barrier they had by then
+ *   best      the best of them                        reached   the day of the `times`-th one
+ * `counts(person)` says whether somebody of fast.persons is counted at all (a region); everybody by default.
+ */
+export function timesUnder(fast, barrier, day, times, counts = () => true) {
+  const found = new Map();
+  for (let i = 0; i < fast.n && fast.d[i] <= day; i++) {
+    if (fast.v[i] >= barrier || !counts(fast.p[i])) continue;
+    let item = found.get(fast.p[i]);
+    if (!item) {
+      item = { person: fast.p[i], count: 0, best: fast.v[i], reached: 0 };
+      found.set(fast.p[i], item);
+    }
+    item.count++;
+    if (fast.v[i] < item.best) item.best = fast.v[i];
+    if (item.count === times) item.reached = fast.d[i];
+  }
+  return Array.from(found.values()).filter((item) => item.count >= times)
+    .sort((x, y) => y.count - x.count || x.reached - y.reached || x.best - y.best || x.person - y.person);
+}
+
+// ───────────────────────── a list that is exactly as long as it says ─────────────────────────
+
+/**
+ * The first `size` entries of a ranking of rankingAt (js/core/engine.js). That function lists everybody who
+ * shares the last place, so its answer can be longer than the list is said to be; where people are counted
+ * (per country, say) the sum should be the size of the list. Of those who share the last place, the ones who
+ * got their result first stay.
+ */
+export function firstOf(ranking, table, size) {
+  if (ranking.length <= size) return ranking;
+  const last = ranking[ranking.length - 1].rank;
+  const sure = ranking.filter((entry) => entry.rank < last);
+  const shared = ranking.filter((entry) => entry.rank === last).sort((x, y) => table.d[x.row] - table.d[y.row] || x.row - y.row);
+  return sure.concat(shared.slice(0, Math.max(0, size - sure.length)));
+}
+
+// ───────────────────────── one person's records ─────────────────────────
+
+/** The level of a record marker of the WCA: "WR", "NR", or "CR" for the record of a continent (ER, AsR, ...). */
+export const markerLevel = (marker) => (marker === 'WR' || marker === 'NR' ? marker : 'CR');
+
+/**
+ * The records somebody set by the end of a day, from a records file: the rows of `kind` that are theirs and
+ * that the WCA marked as a record. Returns { WR, CR, NR }, each a list of rows.
+ */
+export function collectionOf(file, kind, personId, day) {
+  const table = file[kind];
+  const found = { WR: [], CR: [], NR: [] };
+  if (!table) return found;
+  for (let i = 0; i < table.n && table.d[i] <= day; i++) {
+    const marker = file.markers[table.m[i]];
+    if (marker !== '' && file.persons[table.p[i]][0] === personId) found[markerLevel(marker)].push(i);
+  }
+  return found;
+}
+
+/**
+ * For how many days somebody held a record, by the end of a day. `beaten` are the times the record of ONE region
+ * was beaten, in order (recordsBeaten for that region alone); `mine(row)` says whether a row is the person's.
+ * A record counts for whoever set it until it is beaten; somebody who only equals it does not take it over.
+ */
+export function daysHeld(beaten, mine, day) {
+  let days = 0;
+  beaten.forEach((entry, i) => {
+    if (entry.day > day || !mine(entry.row)) return;
+    const until = i + 1 < beaten.length ? Math.min(beaten[i + 1].day, day + 1) : day + 1;
+    days += until - entry.day;
+  });
+  return days;
+}
+
+/**
+ * The round barriers a list of personal bests (day, value, ...) went under, for a time: [{ barrier, day }], the
+ * first result aside (what it began under cannot be known). Whole seconds up to 20 seconds, tens of seconds up
+ * to ten minutes, whole minutes beyond.
+ */
+export function barriersOf(list) {
+  const found = [];
+  for (let i = 2; i + 1 < list.length; i += 2) {
+    const [before, value] = [list[i - 1], list[i + 1]];
+    for (let barrier = Math.floor(before / 100) * 100; barrier > value; barrier -= 100) {
+      const unit = barrier <= 2000 ? 100 : barrier <= 60000 ? 1000 : 6000;
+      if (barrier % unit === 0 && barrier <= before) found.push({ barrier, day: list[i] });
+    }
+  }
+  return found;
+}
+
+/** The number of a person in the list of everybody's WCA ids (persons/ids.json: ten characters each, in order); -1 if not there. */
+export function numberOf(ids, wcaId) {
+  let lo = 0;
+  let hi = ids.length / 10 - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const here = ids.substr(mid * 10, 10);
+    if (here === wcaId) return mid;
+    if (here < wcaId) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
 }

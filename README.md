@@ -61,7 +61,9 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   and pick a number: until when would each of them have been in the top N of
   the world or of a country?
 - **Sub-X clubs** (`clubs.html`): pick a barrier and see how many people had
-  broken it on any day, who the first ones were, and how the club grew.
+  broken it on any day, who the first ones were, and how the club grew. Ask
+  for "at least 3 times" and the club is everybody with three or more such
+  results, with how many each of them has.
 - **Country race** (`countries.html`): how many people each country had in
   the world's top 100 or top 1,000, through time.
 - **Sum of ranks** (`sor.html`): the all-round ranking of the world, a
@@ -73,7 +75,9 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
 - **World map** (`map.html`): the countries shaded by their national record,
   or by how many people they have in the world's list, with a slider that
   moves the map through time.
-- Profiles also chart the world rank of an event through a whole career, and
+- Profiles also list the records somebody set and holds, chart the world
+  rank of an event through a whole career with the barriers they broke, and
+  work out their sum of ranks on request. And
   a psych sheet says what then happened: the podium and its seeds, the
   biggest climbs, and the records set at the competition.
 - A menu at the top of every page leads from one statistic to the next (the
@@ -386,6 +390,7 @@ data/persons/2009ZE.json            the profiles of everybody whose WCA ID begin
 data/persons/find-ze.json           everybody with a name that has a word beginning with "ze"
 data/persons/ids.json               the WCA IDs of everybody, in order
 data/<event>/owners.<kind>.json     whose every part of the everyone file is
+data/<event>/fast.<kind>.json       the 100,000 fastest results of the event, one by one
 ```
 
 `meta.json` says which of these files exist, so nothing has to be guessed:
@@ -583,6 +588,12 @@ everybody's WCA ID in order, and `<event>/owners.<kind>.json` says for every
 part of an everyone file whose it is, as a position in that list. The page
 `sor.html` reads these for every event of the chosen day and adds the ranks
 up in the browser.
+
+How often somebody was under a barrier cannot be told from personal bests
+either. `<event>/fast.<kind>.json` lists the 100,000 fastest results of an
+event one by one - for singles every solve, not only the best of a round -
+with who set each and when. Its `limit` says how far it reaches: a barrier
+beyond it cannot be counted, and the page says so.
 
 ## Tests
 

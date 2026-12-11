@@ -72,6 +72,10 @@
         <input id="barrier" type="text" maxlength="16" autocomplete="off" spellcheck="false">
       </div>
       <div class="field">
+        <label class="field-label" for="times">At least this many times</label>
+        <input id="times" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric">
+      </div>
+      <div class="field">
         <label class="field-label" for="date">Date</label>
         <input id="date" class="date-input" type="date" required>
       </div>
@@ -99,6 +103,7 @@
       <ul>
         <li><strong>In the club</strong> is everybody whose personal best was better than the barrier at the end of the day.</li>
         <li><strong>The first members</strong> are listed with the result that got them in. The list is as long as the longest ranking of the site (the first 1,000 where there is a top 1,000); the count and the chart cover everybody.</li>
+        <li><strong>At least this many times</strong> asks how often somebody was under the barrier: with 3, the club is everybody with three or more such results, and the list says how many each of them has, the most first. For singles every solve counts, not only the best of a round. This can only be counted among the 100,000 fastest results of an event, so it works for barriers near the top; the page says how far it reaches.</li>
         <li>A result counts from the last day of its competition, as everywhere on this site.</li>
       </ul>
     </section>

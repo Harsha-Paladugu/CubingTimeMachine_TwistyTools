@@ -227,7 +227,7 @@ GENERATED_FILE = re.compile(r"(meta|manifest)\.json"
                             r"|(?!competitions/)[0-9a-z]+/everyone\.(single|average)\.json"
                             r"|competitions/[0-9A-Za-z]+\.json"
                             r"|persons/([0-9]{4}[A-Z]{2}|find-[0-9a-z_]{2}|ids)\.json"
-                            r"|(?!competitions/)[0-9a-z]+/owners\.(single|average)\.json")
+                            r"|(?!competitions/)[0-9a-z]+/(owners|fast)\.(single|average)\.json")
 LEGACY_FILE = re.compile(r"[0-9a-z]+\.json")
 # Waits between the attempts to replace or remove a file that is in use (see patiently).
 REPLACE_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
@@ -2442,7 +2442,7 @@ def is_own_file(path: str, relative: str) -> bool:
         start = '"events":[' if name == psych_sheets.INDEX_NAME else f'"id":"{name}",'
     elif event == person_profiles.FOLDER:
         start = f'"persons":"{name}",'
-    elif name.startswith(("everyone.", "owners.")):
+    elif name.startswith(("everyone.", "owners.", "fast.")):
         start = f'"event":"{event}","kind":"{name.partition(".")[2]}",'
     else:
         region = name[:-len(".deep")] if name.endswith(".deep") else name
@@ -2623,7 +2623,7 @@ def read_previous_meta(path: str) -> dict | None:
         further += size["competitions"] + 1
     block = meta.get("persons")        # ... and the files of the competitor profiles
     if isinstance(block, dict):
-        further += sum(count(block.get(key)) or 0 for key in ("files", "lists", "identities"))
+        further += sum(count(block.get(key)) or 0 for key in ("files", "lists", "identities", "fast"))
     size["files"] = files - further if files is not None and files >= further else None
     size["regionLevels"] = levels if isinstance(levels, str) and levels in ("all", "continents", "world") else None
     size["maxTopN"] = count(meta.get("maxTopN"))
@@ -3045,7 +3045,13 @@ def main(argv: list[str] | None = None) -> int:
         wanted = set(expected_solves)
         if reference is not None:
             wanted |= reference_averages(export, reference)
+        # The fastest results of every event, solve by solve, come out of the same pass over that table.
+        fastest = None
+        if profiles is not None:
+            fastest = person_profiles.FastResults(export, profiles.event_ids, SCHEMA_VERSION)
+            wanted |= fastest.result_ids
         attempts, unusable = load_attempts(zf, wanted)
+        fast_files = list(fastest.files(attempts)) if fastest is not None else []
         attempt_problems = check_attempts(expected_solves, attempts, unusable)
         report(attempt_problems)
         problems += attempt_problems
@@ -3131,6 +3137,8 @@ def main(argv: list[str] | None = None) -> int:
         if profiles is not None:
             for name, text in profiles.files():
                 count("persons", files.add_text(f"{person_profiles.FOLDER}/{name}.json", text))
+            for name, text in fast_files:
+                count("persons", files.add_text(name, text))
             # Who the segments of the everyone files belong to: what the sum of ranks is made from.
             identities = 0
             if everyone and not args.no_everyone:
@@ -3179,7 +3187,8 @@ def main(argv: list[str] | None = None) -> int:
         if profiles is not None:
             # Only there in a build with competitor profiles: how many people have one, in how many files,
             # how many lists there are to look a name up in, and what all of that takes.
-            meta["persons"] = {**profiles.summary(), "identities": identities, "bytes": sizes["persons"][1]}
+            meta["persons"] = {**profiles.summary(), "identities": identities, "fast": len(fast_files),
+                               "bytes": sizes["persons"][1]}
         total_bytes = sum(taken for _files, taken in sizes.values()) + files.add("meta.json", meta)
         # manifest.json: the files of this build and, under "obsolete", those of earlier builds that it
         # no longer has. They are deleted once the new files are in place, and then the list goes too.

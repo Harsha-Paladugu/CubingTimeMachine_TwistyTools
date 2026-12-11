@@ -55,7 +55,7 @@ import { largestTop, listFile } from '../js/core/lists.js';
 import { prepareIndex, prepareCompetition, sheetOf } from '../js/core/psych.js';
 import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/core/lookup.js';
 import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/core/person.js';
-import { bestsOf } from '../js/core/statlib.js';
+import { bestsOf, prepareFast } from '../js/core/statlib.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = process.argv[2];
@@ -167,7 +167,7 @@ const announced = meta.competitions;
 const withCompetitions = announced !== undefined;
 if (withCompetitions) filesAnnounced += (Number.isInteger(announced?.count) ? announced.count : 0) + 1;
 // ... and, under "persons", the files of the competitor profiles and the lists a name is looked up in.
-if (meta.persons) filesAnnounced += meta.persons.files + meta.persons.lists + (meta.persons.identities || 0);
+if (meta.persons) filesAnnounced += meta.persons.files + meta.persons.lists + (meta.persons.identities || 0) + (meta.persons.fast || 0);
 const manifest = existsSync(join(dataDir, 'manifest.json')) ? readJson(join(dataDir, 'manifest.json')) : null;
 if (manifest) {
   const listed = manifest.files.length;
@@ -584,6 +584,37 @@ if (personsMeta) {
   }
 }
 
+// ───────────────────────── the fastest results (how often under a barrier) ─────────────────────────
+
+// Every fast file is read the way clubs.html reads it. Its results have to be in the order of their days and
+// under its limit, and the best of them has to be the best result the world's ranking has on the newest day.
+let fastChecked = 0;
+if (meta.persons && meta.persons.fast > 0) {
+  for (const event of meta.events) {
+    for (const kind of ['single', 'average']) {
+      const path = join(dataDir, event.id, `fast.${kind}.json`);
+      if (!existsSync(path)) continue;
+      try {
+        const fast = prepareFast(readJson(path));
+        let best = -1;
+        for (let i = 0; i < fast.n; i++) {
+          if (i > 0 && fast.d[i] < fast.d[i - 1]) throw new Error('its results are not in the order of their days');
+          if (fast.limit && fast.v[i] >= fast.limit) throw new Error('a result is not under its limit');
+          if (best < 0 || fast.v[i] < fast.v[best]) best = i;
+        }
+        const world = prepareFile(readJson(join(dataDir, event.id, 'world.json')));
+        const top = world[kind] ? rankingAt(world[kind], world.persons.length, meta.lastDay, 1)[0] : null;
+        if (top && (best < 0 || fast.v[best] !== world[kind].v[top.row])) {
+          fail(`${event.id}/fast.${kind}.json: its best result is ${best < 0 ? 'missing' : fast.v[best]}, the world's ranking has ${world[kind].v[top.row]}`);
+        } else fastChecked++;
+      } catch (error) {
+        fail(`${event.id}/fast.${kind}.json cannot be used: ${error.message}`);
+      }
+    }
+  }
+  if (fastChecked !== meta.persons.fast) fail(`meta.json announces ${meta.persons.fast} files of the fastest results, ${fastChecked} are in order`);
+}
+
 // ───────────── the place of any result (the everyone files) ─────────────
 
 // The fixtures hold places ("places") and the days on which a result was overtaken ("crossings")
@@ -660,6 +691,7 @@ if (personsMeta) {
     + `${profilesChecked} of ${profileSamples.length} reference profiles reproduced with js/core/person.js`
     + (ownersChecked ? `; ${ownersChecked} of their bests found under their number in the everyone files` : ''));
 }
+if (fastChecked) console.log(`${fastChecked} files of the fastest results are in order and begin with the world's best`);
 if (placeSamples.length || crossingSamples.length) {
   console.log(`${placesChecked} of ${placeSamples.length} reference places and ${crossingsChecked} of ${crossingSamples.length} `
     + `lists of the days a result was overtaken reproduced with js/core/lookup.js (from ${everyoneOpened} everyone files)`);

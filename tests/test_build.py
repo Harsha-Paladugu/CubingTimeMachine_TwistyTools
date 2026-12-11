@@ -1592,7 +1592,15 @@ class StandardBuild(unittest.TestCase):
         self.assertEqual(len(identities), persons["identities"])
         self.assertEqual(len(identities) - 1, sum("/everyone." in name for name in listed))
         self.assertEqual(len(read_json(out, "persons/ids.json")["ids"]), 10 * persons["count"])
-        self.assertEqual(sum(os.path.getsize(os.path.join(out, name)) for name in names + identities), persons["bytes"])
+        # The fastest results of every event, one by one: a file per event and kind that has results.
+        fast = sorted(name for name in listed if "/fast." in name)
+        self.assertEqual(len(fast), persons["fast"])
+        self.assertGreater(len(fast), 0)
+        solves = read_json(out, "333/fast.single.json")
+        self.assertEqual(solves["limit"], 0)                # a small build holds every result
+        self.assertEqual(len(solves["p"]), len(solves["v"]))
+        self.assertGreater(len(solves["v"]), len(read_json(out, "333/fast.average.json")["v"]))      # solves, not rounds
+        self.assertEqual(sum(os.path.getsize(os.path.join(out, name)) for name in names + identities + fast), persons["bytes"])
         people = [row for name in names if "/find-" not in name for row in read_json(out, name)["rows"]]
         self.assertEqual(len(people), persons["count"])
         for wca_id, name, countries, competitions, bests in people:

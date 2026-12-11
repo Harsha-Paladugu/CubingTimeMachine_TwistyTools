@@ -11,6 +11,7 @@ import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from '../core
 import { prepareEveryone, membersOf, placeOf, crossingDays } from '../core/lookup.js';
 import { countThrough } from '../core/engine.js';
 import { drawChart } from '../ui/plot.js';
+import { recordsHtml, barriersHtml, sumOfRanksHtml } from './person-extras.js';
 import {
   WCA_ID, bucketOf, bucketUrl, findUrl, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind,
   countryAt, competitionsBy, profileAt,
@@ -57,6 +58,14 @@ const dom = {
   careerNote: $('career-note'),
   careerPlot: $('career-plot'),
   careerJumps: $('career-jumps'),
+  careerBarriers: $('career-barriers'),
+  links: $('results-links'),
+  honours: $('honours'),
+  honoursBody: $('honours-body'),
+  allround: $('allround'),
+  allroundGo: $('allround-go'),
+  allroundNote: $('allround-note'),
+  allroundBody: $('allround-body'),
   status: $('status'),
   about: document.querySelector('.about'),
   dataNote: $('data-note'),
@@ -266,6 +275,10 @@ function draw(token) {
   dom.place.innerHTML = fact('Country', countryName) + fact('WCA ID', person.id)
     + fact('Competitions', number(competitions)) + fact('First competition', formatMedium(first));
   dom.asOf.hidden = true;
+  // The ways from here to the statistics that start from one person.
+  dom.links.hidden = false;
+  dom.links.innerHTML = `<a href="versus.html?a=${encodeURIComponent(person.id)}">Compare with somebody</a> · `
+    + `<a href="whatif.html?id=${encodeURIComponent(person.id)}">Where these bests stood in history</a>`;
   dom.panelTitle.textContent = day === meta.lastDay ? 'Current Personal Records' : `Personal Records on ${formatLong(day)}`;
   document.title = `${name} on ${formatMedium(day)} – profile · Cubing Time Machine`;
   dom.date.value = dayToISO(day);
@@ -279,6 +292,8 @@ function draw(token) {
       + `<p><button type="button" class="btn" data-day="first">Go to ${esc(formatMedium(first))}, the day of the first results</button></p>`;
     dom.status.textContent = `${name} had not competed yet on ${formatLong(day)}.`;
     dom.career.hidden = true;
+    dom.honours.hidden = true;
+    dom.allround.hidden = true;
     return;
   }
 
@@ -315,6 +330,44 @@ function draw(token) {
   for (const job of jobs) for (const level of ['nr', 'cr', 'wr']) cells.get(`${job.event} ${job.kind} ${level}`).textContent = '…';
   fillRanks(jobs, token, day, [['nr', countryKey], ['cr', continentKey], ['wr', 'world']]);
   showCareer(person);
+  showHonours(person, day, token, ['world', continentKey, countryKey]);
+}
+
+// ───────────────────────── records and sum of ranks ─────────────────────────
+
+// What js/pages/person-extras.js needs of this page.
+const extras = () => ({ meta, version, eventsById, load, getEveryone });
+let regionsShown = ['world', '', ''];     // the regions of the person on the day on screen
+
+/** The records of the person by that day (they arrive a moment later), and the offer to work out the sum of ranks. */
+function showHonours(person, day, token, regions) {
+  regionsShown = regions;
+  dom.honours.hidden = false;
+  dom.honoursBody.innerHTML = '<p class="notice">Loading the records…</p>';
+  recordsHtml(extras(), person, day, regions).catch(() => '<p class="notice">The records could not be loaded.</p>').then((html) => {
+    if (token === renderToken) dom.honoursBody.innerHTML = html;
+  });
+  // The sum of ranks is only worked out when it is asked for: it takes the personal bests of every event.
+  dom.allround.hidden = !(meta.persons && meta.persons.identities > 0);
+  dom.allroundGo.hidden = false;
+  dom.allroundNote.textContent = '';
+  dom.allroundBody.innerHTML = '';
+}
+
+async function workOutSumOfRanks() {
+  const token = renderToken;
+  dom.allroundGo.hidden = true;
+  try {
+    const html = await sumOfRanksHtml(extras(), shown, dayNow(), regionsShown, (text) => {
+      if (token === renderToken) dom.allroundNote.textContent = text;
+    });
+    if (token === renderToken) dom.allroundBody.innerHTML = html;
+  } catch (error) {
+    if (token === renderToken) {
+      dom.allroundNote.textContent = `The sum of ranks could not be worked out (${reasonOf(error)}).`;
+      dom.allroundGo.hidden = false;
+    }
+  }
 }
 
 // ───────────────────────── the career ─────────────────────────
@@ -335,6 +388,7 @@ async function showCareer(person) {
   careerKey = key;
   dom.careerPlot.innerHTML = '';
   dom.careerJumps.innerHTML = '';
+  dom.careerBarriers.innerHTML = '';
   const list = event ? person.bests[event.id][kind === 'single' ? 0 : 1] : [];
   if (list.length === 0 || !Object.hasOwn(event.everyone, kind)) {
     dom.careerNote.textContent = event ? `No ${kind} in ${event.name}.` : '';
@@ -376,6 +430,7 @@ async function showCareer(person) {
     + 'The first place is at the top; every step up is a new personal best.' + (jumps.length ? ' The biggest jumps:' : '');
   dom.careerJumps.innerHTML = jumps.sort((x, y) => (y.from - y.to) - (x.from - x.to)).slice(0, 5).map((jump) => `<li>${esc(formatMedium(jump.day))}: `
     + `from ${number(jump.from)} to <strong>${number(jump.to)}</strong> with ${esc(formatResult(jump.value, event.format, kind))}</li>`).join('');
+  dom.careerBarriers.innerHTML = barriersHtml(extras(), file, person, event, kind);
 }
 
 async function render() {
@@ -408,6 +463,9 @@ async function render() {
   }
   dom.panel.hidden = true;
   dom.career.hidden = true;
+  dom.honours.hidden = true;
+  dom.allround.hidden = true;
+  dom.links.hidden = true;
   dom.dateField.hidden = true;
   dom.place.hidden = true;
   dom.asOf.hidden = false;
@@ -484,6 +542,7 @@ function wire() {
   });
 
   for (const select of [dom.careerEvent, dom.careerKind]) select.addEventListener('change', () => shown && showCareer(shown));
+  dom.allroundGo.addEventListener('click', () => shown && workOutSumOfRanks());
 
   window.addEventListener('popstate', () => {
     readAddress();

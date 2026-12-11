@@ -54,6 +54,19 @@
   font-weight: 600;
 }
 
+/* The ways from a profile to the statistics that start from one person. */
+.profile-links {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+/* The further sections of a profile stand apart from each other. */
+#honours,
+#career,
+#allround {
+  margin-top: 26px;
+}
+
 /* The table of a WCA profile: NR, CR and WR on both sides of the two results, at every width. A place that is
    the first of its region - the record of the time - is bold. */
 .profile-table .col-wr {
