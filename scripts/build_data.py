@@ -226,7 +226,8 @@ GENERATED_FILE = re.compile(r"(meta|manifest)\.json"
                             r"|(?!competitions/)[0-9a-z]+/([A-Z]{2}|[a-z0-9]+(-[a-z0-9]+)*)(\.deep)?\.json"
                             r"|(?!competitions/)[0-9a-z]+/everyone\.(single|average)\.json"
                             r"|competitions/[0-9A-Za-z]+\.json"
-                            r"|persons/([0-9]{4}[A-Z]{2}|find-[0-9a-z_]{2})\.json")
+                            r"|persons/([0-9]{4}[A-Z]{2}|find-[0-9a-z_]{2}|ids)\.json"
+                            r"|(?!competitions/)[0-9a-z]+/owners\.(single|average)\.json")
 LEGACY_FILE = re.compile(r"[0-9a-z]+\.json")
 # Waits between the attempts to replace or remove a file that is in use (see patiently).
 REPLACE_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
@@ -2441,8 +2442,8 @@ def is_own_file(path: str, relative: str) -> bool:
         start = '"events":[' if name == psych_sheets.INDEX_NAME else f'"id":"{name}",'
     elif event == person_profiles.FOLDER:
         start = f'"persons":"{name}",'
-    elif name.startswith("everyone."):
-        start = f'"event":"{event}","kind":"{name[len("everyone."):]}",'
+    elif name.startswith(("everyone.", "owners.")):
+        start = f'"event":"{event}","kind":"{name.partition(".")[2]}",'
     else:
         region = name[:-len(".deep")] if name.endswith(".deep") else name
         start = f'"event":"{event}","region":"{region}",'
@@ -2622,7 +2623,7 @@ def read_previous_meta(path: str) -> dict | None:
         further += size["competitions"] + 1
     block = meta.get("persons")        # ... and the files of the competitor profiles
     if isinstance(block, dict):
-        further += (count(block.get("files")) or 0) + (count(block.get("lists")) or 0)
+        further += sum(count(block.get(key)) or 0 for key in ("files", "lists", "identities"))
     size["files"] = files - further if files is not None and files >= further else None
     size["regionLevels"] = levels if isinstance(levels, str) and levels in ("all", "continents", "world") else None
     size["maxTopN"] = count(meta.get("maxTopN"))
@@ -3130,6 +3131,12 @@ def main(argv: list[str] | None = None) -> int:
         if profiles is not None:
             for name, text in profiles.files():
                 count("persons", files.add_text(f"{person_profiles.FOLDER}/{name}.json", text))
+            # Who the segments of the everyone files belong to: what the sum of ranks is made from.
+            identities = 0
+            if everyone and not args.no_everyone:
+                for name, text in profiles.owners_files(everyone):
+                    count("persons", files.add_text(name, text))
+                    identities += 1
 
         # continent key -> name
         continents = {key: name for key, name in sorted(regions.continents.values())
@@ -3172,7 +3179,7 @@ def main(argv: list[str] | None = None) -> int:
         if profiles is not None:
             # Only there in a build with competitor profiles: how many people have one, in how many files,
             # how many lists there are to look a name up in, and what all of that takes.
-            meta["persons"] = {**profiles.summary(), "bytes": sizes["persons"][1]}
+            meta["persons"] = {**profiles.summary(), "identities": identities, "bytes": sizes["persons"][1]}
         total_bytes = sum(taken for _files, taken in sizes.values()) + files.add("meta.json", meta)
         # manifest.json: the files of this build and, under "obsolete", those of earlier builds that it
         # no longer has. They are deleted once the new files are in place, and then the list goes too.

@@ -55,6 +55,7 @@ import { largestTop, listFile } from '../js/lists.js';
 import { prepareIndex, prepareCompetition, sheetOf } from '../js/psych.js';
 import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/lookup.js';
 import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/person.js';
+import { bestsOf } from '../js/statlib.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = process.argv[2];
@@ -166,7 +167,7 @@ const announced = meta.competitions;
 const withCompetitions = announced !== undefined;
 if (withCompetitions) filesAnnounced += (Number.isInteger(announced?.count) ? announced.count : 0) + 1;
 // ... and, under "persons", the files of the competitor profiles and the lists a name is looked up in.
-if (meta.persons) filesAnnounced += meta.persons.files + meta.persons.lists;
+if (meta.persons) filesAnnounced += meta.persons.files + meta.persons.lists + (meta.persons.identities || 0);
 const manifest = existsSync(join(dataDir, 'manifest.json')) ? readJson(join(dataDir, 'manifest.json')) : null;
 if (manifest) {
   const listed = manifest.files.length;
@@ -482,16 +483,20 @@ const personsMeta = meta.persons;
 const profileSamples = Array.isArray(fixtures.profiles) ? fixtures.profiles : [];
 let peopleChecked = 0;
 let profilesChecked = 0;
+let ownersChecked = 0;
 if (personsMeta) {
   const folder = join(dataDir, 'persons');
   const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
   const people = new Map();
   const lists = new Map();          // the two characters of a list -> the ids in it
+  let idsText = null;               // persons/ids.json: the ids of everybody, one after the other
   for (const name of names) {
     const key = name.slice(0, -'.json'.length);
     try {
       const raw = readJson(join(folder, name));
-      if (key.startsWith('find-')) {
+      if (key === 'ids') {
+        idsText = String(raw.ids);
+      } else if (key.startsWith('find-')) {
         lists.set(key.slice(5), new Set(prepareFind(raw, key.slice(5)).map((row) => row.id)));
       } else {
         for (const [id, person] of prepareBucket(raw, key)) {
@@ -503,9 +508,10 @@ if (personsMeta) {
       fail(`persons/${name} cannot be used: ${error.message}`);
     }
   }
-  if (people.size !== personsMeta.count || names.length !== personsMeta.files + personsMeta.lists || lists.size !== personsMeta.lists) {
+  const files = names.length - (idsText === null ? 0 : 1);
+  if (people.size !== personsMeta.count || files !== personsMeta.files + personsMeta.lists || lists.size !== personsMeta.lists) {
     fail(`meta.json announces ${personsMeta.count} profiles in ${personsMeta.files} files and ${personsMeta.lists} lists of names; `
-      + `there are ${people.size} profiles, ${names.length - lists.size} files and ${lists.size} lists`);
+      + `there are ${people.size} profiles, ${files - lists.size} files and ${lists.size} lists`);
   }
   let wanted = 0;
   let missing = 0;
@@ -546,6 +552,35 @@ if (personsMeta) {
     } else if (sample.country !== null && countryAt(person, sample.day) !== sample.country) {
       fail(`${label}: the country should be ${sample.country}, js/person.js gives ${countryAt(person, sample.day)}`);
     } else profilesChecked++;
+  }
+
+  // The sum of ranks tells people apart with persons/ids.json and the owners files. For the reference profiles
+  // of the newest day, the best that the everyone file holds under somebody's number has to be their best.
+  if (personsMeta.identities > 0 && idsText !== null) {
+    const numberOf = new Map();
+    for (let i = 0; i * 10 < idsText.length; i++) numberOf.set(idsText.substr(i * 10, 10), i);
+    if (numberOf.size !== people.size || Array.from(numberOf.keys()).some((id) => !people.has(id))) {
+      fail(`persons/ids.json names ${numberOf.size} people, the profiles are those of ${people.size}`);
+    }
+    const opened = new Map();
+    for (const sample of profileSamples.filter((item) => item.day === meta.lastDay && numberOf.has(item.id))) {
+      for (const [event, best] of Object.entries(sample.bests)) {
+        for (const [kind, value] of [['single', best[0]], ['average', best[2]]]) {
+          if (!value) continue;
+          const key = `${event}/${kind}`;
+          if (!opened.has(key)) {
+            const everyone = prepareEveryone(readJson(join(dataDir, event, `everyone.${kind}.json`)));
+            const owners = readJson(join(dataDir, event, `owners.${kind}.json`)).owners;
+            if (owners.length !== everyone.segments) fail(`${event}/owners.${kind}.json names ${owners.length} owners for ${everyone.segments} segments`);
+            opened.set(key, { everyone, owners, members: membersOf(everyone, meta, 'world') });
+          }
+          const { everyone, owners, members } = opened.get(key);
+          const got = bestsOf(everyone, owners, members, sample.day, numberOf.size).best[numberOf.get(sample.id)];
+          if (got !== value) fail(`${sample.id} ${event} ${kind}: the best is ${value}, the everyone file has ${got} under that person's number`);
+          else ownersChecked++;
+        }
+      }
+    }
   }
 }
 
@@ -622,7 +657,8 @@ if (withCompetitions) {
 }
 if (personsMeta) {
   console.log(`${peopleChecked} competitor profiles are well-formed and can be found by every word of their names; `
-    + `${profilesChecked} of ${profileSamples.length} reference profiles reproduced with js/person.js`);
+    + `${profilesChecked} of ${profileSamples.length} reference profiles reproduced with js/person.js`
+    + (ownersChecked ? `; ${ownersChecked} of their bests found under their number in the everyone files` : ''));
 }
 if (placeSamples.length || crossingSamples.length) {
   console.log(`${placesChecked} of ${placeSamples.length} reference places and ${crossingsChecked} of ${crossingSamples.length} `

@@ -19,6 +19,17 @@ Everything lies in the folder "persons", in two kinds of file:
       Everybody whose name has a word that begins with these two characters (see name_words and
       word_key), those with the most competitions first. The country is the newest one.
 
+  persons/ids.json
+      {"schema":2,"persons":"ids","ids":"1982BORS011982BRIN01..."}
+      The WCA ids of everybody with a profile, in order, one after the other without anything
+      between them: the number of a person is the position of their id in it, from 0.
+
+  <event>/owners.<kind>.json                                   e.g. 333/owners.single.json
+      {"schema":2,"event":"333","kind":"single","owners":[number, ...]}
+      Whose every segment of the everyone file of that event and kind is, in the order of that
+      file, as the number of the person (-1 for somebody without a profile). The everyone files
+      name nobody; with these the sum of ranks can tell people apart across the events.
+
 Days are days since 1970-01-01, values are raw WCA values, as everywhere in the data.
 js/person.js reads the files and has the same rules for the words of a name.
 """
@@ -187,6 +198,16 @@ class Profiles:
             rows = ",".join(dump([wca_id, name, land, -negative])
                             for negative, name, wca_id, land in sorted(self.finders[key]))
             yield FIND + key, f'{{"schema":{self.schema},"persons":"{FIND}{key}","rows":[{rows}]}}'
+
+    def owners_files(self, everyone: dict):
+        """(path, text) of persons/ids.json and of the owners file of every everyone file ({(event, kind): Everyone})."""
+        ids = sorted(self.export.person_ids[person] for person in self.included)
+        number = {self.export.person_index[wca_id]: position for position, wca_id in enumerate(ids)}
+        yield f"{FOLDER}/ids.json", f'{{"schema":{self.schema},"persons":"ids","ids":"{"".join(ids)}"}}'
+        for (event_id, kind), item in sorted(everyone.items()):
+            owners = ",".join(str(number.get(person, -1)) for person in item.owners)
+            yield (f"{event_id}/owners.{kind}.json",
+                   f'{{"schema":{self.schema},"event":"{event_id}","kind":"{kind}","owners":[{owners}]}}')
 
     def summary(self) -> dict:
         """What meta.json says about these files (their size is added by the caller)."""

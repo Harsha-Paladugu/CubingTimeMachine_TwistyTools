@@ -234,34 +234,32 @@ h1 {
   margin-top: 10px;
 }
 
-/* The statistics of the site: one row between two hairlines, on every page. Each entry has its name and, under
-   it, what it shows; the page one is on is ink and stands on a heavy rule. A further statistic is one more
-   entry, and a row that gets too long for the screen can be pushed sideways. */
+/* The statistics of the site: a grid between two hairlines, on every page (js/menu.js holds the list). Each entry
+   has its name and, under it, what it shows; the page one is on is ink and stands on a heavy rule. A further
+   statistic is one more entry: five stand in a row, and the next row begins under a hairline. */
 .menu {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-top: 14px;
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
-  overflow-x: auto;
 }
 
 .menu-item {
-  flex: 0 1 250px;
-  min-width: max-content;
-  padding: 10px 20px 8px 0;
+  min-width: 0;
+  padding: 9px 14px 7px 0;
   border-bottom: 3px solid transparent;
   color: var(--ink-2);
   text-decoration: none;
 }
 
-.menu-item + .menu-item {
-  padding-left: 20px;
-  border-left: 1px solid var(--rule);
+.menu-item:nth-child(n + 6) {
+  border-top: 1px solid var(--rule);
 }
 
 .menu-name {
   display: block;
-  font: 700 17px/1.2 var(--font-head);
+  font: 700 16px/1.2 var(--font-head);
   font-stretch: 87.5%;
   letter-spacing: 0.035em;
   text-transform: uppercase;
@@ -269,8 +267,11 @@ h1 {
 
 .menu-hint {
   display: block;
+  overflow: hidden;
   margin-top: 1px;
   font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu-item[aria-current="page"] {
@@ -289,15 +290,22 @@ h1 {
   }
 }
 
-/* On a phone the entries share the width and say their names only. */
+/* On a phone the menu is one row of names that can be pushed sideways; js/menu.js brings the page one is on
+   into sight. */
 @media (max-width: 760px) {
-  .menu-item {
-    flex: 1 0 auto;
-    padding: 9px 12px 7px 0;
+  .menu {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .menu-item + .menu-item {
-    padding-left: 12px;
+  .menu-item {
+    flex: none;
+    padding: 9px 16px 7px 0;
+  }
+
+  .menu-item:nth-child(n + 6) {
+    border-top: 0;
   }
 
   .menu-name {
@@ -308,6 +316,7 @@ h1 {
     display: none;
   }
 }
+
 
 @media print {
   .home-link,

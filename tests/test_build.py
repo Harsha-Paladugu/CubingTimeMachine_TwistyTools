@@ -1584,9 +1584,15 @@ class StandardBuild(unittest.TestCase):
         meta, plain = read_json(out, "meta.json"), read_json(self.out, "meta.json")
         persons = meta["persons"]
         self.assertEqual(persons["count"], plain["totals"]["persons"])
-        names = sorted(name for name in read_json(out, "manifest.json")["files"] if name.startswith("persons/"))
+        listed = read_json(out, "manifest.json")["files"]
+        names = sorted(name for name in listed if name.startswith("persons/") and name != "persons/ids.json")
         self.assertEqual(len(names), persons["files"] + persons["lists"])
-        self.assertEqual(sum(os.path.getsize(os.path.join(out, name)) for name in names), persons["bytes"])
+        # Who the parts of the everyone files belong to: the list of everybody and one file per everyone file.
+        identities = ["persons/ids.json"] + sorted(name for name in listed if "/owners." in name)
+        self.assertEqual(len(identities), persons["identities"])
+        self.assertEqual(len(identities) - 1, sum("/everyone." in name for name in listed))
+        self.assertEqual(len(read_json(out, "persons/ids.json")["ids"]), 10 * persons["count"])
+        self.assertEqual(sum(os.path.getsize(os.path.join(out, name)) for name in names + identities), persons["bytes"])
         people = [row for name in names if "/find-" not in name for row in read_json(out, name)["rows"]]
         self.assertEqual(len(people), persons["count"])
         for wca_id, name, countries, competitions, bests in people:

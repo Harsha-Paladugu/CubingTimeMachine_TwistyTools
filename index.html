@@ -40,12 +40,9 @@
           </svg>
         Cubing Time Machine
       </h1>
-      <!-- The statistics of the site. A further one is one more entry here, on every page. -->
-      <nav class="menu" aria-label="Statistics">
-        <a class="menu-item" href="index.html" aria-current="page"><span class="menu-name">Rankings</span> <span class="menu-hint">The top 100 of any day</span></a>
-        <a class="menu-item" href="psych.html"><span class="menu-name">Psych sheets</span> <span class="menu-hint">Any competition, the day before</span></a>
-        <a class="menu-item" href="person.html"><span class="menu-name">Competitors</span> <span class="menu-hint">Anybody's bests on any day</span></a>
-      </nav>
+      <!-- The statistics of the site: js/menu.js holds the list and fills this in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Statistics"></nav>
+      <script src="js/menu.js"></script>
       <p class="tagline">Official WCA rankings and records as they stood on any day in history – for the world, every continent and every country.</p>
     </div>
   </header>

@@ -1,0 +1,278 @@
+/* Cubing Time Machine – the further statistics (head-to-head, your times, sub-X clubs, country race, sum of
+   ranks, oldest records, on this day): what their pages add to css/styles.css, css/psych.css and css/person.css. */
+
+/* The colours of the series of a chart: eight slots, always used in this order, in the steps for a light and for
+   a dark page. Words on the page never wear them; a short stroke of the colour stands beside the name. */
+:root {
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s6: #008a17;
+  --s7: #6a4ce2;
+  --s8: #ec4647;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --s4: #d28e05;
+    --s5: #e24d8b;
+    --s6: #0aac23;
+    --s7: #9887ef;
+    --s8: #eb6263;
+  }
+}
+
+@media screen {
+  :root[data-theme="dark"] {
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --s4: #d28e05;
+    --s5: #e24d8b;
+    --s6: #0aac23;
+    --s7: #9887ef;
+    --s8: #eb6263;
+  }
+}
+
+/* ───────────── the controls ───────────── */
+
+.stat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 26px;
+}
+
+.stat-controls .field {
+  margin: 0;
+}
+
+.stat .field-label {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.stat select,
+.stat input[type="text"],
+.stat input[type="number"],
+.stat input[type="date"] {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--control);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.stat input[type="number"] {
+  width: 96px;
+}
+
+.stat-picker {
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+
+.stat-picker .finder-input {
+  width: 100%;
+}
+
+.stat-picker .finder-list {
+  margin: 0;
+}
+
+.finder-none {
+  padding: 6px 0;
+  color: var(--ink-2);
+  list-style: none;
+}
+
+.picked {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+/* The matches and the name that was picked take the whole width of the field, under its label and its box. */
+.stat-picker .finder-list,
+.stat-picker .picked {
+  grid-column: 1 / -1;
+}
+
+/* ───────────── what a page says and shows ───────────── */
+
+.stat-lead {
+  max-width: 90ch;
+  margin: 8px 0 2px;
+  font-size: 17px;
+}
+
+.stat-lead:empty,
+.stat-legend:empty {
+  display: none;
+}
+
+.plot {
+  position: relative;
+  margin: 14px 0 4px;
+}
+
+.plot:empty {
+  display: none;
+}
+
+.plot-svg {
+  display: block;
+  max-width: 100%;
+}
+
+.plot-grid {
+  stroke: var(--grid);
+}
+
+.plot-axis,
+.plot-cross {
+  stroke: var(--axis);
+}
+
+.plot-tick {
+  fill: var(--ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-label {
+  fill: var(--ink);
+  font-size: 12.5px;
+}
+
+.plot-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.plot-dot {
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.plot-line.s1 { stroke: var(--s1); }
+.plot-line.s2 { stroke: var(--s2); }
+.plot-line.s3 { stroke: var(--s3); }
+.plot-line.s4 { stroke: var(--s4); }
+.plot-line.s5 { stroke: var(--s5); }
+.plot-line.s6 { stroke: var(--s6); }
+.plot-line.s7 { stroke: var(--s7); }
+.plot-line.s8 { stroke: var(--s8); }
+
+.plot-dot.s1 { fill: var(--s1); }
+.plot-dot.s2 { fill: var(--s2); }
+.plot-dot.s3 { fill: var(--s3); }
+.plot-dot.s4 { fill: var(--s4); }
+.plot-dot.s5 { fill: var(--s5); }
+.plot-dot.s6 { fill: var(--s6); }
+.plot-dot.s7 { fill: var(--s7); }
+.plot-dot.s8 { fill: var(--s8); }
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.swatch.s1 { background: var(--s1); }
+.swatch.s2 { background: var(--s2); }
+.swatch.s3 { background: var(--s3); }
+.swatch.s4 { background: var(--s4); }
+.swatch.s5 { background: var(--s5); }
+.swatch.s6 { background: var(--s6); }
+.swatch.s7 { background: var(--s7); }
+.swatch.s8 { background: var(--s8); }
+
+/* The note that follows the pointer over a chart: a plain box, never in the way of the pointer. */
+.plot-tip {
+  position: absolute;
+  top: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+.plot-tip strong,
+.plot-tip span {
+  display: block;
+  white-space: nowrap;
+}
+
+.stat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 2px 0 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.stat-table td,
+.stat-table th {
+  white-space: nowrap;
+}
+
+.stat-table .wrap-cell {
+  white-space: normal;
+}
+
+.stat-table .quiet {
+  color: var(--ink-3);
+}
+
+.stat-table input[type="text"] {
+  width: 120px;
+  height: 32px;
+}
+
+/* A second heading inside a page of results. */
+.stat h3.stat-sub {
+  margin: 22px 0 6px;
+  font: 700 20px/1.2 var(--font-head);
+}
+
+/* On this day: one block per year. */
+.day-year {
+  margin: 18px 0 4px;
+  font: 700 20px/1.2 var(--font-head);
+}
+
+.day-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-list li {
+  padding: 5px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.day-tag {
+  margin-right: 8px;
+  font-weight: 700;
+}
+
+@media print {
+  .stat-controls,
+  .plot-tip {
+    display: none;
+  }
+}

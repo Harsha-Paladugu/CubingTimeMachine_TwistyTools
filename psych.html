@@ -41,12 +41,9 @@
           </svg>
         Cubing Time Machine
       </h1>
-      <!-- The statistics of the site. A further one is one more entry here, on every page. -->
-      <nav class="menu" aria-label="Statistics">
-        <a class="menu-item" href="index.html"><span class="menu-name">Rankings</span> <span class="menu-hint">The top 100 of any day</span></a>
-        <a class="menu-item" href="psych.html" aria-current="page"><span class="menu-name">Psych sheets</span> <span class="menu-hint">Any competition, the day before</span></a>
-        <a class="menu-item" href="person.html"><span class="menu-name">Competitors</span> <span class="menu-hint">Anybody's bests on any day</span></a>
-      </nav>
+      <!-- The statistics of the site: js/menu.js holds the list and fills this in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Statistics"></nav>
+      <script src="js/menu.js"></script>
       <p class="tagline">The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.</p>
     </div>
   </header>
@@ -110,6 +107,9 @@
           </div>
         </div>
 
+        <!-- What happened: the podium and the surprises of the event, the records of the competition. -->
+        <div id="recap" class="recap" hidden></div>
+
         <!-- The note above the table. A long sheet ends it with a button ("Show all 1,823"): one element that stays, js/psych-page.js only changes its text. -->
         <p id="notice" class="notice" hidden><span id="notice-text"></span> <button type="button" id="notice-list" class="plain-button" data-list="all" hidden></button></p>
 
@@ -136,6 +136,7 @@
         <li><strong>World rank.</strong> One more than the number of people who had a better single (or average) in that event at the time – counted among everybody in the WCA results, not only the people on the sheet. People with the same best share a rank.</li>
         <li><strong>Seeds.</strong> The number in front of a name is the seed: the place on the sheet. Ordered by average, everybody who had an average comes first, the better single deciding between equal averages; then those who only had a single; last, without a seed and in alphabetical order, those with no earlier result in the event. Ordered by single, the single decides and the average only settles ties. Blindfolded events start out ordered by single, the way the WCA ranks them. Two people share a seed only when single and average are both the same.</li>
         <li><strong>Finished</strong> is the place the results give somebody in that event at the competition: their place in the last round they took part in. A dash stands where the results give no place.</li>
+        <li><strong>What happened</strong> looks back from the other side: who stood on the podium and from which seed, who finished the most places above their seed, and the records the WCA marked at the competition, in all its events.</li>
         <li><strong>Representing</strong> is the country somebody represented at that competition, which need not be the one they represent today.</li>
       </ul>
       <p id="data-note" class="data-note"></p>

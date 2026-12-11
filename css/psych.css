@@ -244,6 +244,32 @@
   padding-top: 4px;
 }
 
+/* What happened at the competition: a few lines between two hairlines, above the notes of the sheet. */
+.recap {
+  margin: 2px 0 12px;
+  padding: 10px 0 6px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.recap-title {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font: 600 13px/1.3 var(--font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.recap ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap li {
+  padding: 3px 0;
+}
+
 /* What "#" under a result means is only said where it stands there: on a narrow screen (see below). */
 .key-compact {
   display: none;

@@ -13,6 +13,8 @@ import { prepareIndex, prepareCompetition, searchCompetitions, positionOf, refer
 import { formatResult } from './format.js';
 import { dayToISO, formatMedium } from './dates.js';
 import { fold, queryWords, ordinal, splitName, number, plural, people, listNote } from './text.js';
+import { podiumOf, climbsOf, recordsSetAt } from './statlib.js';
+import { prepareFile } from './engine.js';
 import {
   SHEET_ROWS, SHEET_SLACK,
   ANNOUNCE_MS, readAddress, addressOf, saveEntry, readEntry, writeRule,
@@ -55,6 +57,7 @@ const dom = {
   panel: $('panel'),
   panelTitle: $('panel-title'),
   search: $('search'),
+  recap: $('recap'),
   notice: $('notice'),
   noticeText: $('notice-text'),
   noticeList: $('notice-list'),
@@ -535,6 +538,65 @@ function drawPanel(sheet) {
   dom.panel.hidden = false;
   setText(dom.panelTitle, `${sheet.eventName} psych sheet`);
   drawTable(sheet);
+  drawRecap(sheet);
+}
+
+// ───────────────────────── what happened at the competition ─────────────────────────
+
+const recordLines = new Map();          // competition id -> the line about its records, once it is known
+const MARKER_ORDER = (marker) => (marker === 'WR' ? 0 : marker === 'NR' ? 2 : 1);
+
+/** The records the WCA marked at this competition, in all its events: one line, worked out once per competition. */
+async function recordsLine(competition) {
+  const found = [];
+  await Promise.all(competition.events.filter((id) => eventsById.get(id)?.records).map(async (id) => {
+    const file = prepareFile(await fetchJson(`data/${id}/records.json?v=${dataVersion(meta)}`));
+    for (const kind of ['single', 'average']) {
+      for (const row of recordsSetAt(file, kind, competition.id)) {
+        const table = file[kind];
+        found.push({ marker: file.markers[table.m[row]], event: eventsById.get(id), kind, value: table.v[row], person: file.persons[table.p[row]] });
+      }
+    }
+  }));
+  found.sort((x, y) => MARKER_ORDER(x.marker) - MARKER_ORDER(y.marker) || x.event.rank - y.event.rank || x.value - y.value);
+  const big = found.filter((record) => record.marker !== 'NR');
+  const national = found.length - big.length;
+  if (found.length === 0) return 'none.';
+  return [...big.map((record) => `<strong>${esc(record.marker)}</strong> ${esc(record.event.name)} ${record.kind} `
+    + `${esc(formatResult(record.value, record.event.format, record.kind))} ${personHtml(record.person[0], record.person[1])}`),
+  national ? `${big.length ? 'and ' : ''}${plural(national, 'national record')}` : ''].filter(Boolean).join(' · ');
+}
+
+/** The lines above the sheet: the podium and the surprises of the event on screen, and the records of the competition. */
+function drawRecap(sheet) {
+  const { competition, view } = sheet;
+  const seedOf = (row) => (row.seed ? `seed ${number(row.seed)}` : 'no earlier result');
+  const lines = [];
+  const podium = podiumOf(view.rows);
+  if (podium.length) {
+    lines.push(`<li><strong>Podium:</strong> ${podium.map((row) => `${ordinal(row.finished)} ${esc(latinName(row.person))} `
+      + `<span class="muted">(${seedOf(row)})</span>`).join(' · ')}</li>`);
+  }
+  const favourite = view.rows.find((row) => row.seed === 1 && !row.shared);
+  if (favourite && favourite.finished > 1) lines.push(`<li><strong>Top seed:</strong> ${esc(latinName(favourite.person))} finished ${ordinal(favourite.finished)}.</li>`);
+  // Among those who finished in the first sixteen: a climb further down a long sheet says little.
+  const climbs = climbsOf(view.rows.filter((row) => row.finished <= 16), 3);
+  if (climbs.length && climbs[0].seed - climbs[0].finished >= 3) {
+    lines.push(`<li><strong>Biggest climbs into the top 16:</strong> ${climbs.map((row) => `${esc(latinName(row.person))} from seed ${number(row.seed)} to ${ordinal(row.finished)}`).join(' · ')}</li>`);
+  }
+  const known = recordLines.get(competition.id);
+  lines.push(`<li><strong>Records at this competition:</strong> <span id="recap-records">${known || '<span class="muted">loading…</span>'}</span></li>`);
+  setHtml(dom.recap, `<h4 class="recap-title">What happened</h4><ul>${lines.join('')}</ul>`);
+  dom.recap.hidden = false;
+  if (known === undefined) {
+    recordLines.set(competition.id, '');
+    recordsLine(competition).catch(() => '<span class="muted">could not be loaded.</span>').then((line) => {
+      recordLines.set(competition.id, line);
+      lastHtml.delete(dom.recap);
+      const place = document.getElementById('recap-records');
+      if (place && state.comp === competition.id) place.innerHTML = line;
+    });
+  }
 }
 
 // The sheet that is shown whole although it is long: "id of the competition/id of the event"; '' for none.

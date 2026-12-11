@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/psych.css">
   <link rel="stylesheet" href="css/person.css">
+  <link rel="stylesheet" href="css/stats.css">
 
   <script src="js/theme.js"></script>
   <script type="module" src="js/person-page.js"></script>
@@ -42,17 +43,14 @@
           </svg>
         Cubing Time Machine
       </h1>
-      <!-- The statistics of the site. A further one is one more entry here, on every page. -->
-      <nav class="menu" aria-label="Statistics">
-        <a class="menu-item" href="index.html"><span class="menu-name">Rankings</span> <span class="menu-hint">The top 100 of any day</span></a>
-        <a class="menu-item" href="psych.html"><span class="menu-name">Psych sheets</span> <span class="menu-hint">Any competition, the day before</span></a>
-        <a class="menu-item" href="person.html" aria-current="page"><span class="menu-name">Competitors</span> <span class="menu-hint">Anybody's bests on any day</span></a>
-      </nav>
+      <!-- The statistics of the site: js/menu.js holds the list and fills this in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Statistics"></nav>
+      <script src="js/menu.js"></script>
       <p class="tagline">Any WCA competitor's profile as it stood on any day: their personal bests in every event, and the place each of them had in the country, the continent and the world.</p>
     </div>
   </header>
 
-  <main class="wrap psych person">
+  <main class="wrap psych person stat">
     <noscript><div class="alert">This page needs JavaScript to put the profiles together in your browser.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
@@ -115,6 +113,25 @@
         <p id="key" class="key" hidden></p>
         <div id="empty" class="empty" hidden></div>
       </div>
+      <!-- One event through the whole career. -->
+      <div id="career" hidden>
+        <div class="panel-head">
+          <h3 class="panel-title">World rank through time</h3>
+        </div>
+        <div class="stat-controls">
+          <div class="field">
+            <label class="field-label" for="career-event">Event</label>
+            <select id="career-event"></select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="career-kind">Result</label>
+            <select id="career-kind"><option value="single">Single</option><option value="average">Average</option></select>
+          </div>
+        </div>
+        <p id="career-note" class="notice"></p>
+        <div id="career-plot" class="plot"></div>
+        <ul id="career-jumps" class="day-list"></ul>
+      </div>
       <p id="status" class="visually-hidden" aria-live="polite"></p>
     </section>
 
@@ -127,6 +144,7 @@
         <li><strong>NR, CR and WR</strong> stand on both sides of the two results, as on a WCA profile: the places of the single on the left, those of the average on the right. They are the places of a result in the country, in the continent and in the world: one more than the number of people who had a better one at the end of that day. People with the same result share a place. The places are worked out in your browser from everybody's personal bests, event by event, so they appear a moment after the results.</li>
         <li><strong>The country</strong> is the one the person represented in their newest result by that day; the national and continental places are places in that country and its continent.</li>
         <li><strong>Competitions</strong> counts the competitions the person has a successful result at.</li>
+        <li><strong>World rank through time</strong> follows one event through the whole career. While a personal best stands, its rank slowly gets worse as other people overtake it; a new personal best is a step up.</li>
         <li><strong>The search</strong> finds people by the words of their name as it is written in Latin letters, or by their WCA ID from the year on (2009ZE…).</li>
       </ul>
       <p id="data-note" class="data-note"></p>

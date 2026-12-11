@@ -8,7 +8,9 @@
 import { number, plural, splitName } from './text.js';
 import { formatResult } from './format.js';
 import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from './dates.js';
-import { prepareEveryone, membersOf, placeOf } from './lookup.js';
+import { prepareEveryone, membersOf, placeOf, crossingDays } from './lookup.js';
+import { countThrough } from './engine.js';
+import { drawChart } from './plot.js';
 import {
   WCA_ID, bucketOf, bucketUrl, findUrl, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind,
   countryAt, competitionsBy, profileAt,
@@ -49,6 +51,12 @@ const dom = {
   body: $('table-body'),
   key: $('key'),
   empty: $('empty'),
+  career: $('career'),
+  careerEvent: $('career-event'),
+  careerKind: $('career-kind'),
+  careerNote: $('career-note'),
+  careerPlot: $('career-plot'),
+  careerJumps: $('career-jumps'),
   status: $('status'),
   about: document.querySelector('.about'),
   dataNote: $('data-note'),
@@ -270,6 +278,7 @@ function draw(token) {
     dom.empty.innerHTML = `<p class="empty-title">${esc(name)} had not competed yet on ${esc(formatLong(day))}</p>`
       + `<p><button type="button" class="btn" data-day="first">Go to ${esc(formatMedium(first))}, the day of the first results</button></p>`;
     dom.status.textContent = `${name} had not competed yet on ${formatLong(day)}.`;
+    dom.career.hidden = true;
     return;
   }
 
@@ -305,6 +314,68 @@ function draw(token) {
   dom.results.setAttribute('aria-busy', String(jobs.length > 0));
   for (const job of jobs) for (const level of ['nr', 'cr', 'wr']) cells.get(`${job.event} ${job.kind} ${level}`).textContent = '…';
   fillRanks(jobs, token, day, [['nr', countryKey], ['cr', continentKey], ['wr', 'world']]);
+  showCareer(person);
+}
+
+// ───────────────────────── the career ─────────────────────────
+
+let careerKey = '';           // "id event kind" of the chart on the page
+
+/** The chart under the records: the world rank of one event through the whole career, and its biggest jumps. */
+async function showCareer(person) {
+  dom.career.hidden = false;
+  const had = dom.careerEvent.value;
+  const events = meta.events.filter((event) => Object.hasOwn(person.bests, event.id) && event.everyone);
+  dom.careerEvent.innerHTML = events.map((event) => `<option value="${esc(event.id)}">${esc(event.name)}</option>`).join('');
+  if (events.some((event) => event.id === had)) dom.careerEvent.value = had;
+  const event = eventsById.get(dom.careerEvent.value);
+  const kind = dom.careerKind.value;
+  const key = `${person.id} ${event ? event.id : ''} ${kind}`;
+  if (key === careerKey) return;
+  careerKey = key;
+  dom.careerPlot.innerHTML = '';
+  dom.careerJumps.innerHTML = '';
+  const list = event ? person.bests[event.id][kind === 'single' ? 0 : 1] : [];
+  if (list.length === 0 || !Object.hasOwn(event.everyone, kind)) {
+    dom.careerNote.textContent = event ? `No ${kind} in ${event.name}.` : '';
+    return;
+  }
+  dom.careerNote.textContent = 'Working out the ranks…';
+  let file = null;
+  try {
+    file = await getEveryone(event.id, kind);
+  } catch { /* said below */ }
+  if (key !== careerKey) return;
+  if (!file) {
+    dom.careerNote.textContent = 'The ranks could not be loaded.';
+    careerKey = '';
+    return;
+  }
+  if (!file.members.has('world')) file.members.set('world', membersOf(file.everyone, meta, 'world'));
+  const points = [];
+  const jumps = [];
+  let before = 0;
+  for (let i = 0; i < list.length; i += 2) {
+    // While a best stands, its rank only gets worse: by one with everybody who gets better than it.
+    const from = list[i];
+    const until = i + 2 < list.length ? list[i + 2] - 1 : meta.lastDay;
+    const crossing = crossingDays(file.everyone, file.members.get('world'), list[i + 1]);
+    const rankOn = (day) => countThrough(crossing, day) + 1;
+    if (i > 0 && before > rankOn(from)) jumps.push({ day: from, from: before, to: rankOn(from), value: list[i + 1] });
+    points.push([from, rankOn(from)]);
+    const steps = Math.min(20, until - from);
+    for (let step = 1; step <= steps; step++) {
+      const day = from + Math.round((step * (until - from)) / steps);
+      points.push([day, rankOn(day)]);
+    }
+    before = rankOn(until);
+  }
+  drawChart(dom.careerPlot, { series: [{ name: 'World rank', points }], yLog: true, yFlip: true, yWhole: true, yFormat: number,
+    label: `World rank of ${splitName(person.name)[0]} in ${event.name} through time` });
+  dom.careerNote.textContent = `The world rank of the ${event.name} ${kind}, from the first result to ${formatMedium(meta.lastDay)}. `
+    + 'The first place is at the top; every step up is a new personal best.' + (jumps.length ? ' The biggest jumps:' : '');
+  dom.careerJumps.innerHTML = jumps.sort((x, y) => (y.from - y.to) - (x.from - x.to)).slice(0, 5).map((jump) => `<li>${esc(formatMedium(jump.day))}: `
+    + `from ${number(jump.from)} to <strong>${number(jump.to)}</strong> with ${esc(formatResult(jump.value, event.format, kind))}</li>`).join('');
 }
 
 async function render() {
@@ -336,6 +407,7 @@ async function render() {
     return;
   }
   dom.panel.hidden = true;
+  dom.career.hidden = true;
   dom.dateField.hidden = true;
   dom.place.hidden = true;
   dom.asOf.hidden = false;
@@ -410,6 +482,8 @@ function wire() {
     if (button.hasAttribute('data-years')) setDay(addMonths(dayNow(), 12 * Number(button.dataset.years)));
     else setDay(button.dataset.day === 'first' ? shown.competitions[0] : meta.lastDay);
   });
+
+  for (const select of [dom.careerEvent, dom.careerKind]) select.addEventListener('change', () => shown && showCareer(shown));
 
   window.addEventListener('popstate', () => {
     readAddress();

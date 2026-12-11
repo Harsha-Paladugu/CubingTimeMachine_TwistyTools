@@ -54,8 +54,28 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   in every event, the day each of them counts from, and its place in the
   country, the continent and the world at the time. Every place links to the
   ranking of that day.
-- A menu at the top of every page leads from one statistic to the next, and a
-  link beside it back to <https://twistytools.com/>.
+- **Head-to-head** (`versus.html`): two competitors and one event – their
+  personal bests on one chart, who was ahead on how many days, and every day
+  the lead changed.
+- **Your times** (`whatif.html`): type in results (or load somebody's bests)
+  and pick a number: until when would each of them have been in the top N of
+  the world or of a country?
+- **Sub-X clubs** (`clubs.html`): pick a barrier and see how many people had
+  broken it on any day, who the first ones were, and how the club grew.
+- **Country race** (`countries.html`): how many people each country had in
+  the world's top 100 or top 1,000, through time.
+- **Sum of ranks** (`sor.html`): the all-round ranking of the world, a
+  continent or a country on any day.
+- **Oldest records** (`records.html`): the national, continental or world
+  records that had stood the longest on any day, and when each finally fell.
+- **On this day** (`today.html`): the world and continental records set on a
+  day of the year, year by year.
+- Profiles also chart the world rank of an event through a whole career, and
+  a psych sheet says what then happened: the podium and its seeds, the
+  biggest climbs, and the records set at the competition.
+- A menu at the top of every page leads from one statistic to the next (the
+  list is in `js/menu.js`), and a link beside it back to
+  <https://twistytools.com/>.
 - Filter a list by name or country (the Top 100 and the Record history also by
   competition), and copy a link that opens exactly the view you are looking
   at.
@@ -357,6 +377,8 @@ data/competitions/index.json        the competitions that have a file
 data/competitions/<id>.json         one competition: its psych sheets
 data/persons/2009ZE.json            the profiles of everybody whose WCA ID begins with 2009ZE
 data/persons/find-ze.json           everybody with a name that has a word beginning with "ze"
+data/persons/ids.json               the WCA IDs of everybody, in order
+data/<event>/owners.<kind>.json     whose every part of the everyone file is
 ```
 
 `meta.json` says which of these files exist, so nothing has to be guessed:
@@ -548,6 +570,13 @@ files: the page works them out from the everyone files, exactly as "Rank a
 result" does, which takes one download per event the person has a result in.
 "Competitions" counts those the person has a successful result at.
 
+The sum of ranks needs to tell people apart across the events, which the
+everyone files alone cannot: they name nobody. So `persons/ids.json` lists
+everybody's WCA ID in order, and `<event>/owners.<kind>.json` says for every
+part of an everyone file whose it is, as a position in that list. The page
+`sor.html` reads these for every event of the chosen day and adds the ranks
+up in the browser.
+
 ## Tests
 
 ```
@@ -656,6 +685,9 @@ Example: `person.html?id=2009ZEMD01&date=2015-03-14`
 | `js/psych.js` | Reads the competition files: the psych sheet of any event at any competition. |
 | `js/psych-page.js`, `js/psych-view.js` | The psych sheet page itself, and the rules and sentences it goes by. |
 | `js/person.js`, `js/person-page.js` | Read the files of the competitor profiles, and the profile page itself. |
+| `js/menu.js` | The menu of the statistics: one list for every page. |
+| `js/kit.js`, `js/plot.js`, `js/statlib.js` | What the pages of the further statistics share: how a page starts and loads, a small line chart, and the arithmetic. |
+| `js/versus.js`, `js/whatif.js`, `js/clubs.js`, `js/countries.js`, `js/sor.js`, `js/records.js`, `js/today.js` | One page each: head-to-head, your times, sub-X clubs, country race, sum of ranks, oldest records, on this day. |
 | `js/site.js` | What the pages share: links, the event strip, loading, the theme switch. |
 | `CNAME` | The custom domain of the live site (delete it in a copy of your own). |
 | `data/` | Generated: the ranking files of every event and region, the records, the everyone files, the competition files and `meta.json` (see [The data files](#the-data-files)). |

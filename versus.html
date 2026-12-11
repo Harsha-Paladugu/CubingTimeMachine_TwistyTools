@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Cubing Time Machine – head-to-head</title>
+  <meta name="description" content="Two competitors and one event: their personal bests through time, who was ahead when, and for how long.">
+  <meta property="og:title" content="Cubing Time Machine – head-to-head">
+  <meta property="og:description" content="Two competitors and one event: their personal bests through time, who was ahead when, and for how long.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/versus.js adds their stylesheet
+       once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
+  <link rel="preconnect" href="https://cdn.cubing.net">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/psych.css">
+  <link rel="stylesheet" href="css/person.css">
+  <link rel="stylesheet" href="css/stats.css">
+
+  <script src="js/theme.js"></script>
+  <script type="module" src="js/versus.js"></script>
+</head>
+<body>
+
+  <header class="masthead">
+    <div class="wrap">
+      <div class="masthead-row">
+        <a class="home-link" href="https://twistytools.com/"><span aria-hidden="true">←</span> twistytools.com</a>
+        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
+      </div>
+      <h1>
+          <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
+            <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
+            <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
+          </svg>
+        Cubing Time Machine
+      </h1>
+      <!-- The statistics of the site: js/menu.js holds the list and fills this in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Statistics"></nav>
+      <script src="js/menu.js"></script>
+      <p class="tagline">Two competitors and one event: their personal bests through time, who was ahead when, and for how long.</p>
+    </div>
+  </header>
+
+
+  <main class="wrap psych person stat">
+    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <div id="alert" class="alert" role="alert" hidden></div>
+
+    <section id="controls" class="controls stat-controls" aria-label="What to show">
+      <div class="field stat-picker">
+        <label class="field-label" for="a">First competitor</label>
+        <input id="a" class="finder-input" type="text" placeholder="Name or WCA ID" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <ul id="a-list" class="finder-list" role="listbox"></ul>
+        <p id="a-picked" class="picked"></p>
+      </div>
+      <div class="field stat-picker">
+        <label class="field-label" for="b">Second competitor</label>
+        <input id="b" class="finder-input" type="text" placeholder="Name or WCA ID" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <ul id="b-list" class="finder-list" role="listbox"></ul>
+        <p id="b-picked" class="picked"></p>
+      </div>
+      <div class="field">
+        <label class="field-label" for="event">Event</label>
+        <select id="event"></select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="kind">Result</label>
+        <select id="kind"></select>
+      </div>
+    </section>
+
+    <section class="results sheet" id="results" aria-labelledby="results-title">
+      <header class="results-head">
+        <h2 id="results-title">Head-to-head</h2>
+        <p id="results-note" class="sheet-asof" aria-live="polite"></p>
+      </header>
+      <p id="lead" class="stat-lead"></p>
+      <div id="chart" class="plot"></div>
+      <div id="legend" class="stat-legend"></div>
+      <div class="table-wrap table-main">
+        <table id="table" class="data-table sheet-table stat-table" aria-labelledby="results-title" hidden>
+          <thead id="table-head"></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+      <div id="extra"></div>
+    </section>
+
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">How to read this</h2>
+      <ul>
+        <li><strong>The lines</strong> are the personal bests of the two people in the chosen event: each step down is an improvement, counted from the last day of its competition.</li>
+        <li><strong>Ahead</strong> is whoever had the better personal best at the end of a day. Days are only counted from the day both of them had a result.</li>
+        <li><strong>The table</strong> lists every day the lead changed hands.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p id="attribution">
+        This information is based on competition results owned and maintained by the World Cube Association, published at
+        <a href="https://worldcubeassociation.org/results">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
+      </p>
+      <p>Cubing Time Machine is an unofficial fan project. It is not affiliated with or endorsed by the World Cube Association.</p>
+    </div>
+  </footer>
+</body>
+</html>
