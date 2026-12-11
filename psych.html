@@ -30,20 +30,23 @@
   <header class="masthead">
     <div class="wrap">
       <div class="masthead-row">
-        <h1>
+        <a class="home-link" href="https://twistytools.com/"><span aria-hidden="true">←</span> twistytools.com</a>
+        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
+      </div>
+      <h1>
           <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
             <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
             <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
             <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
           </svg>
-          Cubing Time Machine
-        </h1>
-        <nav class="site-nav" aria-label="Pages">
-          <a href="index.html">Rankings</a>
-          <a href="psych.html" aria-current="page">Psych sheets</a>
-        </nav>
-        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
-      </div>
+        Cubing Time Machine
+      </h1>
+      <!-- The statistics of the site. A further one is one more entry here, on every page. -->
+      <nav class="menu" aria-label="Statistics">
+        <a class="menu-item" href="index.html"><span class="menu-name">Rankings</span> <span class="menu-hint">The top 100 of any day</span></a>
+        <a class="menu-item" href="psych.html" aria-current="page"><span class="menu-name">Psych sheets</span> <span class="menu-hint">Any competition, the day before</span></a>
+        <a class="menu-item" href="person.html"><span class="menu-name">Competitors</span> <span class="menu-hint">Anybody's bests on any day</span></a>
+      </nav>
       <p class="tagline">The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.</p>
     </div>
   </header>

@@ -1,7 +1,7 @@
 /* Cubing Time Machine – psych sheets: what psych.html adds to css/styles.css (loaded after it).
    Nothing here is a new look: the search field is the box of the filter, its matches are rows of a table
    without a head, the row that Enter opens has the bar of a marked table row, and the sheet is a .data-table
-   like every other. (The links between the two pages, .site-nav, are in css/styles.css: both pages have them.) */
+   like every other. (The menu of the statistics, .menu, is in css/styles.css: every page has it.) */
 
 /* ───────────── the labels ───────────── */
 
@@ -359,7 +359,7 @@
 
 @media print {
   /* What can only be pressed is left off the paper. (css/styles.css does the same with .controls - the field
-     and its matches - with .site-nav and with every .plain-button.) */
+     and its matches - with .menu and with every .plain-button.) */
   .sheet-events,
   .sheet-again,
   .sheet .empty .btn {

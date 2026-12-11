@@ -4,7 +4,7 @@ The top 100 of every WCA speedcubing event – single and average – as it stoo
 on **any day in history**, for the **world**, every **continent** and every
 **country**, with record histories and a few more statistics. And the psych
 sheet of any past competition, as it would have looked the day before it
-began.
+began, and the profile of any competitor as it stood on any day.
 
 Pick an event, a region and a date, and the page rebuilds the ranking of that
 day in your browser. It is a plain static site (HTML, CSS, JavaScript and JSON
@@ -49,6 +49,13 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   competitions by name, city, country or year and see who competed in each
   event, with the best single and average they had the day before it began,
   their world ranks at the time, and the place they then finished in.
+- **Competitors** (`person.html`): look somebody up by name or WCA ID and see
+  their profile as it stood on any day – the best single and average they had
+  in every event, the day each of them counts from, and its place in the
+  country, the continent and the world at the time. Every place links to the
+  ranking of that day.
+- A menu at the top of every page leads from one statistic to the next, and a
+  link beside it back to <https://twistytools.com/>.
 - Filter a list by name or country (the Top 100 and the Record history also by
   competition), and copy a link that opens exactly the view you are looking
   at.
@@ -80,7 +87,7 @@ Pages is free for **public** repositories (private ones need a paid plan).
    **Run workflow**. (The run that started with your push began before Pages
    was switched on, so it will have failed at its last step. That is expected.)
 
-About a quarter of an hour later the site is live at
+About five minutes later the site is live at
 `https://<your-user-name>.github.io/<repository-name>/` – or at your own
 domain, if the repository has one (a `CNAME` file in this folder and the
 **Custom domain** field on the same settings page).
@@ -92,7 +99,7 @@ once a day, and whenever you press **Run workflow**.
 Good to know:
 
 - The `data/` folder is **not** stored in the repository (it is listed in
-  `.gitignore`): it is about 22,000 files (some 510 MB) that change every
+  `.gitignore`): it is about 29,000 files (some 630 MB) that change every
   day, and the workflow generates them afresh for each deployment. You only
   need a copy of your own to run the site on your computer (see below).
 - If a check fails – for example because the WCA changed the format of its
@@ -108,8 +115,8 @@ Good to know:
   60 days – the daily runs of the workflow itself do not count as activity,
   only commits do. It tells you by e-mail; one click on the Actions tab
   re-enables it, and so does any push.
-- A full run takes about a quarter of an hour, most of it for downloading the
-  export and building the data.
+- A full run takes about five minutes, most of it for downloading the export
+  and building the data.
 - To refresh less often, change the `cron` line in the workflow file.
 
 ### Without the automation
@@ -118,8 +125,8 @@ If you would rather publish a fixed snapshot and update it by hand:
 
 1. Remove the line `data/` from `.gitignore` and delete
    `.github/workflows/deploy.yml`.
-2. Commit and push everything, including `data/` (about 510 MB; the options
-   `--deep`, `--no-everyone` and `--no-competitions` under
+2. Commit and push everything, including `data/` (about 630 MB; the options
+   `--deep`, `--no-everyone`, `--no-competitions` and `--no-persons` under
    [Rebuild the data](#rebuild-the-data) make it smaller).
 3. **Settings → Pages → Source: Deploy from a branch**, branch `main`, folder
    `/ (root)`.
@@ -169,6 +176,7 @@ reserved for it.
 | `--top N` | Size of the standard rankings (default 100). The site adapts by itself. |
 | `--deep M` | The longest list the data supports (default 1000): every region whose top M has results that its top N does not have gets a second, deeper file. `--deep 0` builds without these files; any other number has to be larger than `--top`. |
 | `--no-everyone` | Build without the everyone files, which hold everybody's personal bests through time and are what the place of any result is worked out from. |
+| `--no-persons` | Build without the files of the competitor profiles: everybody's personal bests through time and the lists a name is looked up in. The page `person.html` then says that this copy of the data has none. |
 | `--no-competitions` | Build without the competition files, which hold the psych sheets of every competition: who took part, with the bests and world ranks they had before it began. Everything else comes out exactly as it does with them. |
 | `--regions all\|continents\|world` | Which rankings to build: world, continents and countries (default), without the countries, or the world only. |
 | `--selftest N` | Also compare N random event / region / date combinations with a slow brute-force calculation. With the deeper files that adds N/5 rankings of a larger size; with the everyone files the places of 7 results on each of N/2 days and the days on which 6 results were beaten in each of N/6 regions; with the competition files N/3 psych sheets. |
@@ -272,9 +280,11 @@ record, in the top 10 or in the top 100.
 | `everyone.single.json`, `everyone.average.json` | everybody's personal bests of an event through time | 40 | 38 MB | 5.3 MB, 2 MB compressed |
 | `competitions/<id>.json` | the psych sheets of one competition | 18,398 | 172 MB | 0.4 MB, 190 KB compressed |
 | `competitions/index.json` | the list of these competitions | 1 | 1.7 MB | 0.5 MB compressed |
+| `persons/<year and two letters>.json` | the profiles of everybody whose WCA ID begins that way | 6,712 | 86 MB | 0.3 MB, 110 KB compressed |
+| `persons/find-<two characters>.json` | the people with a name that has a word beginning that way | 574 | 35 MB | 1.3 MB, 0.45 MB compressed |
 
-Together with `meta.json` and `manifest.json` that is about 22,000 files and
-510 MB (as of December 2026).
+Together with `meta.json` and `manifest.json` that is about 29,000 files and
+630 MB (as of December 2026).
 
 ### Psych sheets of the past
 
@@ -345,6 +355,8 @@ data/<event>/everyone.single.json   everybody's personal bests: singles
 data/<event>/everyone.average.json  the same for averages (events that have them)
 data/competitions/index.json        the competitions that have a file
 data/competitions/<id>.json         one competition: its psych sheets
+data/persons/2009ZE.json            the profiles of everybody whose WCA ID begins with 2009ZE
+data/persons/find-ze.json           everybody with a name that has a word beginning with "ze"
 ```
 
 `meta.json` says which of these files exist, so nothing has to be guessed:
@@ -516,6 +528,26 @@ A few things worth knowing about these files:
 `js/psych.js` reads both kinds of file the way the page needs them and puts
 the sheet of an event together, ordered by single or by average.
 
+### The competitor files
+
+A profile needs somebody's personal bests on any day. `scripts/person_profiles.py`
+writes them down person by person: for every event the improvements of the
+best single and of the best average, each with the day it counts from, plus
+the days of the person's competitions and the countries they represented.
+Everybody whose WCA ID begins with the same six characters shares a file
+(`data/persons/2009ZE.json`), so a profile is one small download.
+
+A name is looked up in the list of one of its words: `find-ze.json` holds
+everybody with a name that has a word beginning with "ze", those with the most
+competitions first. Accents do not count, and only the Latin spelling of a
+name is searched. A WCA ID that is typed in is looked up in the file of its
+first six characters.
+
+The places in the country, the continent and the world are not in these
+files: the page works them out from the everyone files, exactly as "Rank a
+result" does, which takes one download per event the person has a result in.
+"Competitions" counts those the person has a successful result at.
+
 ## Tests
 
 ```
@@ -601,11 +633,20 @@ The psych sheets (`psych.html`) have their own:
 
 Example: `psych.html?comp=WC2019&event=333bf`
 
+And the competitor profiles (`person.html`):
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| `id` | a WCA ID: `2009ZEMD01` | none: the search |
+| `date` | `YYYY-MM-DD` | the newest date |
+
+Example: `person.html?id=2009ZEMD01&date=2015-03-14`
+
 ## What is in this folder
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `psych.html`, `css/`, `js/` | The site: the rankings and the psych sheets. No build step, no dependencies. |
+| `index.html`, `psych.html`, `person.html`, `css/`, `js/` | The site: the rankings, the psych sheets and the competitor profiles. No build step, no dependencies. |
 | `js/engine.js` | Rebuilds a ranking for a date from a data file. |
 | `js/stats.js` | Record histories, days at No. 1 and in the top 100, countries. |
 | `js/chart.js` | The timeline chart, which doubles as the date slider. |
@@ -614,11 +655,13 @@ Example: `psych.html?comp=WC2019&event=333bf`
 | `js/lookup.js` | Reads an everyone file: the place of any result on any day. |
 | `js/psych.js` | Reads the competition files: the psych sheet of any event at any competition. |
 | `js/psych-page.js`, `js/psych-view.js` | The psych sheet page itself, and the rules and sentences it goes by. |
-| `js/site.js` | What both pages share: links, the event strip, loading, the theme switch. |
+| `js/person.js`, `js/person-page.js` | Read the files of the competitor profiles, and the profile page itself. |
+| `js/site.js` | What the pages share: links, the event strip, loading, the theme switch. |
 | `CNAME` | The custom domain of the live site (delete it in a copy of your own). |
 | `data/` | Generated: the ranking files of every event and region, the records, the everyone files, the competition files and `meta.json` (see [The data files](#the-data-files)). |
 | `scripts/build_data.py` | Turns the WCA export into `data/`. |
 | `scripts/psych_sheets.py` | The part of it that makes and checks the competition files. |
+| `scripts/person_profiles.py` | The part of it that makes the files of the competitor profiles. |
 | `tests/` | Unit tests and the end-to-end check. |
 | `.github/workflows/deploy.yml` | Daily rebuild and deployment to GitHub Pages. |
 | `.nojekyll` | Tells GitHub Pages to publish the files as they are. |
@@ -627,8 +670,8 @@ Example: `psych.html?comp=WC2019&event=333bf`
 The page loads nothing from other sites except the event icons
 ([cubing/icons](https://github.com/cubing/icons), from cdn.cubing.net). They
 are decorative and fetched after the page is on screen; without them the
-event buttons simply show their names. A Content-Security-Policy in both
-pages allows exactly that and nothing else.
+event buttons simply show their names. A Content-Security-Policy in every
+page allows exactly that and nothing else.
 
 There is no licence file: if you publish the code and want others to be
 allowed to reuse it, add a `LICENSE` of your choice.

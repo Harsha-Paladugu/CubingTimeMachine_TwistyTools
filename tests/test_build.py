@@ -329,8 +329,16 @@ def without(tables: dict, table: str, keep) -> None:
     tables[table][1:] = [row for row in tables[table][1:] if keep(dict(zip(header, row)))]
 
 
+WITH_PERSONS = "--with-persons"     # not an option of the script: see run_build
+
+
 def run_build(*args) -> tuple[int, str]:
-    """Run the script's main() in this process; returns (exit code, everything it printed)."""
+    """Run the script's main() in this process; returns (exit code, everything it printed).
+
+    The tests of this file describe a build without the files of the competitor profiles, so
+    --no-persons is added to every run - except one that asks for them with WITH_PERSONS.
+    """
+    args = [arg for arg in args if arg != WITH_PERSONS] + ([] if WITH_PERSONS in args else ["--no-persons"])
     stream = io.StringIO()
     with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
         try:
@@ -1565,6 +1573,46 @@ class StandardBuild(unittest.TestCase):
         self.assertIn("420 of 420 reference places and 120 of 120 lists", done.stdout)
         self.assertIn("120 reference rankings (self-test seed 7)", done.stdout)
         self.assertIn("all reproduced", done.stdout)
+
+    def test_the_competitor_profiles(self) -> None:
+        """The same build with the files of the profiles: everybody is in them, and the browser code reads them."""
+        out, fixtures = os.path.join(self.tmp, "with-persons"), os.path.join(self.tmp, "with-persons.json")
+        code, output = run_build("--zip", self.zip, "--out", out, "--cache", os.path.join(self.tmp, "cache"), "--top", TOP,
+                                 "--selftest", 120, "--seed", 7, "--fixtures", fixtures, WITH_PERSONS)
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("CHECK FAILED", output)
+        meta, plain = read_json(out, "meta.json"), read_json(self.out, "meta.json")
+        persons = meta["persons"]
+        self.assertEqual(persons["count"], plain["totals"]["persons"])
+        names = sorted(name for name in read_json(out, "manifest.json")["files"] if name.startswith("persons/"))
+        self.assertEqual(len(names), persons["files"] + persons["lists"])
+        self.assertEqual(sum(os.path.getsize(os.path.join(out, name)) for name in names), persons["bytes"])
+        people = [row for name in names if "/find-" not in name for row in read_json(out, name)["rows"]]
+        self.assertEqual(len(people), persons["count"])
+        for wca_id, name, countries, competitions, bests in people:
+            self.assertTrue(countries and competitions and bests, wca_id)
+            self.assertTrue(all(len(lists) == 2 and len(lists[0]) % 2 == 0 and len(lists[1]) % 2 == 0 for lists in bests.values()))
+        samples = read_json(fixtures)["profiles"]
+        self.assertGreater(len(samples), 3)
+        self.assertTrue(any(sample["bests"] for sample in samples))
+        # The lists a name is looked up in: every person stands in the list of each word of their name.
+        import person_profiles
+        for wca_id, name, *_rest in people:
+            for key in {person_profiles.word_key(word) for word in person_profiles.name_words(name)}:
+                self.assertIn(wca_id, [row[0] for row in read_json(out, f"persons/find-{key}.json")["rows"]])
+        self.assertEqual(person_profiles.name_words("\u0141ukasz \u017be\u0105b (\u5362\u5361)"), ["lukasz", "zeab"])
+        self.assertEqual(person_profiles.name_words("Nguy\u1ec5n \u0110\u1ee9c \u00c1nh"), ["nguyen", "duc", "anh"])
+        self.assertEqual(person_profiles.word_key("j"), "j_")
+        if NODE:
+            done = subprocess.run([NODE, CHECK_ENGINE, fixtures, out], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn(f"{persons['count']} competitor profiles are well-formed", done.stdout)
+            self.assertIn(f"{len(samples)} of {len(samples)} reference profiles reproduced", done.stdout)
+        # ... and the next build without them takes the files away again.
+        code, output = run_build("--zip", self.zip, "--out", out, "--cache", os.path.join(self.tmp, "cache"), "--top", TOP)
+        self.assertEqual(code, 0, output)
+        self.assertFalse(os.path.exists(os.path.join(out, "persons")))
+        self.assertNotIn("persons", read_json(out, "meta.json"))
 
     @unittest.skipUnless(NODE, "node is not installed")
     def test_check_engine_rejects_empty_and_altered_fixtures(self) -> None:
@@ -4696,7 +4744,7 @@ class OutputFolder(BuildCase):
         for out in (self.out, os.path.join(self.tmp, "fresh")):
             with mock.patch.object(build_data, "dump_text", interrupted), contextlib.redirect_stdout(io.StringIO()), \
                     self.assertRaises(KeyboardInterrupt):
-                build_data.main(["--zip", self.other_export(), "--out", out, "--top", str(TOP)])
+                build_data.main(["--zip", self.other_export(), "--out", out, "--top", str(TOP), "--no-persons"])
         self.assertEqual(snapshot(self.out), before)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "fresh")))
         self.assert_no_temporary_files()
@@ -4874,14 +4922,14 @@ class OutputFolder(BuildCase):
 
         with mock.patch.object(build_data, "dump_json", interrupted), contextlib.redirect_stdout(io.StringIO()), \
                 self.assertRaises(KeyboardInterrupt):
-            build_data.main(["--zip", self.export(), "--out", self.out, "--top", str(TOP)])
+            build_data.main(["--zip", self.export(), "--out", self.out, "--top", str(TOP), "--no-persons"])
         self.assertEqual(snapshot(self.out), before)
         self.assert_no_temporary_files()
         # The same into a new folder: the folders the run made are gone again.
         fresh = os.path.join(self.tmp, "fresh")
         with mock.patch.object(build_data, "dump_json", interrupted), contextlib.redirect_stdout(io.StringIO()), \
                 self.assertRaises(KeyboardInterrupt):
-            build_data.main(["--zip", self.export(), "--out", fresh, "--top", str(TOP)])
+            build_data.main(["--zip", self.export(), "--out", fresh, "--top", str(TOP), "--no-persons"])
         self.assertFalse(os.path.exists(fresh))
         # Interrupted later, while the new files are swapped in (the eleven of event 333 already are):
         # those are put back, as after any other failure at that point.
@@ -4895,7 +4943,7 @@ class OutputFolder(BuildCase):
         log = io.StringIO()
         with mock.patch.object(build_data.os, "replace", stopped), contextlib.redirect_stdout(log), \
                 self.assertRaises(KeyboardInterrupt):
-            build_data.main(["--zip", self.other_export(), "--out", self.out, "--top", str(TOP)])
+            build_data.main(["--zip", self.other_export(), "--out", self.out, "--top", str(TOP), "--no-persons"])
         self.assertIn("the 11 already replaced were put back, so the folder is as it was before this run", log.getvalue())
         self.assertEqual(snapshot(self.out), before)
         self.assert_no_temporary_files()
@@ -5518,7 +5566,7 @@ class CommandLine(BuildCase):
 
     def start_script(self, *args) -> subprocess.Popen:
         return subprocess.Popen([sys.executable, "-I", "-X", "utf8", SCRIPT, "--cache", os.path.join(self.tmp, "cache"),
-                                 "--top", str(TOP), *args],
+                                 "--top", str(TOP), "--no-persons", *args],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", cwd=self.tmp)
 
     def test_exit_codes(self) -> None:

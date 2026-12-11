@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Cubing Time Machine – competitor profiles on any day</title>
+  <meta name="description" content="Look up any WCA competitor and see their profile as it stood on any day: their personal bests in every event, with the place each had in the country, the continent and the world.">
+  <meta property="og:title" content="Cubing Time Machine – competitor profiles">
+  <meta property="og:description" content="Any WCA competitor's personal bests and ranks as they stood on any day.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/person-page.js adds their stylesheet
+       once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
+  <link rel="preconnect" href="https://cdn.cubing.net">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/psych.css">
+  <link rel="stylesheet" href="css/person.css">
+
+  <script src="js/theme.js"></script>
+  <script type="module" src="js/person-page.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#results" hidden>Skip to the profile</a>
+
+  <header class="masthead">
+    <div class="wrap">
+      <div class="masthead-row">
+        <a class="home-link" href="https://twistytools.com/"><span aria-hidden="true">←</span> twistytools.com</a>
+        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
+      </div>
+      <h1>
+          <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
+            <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
+            <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
+          </svg>
+        Cubing Time Machine
+      </h1>
+      <!-- The statistics of the site. A further one is one more entry here, on every page. -->
+      <nav class="menu" aria-label="Statistics">
+        <a class="menu-item" href="index.html"><span class="menu-name">Rankings</span> <span class="menu-hint">The top 100 of any day</span></a>
+        <a class="menu-item" href="psych.html"><span class="menu-name">Psych sheets</span> <span class="menu-hint">Any competition, the day before</span></a>
+        <a class="menu-item" href="person.html" aria-current="page"><span class="menu-name">Competitors</span> <span class="menu-hint">Anybody's bests on any day</span></a>
+      </nav>
+      <p class="tagline">Any WCA competitor's profile as it stood on any day: their personal bests in every event, and the place each of them had in the country, the continent and the world.</p>
+    </div>
+  </header>
+
+  <main class="wrap psych person">
+    <noscript><div class="alert">This page needs JavaScript to put the profiles together in your browser.</div></noscript>
+    <div id="alert" class="alert" role="alert" hidden></div>
+
+    <!-- ───────────── Which competitor ───────────── -->
+    <section id="finder" class="controls finder" aria-label="Look up a competitor">
+      <div class="field">
+        <label class="field-label" id="finder-label" for="finder-input">Competitor</label>
+        <div class="finder-entry">
+          <input id="finder-input" class="finder-input" type="text" aria-describedby="finder-note"
+                 placeholder="Name or WCA ID" maxlength="80"
+                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        </div>
+      </div>
+      <!-- The matches: part of the page, under the field, and never a box over it. -->
+      <div class="finder-results">
+        <p id="finder-note" class="notice finder-note" aria-live="polite" hidden></p>
+        <ul id="finder-list" class="finder-list" role="listbox" aria-labelledby="finder-label"></ul>
+        <p id="finder-more-line" class="finder-more" hidden><button type="button" id="finder-more" class="plain-button">Show more</button></p>
+      </div>
+    </section>
+
+    <!-- A copy of the data without profiles: one sentence instead of a search that cannot work. -->
+    <div id="no-profiles" class="empty" hidden>
+      <p class="empty-title">No competitor profiles in this copy of the data</p>
+      <p>It was built without the files that profiles are made from. <a href="index.html">The rankings</a> work as usual.</p>
+    </div>
+
+    <!-- ───────────── The profile ───────────── -->
+    <section class="results sheet" id="results" aria-labelledby="results-title" tabindex="-1" hidden>
+      <header class="results-head">
+        <h2 id="results-title"></h2>
+        <p id="results-place" class="results-date"></p>
+        <p id="results-asof" class="sheet-asof"></p>
+      </header>
+
+      <div id="sheet-alert" class="alert" role="alert" hidden></div>
+
+      <!-- The day the profile looks back from. -->
+      <div id="date-field" class="field person-date" hidden>
+        <label class="field-label" for="date">Date</label>
+        <div class="date-row">
+          <input id="date" class="date-input" type="date" required>
+          <button type="button" class="plain-button" data-years="-1">1 year back</button>
+          <button type="button" class="plain-button" data-years="1">1 year on</button>
+          <button type="button" class="plain-button" data-day="first">First results</button>
+          <button type="button" class="plain-button" data-day="newest">Newest</button>
+        </div>
+      </div>
+
+      <div id="panel" class="panel">
+        <div class="table-wrap table-main">
+          <table id="table" class="data-table sheet-table profile-table" aria-labelledby="results-title">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <p id="key" class="key" hidden></p>
+        <div id="empty" class="empty" hidden></div>
+      </div>
+      <p id="status" class="visually-hidden" aria-live="polite"></p>
+    </section>
+
+    <!-- ───────────── Small print ───────────── -->
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">How to read this</h2>
+      <ul>
+        <li><strong>A profile</strong> shows somebody's personal bests as they stood at the end of the chosen day: for every event the best single and the best average they had by then, each with the day it counts from.</li>
+        <li><strong>The day a result counts from</strong> is the last day of its competition, as everywhere on this site.</li>
+        <li><strong>NR, CR and WR</strong> are the places of a result in the country, in the continent and in the world: one more than the number of people who had a better one at the end of that day. People with the same result share a place. The places are worked out in your browser from everybody's personal bests, event by event, so they appear a moment after the results.</li>
+        <li><strong>The country</strong> is the one the person represented in their newest result by that day; the national and continental places are places in that country and its continent.</li>
+        <li><strong>Competitions</strong> counts the competitions the person has a successful result at.</li>
+        <li><strong>The search</strong> finds people by the words of their name as it is written in Latin letters, or by their WCA ID from the year on (2009ZE…).</li>
+      </ul>
+      <p id="data-note" class="data-note"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p id="attribution">
+        This information is based on competition results owned and maintained by the World Cube Association, published at
+        <a href="https://worldcubeassociation.org/results">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
+      </p>
+      <p>Cubing Time Machine is an unofficial fan project. It is not affiliated with or endorsed by the World Cube Association.</p>
+    </div>
+  </footer>
+</body>
+</html>

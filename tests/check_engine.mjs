@@ -28,6 +28,10 @@
 // or by a build that did not know them yet) is checked without that part,
 // and a line of the output says so.
 //
+// The competitor profiles (persons/) are read the way the page reads them (js/person.js): every
+// file has to be well-formed, everybody has to be in the list of each word of their name, and
+// the reference profiles of the fixtures file ("profiles") have to come out of the files.
+//
 // A reference ranking row is
 //   [rank, WCA id, value, competition id, country id, record marker, solves]
 // (marker '' when the result carries none; solves only for the rows of an
@@ -40,7 +44,7 @@
 //    best average, its world rank, place finished]
 // with 0 for what is not there, in ascending order of the WCA ids.
 
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPPORTED_SCHEMA, prepareFile, rankingAt, buildTimeline, timelineOf, timelineIndexAt } from '../js/engine.js';
@@ -50,6 +54,7 @@ import {
 import { largestTop, listFile } from '../js/lists.js';
 import { prepareIndex, prepareCompetition, sheetOf } from '../js/psych.js';
 import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/lookup.js';
+import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/person.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = process.argv[2];
@@ -160,6 +165,8 @@ for (const event of meta.events) filesAnnounced += Object.keys(event.everyone ||
 const announced = meta.competitions;
 const withCompetitions = announced !== undefined;
 if (withCompetitions) filesAnnounced += (Number.isInteger(announced?.count) ? announced.count : 0) + 1;
+// ... and, under "persons", the files of the competitor profiles and the lists a name is looked up in.
+if (meta.persons) filesAnnounced += meta.persons.files + meta.persons.lists;
 const manifest = existsSync(join(dataDir, 'manifest.json')) ? readJson(join(dataDir, 'manifest.json')) : null;
 if (manifest) {
   const listed = manifest.files.length;
@@ -465,6 +472,83 @@ for (const sample of fixtures.records || []) {
   }
 }
 
+// ───────────── the competitor profiles ─────────────
+
+// Every file under persons/ is read the way person.html reads it (js/person.js). The lists a name is looked up
+// in have to hold exactly the people whose names have a word with their two characters, and the profiles that
+// the build worked out a second time from the rows of the results ("profiles" in the fixtures) have to come
+// out of the files. Data without profiles (built with --no-persons) is checked without this part.
+const personsMeta = meta.persons;
+const profileSamples = Array.isArray(fixtures.profiles) ? fixtures.profiles : [];
+let peopleChecked = 0;
+let profilesChecked = 0;
+if (personsMeta) {
+  const folder = join(dataDir, 'persons');
+  const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
+  const people = new Map();
+  const lists = new Map();          // the two characters of a list -> the ids in it
+  for (const name of names) {
+    const key = name.slice(0, -'.json'.length);
+    try {
+      const raw = readJson(join(folder, name));
+      if (key.startsWith('find-')) {
+        lists.set(key.slice(5), new Set(prepareFind(raw, key.slice(5)).map((row) => row.id)));
+      } else {
+        for (const [id, person] of prepareBucket(raw, key)) {
+          if (bucketOf(id) !== key) fail(`persons/${name} holds ${id}, which belongs in another file`);
+          people.set(id, person);
+        }
+      }
+    } catch (error) {
+      fail(`persons/${name} cannot be used: ${error.message}`);
+    }
+  }
+  if (people.size !== personsMeta.count || names.length !== personsMeta.files + personsMeta.lists || lists.size !== personsMeta.lists) {
+    fail(`meta.json announces ${personsMeta.count} profiles in ${personsMeta.files} files and ${personsMeta.lists} lists of names; `
+      + `there are ${people.size} profiles, ${names.length - lists.size} files and ${lists.size} lists`);
+  }
+  let wanted = 0;
+  let missing = 0;
+  let example = '';
+  for (const person of people.values()) {
+    for (const key of new Set(nameWords(person.name).map(wordKey))) {
+      wanted++;
+      if (!lists.get(key)?.has(person.id)) {
+        missing++;
+        example = example || `${person.id} (${person.name}) in find-${key}.json`;
+      }
+    }
+  }
+  const held = Array.from(lists.values()).reduce((sum, ids) => sum + ids.size, 0);
+  if (missing || held !== wanted) {
+    fail(`the lists of names hold ${held} entries and the names of the profiles call for ${wanted}; ${missing} are missing`
+      + (example ? `, for example ${example}` : ''));
+  }
+  peopleChecked = people.size;
+
+  const eventIds = meta.events.map((event) => event.id);
+  for (const sample of profileSamples) {
+    const label = `the profile of ${sample.id} on day ${sample.day}`;
+    const person = people.get(sample.id);
+    if (!person) {
+      fail(`${label}: the files have nobody with that id`);
+      continue;
+    }
+    const got = {};
+    for (const { event, single, average } of profileAt(person, sample.day, eventIds)) {
+      got[event] = [single ? single.value : 0, single ? single.day : 0, average ? average.value : 0, average ? average.day : 0];
+    }
+    const same = Object.keys(got).length === Object.keys(sample.bests).length
+      && Object.entries(sample.bests).every(([event, best]) => got[event] && got[event].join() === best.join());
+    if (!same) fail(`${label}: the bests should be ${JSON.stringify(sample.bests)}, js/person.js gives ${JSON.stringify(got)}`);
+    else if (competitionsBy(person, sample.day) !== sample.competitions) {
+      fail(`${label}: ${sample.competitions} competitions by then, js/person.js counts ${competitionsBy(person, sample.day)}`);
+    } else if (sample.country !== null && countryAt(person, sample.day) !== sample.country) {
+      fail(`${label}: the country should be ${sample.country}, js/person.js gives ${countryAt(person, sample.day)}`);
+    } else profilesChecked++;
+  }
+}
+
 // ───────────── the place of any result (the everyone files) ─────────────
 
 // The fixtures hold places ("places") and the days on which a result was overtaken ("crossings")
@@ -535,6 +619,10 @@ if (withCompetitions) {
 } else {
   console.log('This data has no competition files (meta.json does not announce any): nothing of them was checked'
     + (sheetSamples.length ? `, and the ${sheetSamples.length} reference psych sheets of the fixtures file were skipped` : ''));
+}
+if (personsMeta) {
+  console.log(`${peopleChecked} competitor profiles are well-formed and can be found by every word of their names; `
+    + `${profilesChecked} of ${profileSamples.length} reference profiles reproduced with js/person.js`);
 }
 if (placeSamples.length || crossingSamples.length) {
   console.log(`${placesChecked} of ${placeSamples.length} reference places and ${crossingsChecked} of ${crossingSamples.length} `

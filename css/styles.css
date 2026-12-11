@@ -222,50 +222,97 @@ h1 {
   opacity: 0.3;
 }
 
-/* The pages of the site: text links beside the title, on index.html and on psych.html. The page one is on is
-   plain ink without a line; the switch of the colours keeps its place at the right end. */
-.site-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-  margin: 0 auto 0 12px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.site-nav a {
+/* The top line of every page: the way back to the site this belongs to, and the switch of the colours. */
+.home-link {
   color: var(--ink-2);
-}
-
-.site-nav a[aria-current="page"] {
-  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
   text-decoration: none;
 }
 
+.masthead h1 {
+  margin-top: 10px;
+}
+
+/* The statistics of the site: one row between two hairlines, on every page. Each entry has its name and, under
+   it, what it shows; the page one is on is ink and stands on a heavy rule. A further statistic is one more
+   entry, and a row that gets too long for the screen can be pushed sideways. */
+.menu {
+  display: flex;
+  margin-top: 14px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  overflow-x: auto;
+}
+
+.menu-item {
+  flex: 0 1 250px;
+  min-width: max-content;
+  padding: 10px 20px 8px 0;
+  border-bottom: 3px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.menu-item + .menu-item {
+  padding-left: 20px;
+  border-left: 1px solid var(--rule);
+}
+
+.menu-name {
+  display: block;
+  font: 700 17px/1.2 var(--font-head);
+  font-stretch: 87.5%;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.menu-hint {
+  display: block;
+  margin-top: 1px;
+  font-size: 12.5px;
+}
+
+.menu-item[aria-current="page"] {
+  border-bottom-color: var(--ink);
+}
+
+.menu-item[aria-current="page"] .menu-name {
+  color: var(--ink);
+}
+
 @media (hover: hover) {
-  .site-nav a:hover {
+  .home-link:hover,
+  .menu-item:hover .menu-name {
     color: var(--ink);
+    text-decoration: underline;
   }
 }
 
-/* On a phone the title and the switch fill the row: the links take a line of their own under it. The title
-   keeps the room the switch leaves and breaks inside it on the narrowest screens, so that the switch stays
-   beside it. */
+/* On a phone the entries share the width and say their names only. */
 @media (max-width: 760px) {
-  .masthead-row {
-    flex-wrap: wrap;
-    row-gap: 0;
+  .menu-item {
+    flex: 1 0 auto;
+    padding: 9px 12px 7px 0;
   }
 
-  .masthead-row h1 {
-    flex: 1 1 0;
-    min-width: 0;
+  .menu-item + .menu-item {
+    padding-left: 12px;
   }
 
-  .site-nav {
-    order: 3;
-    width: 100%;
-    margin: 7px 0 0;
+  .menu-name {
+    font-size: 15px;
+  }
+
+  .menu-hint {
+    display: none;
+  }
+}
+
+@media print {
+  .home-link,
+  .menu {
+    display: none;
   }
 }
 
@@ -2136,7 +2183,6 @@ th[aria-sort="ascending"] .sort-button[aria-pressed="true"]::after {
 }
 
 @media print {
-  .site-nav,
   .controls,
   .field-date,
   .timeline-hint,

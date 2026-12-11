@@ -197,6 +197,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import psych_sheets     # noqa: E402 (it can only be found after the lines above)
+import person_profiles  # noqa: E402
 
 API_URL = "https://www.worldcubeassociation.org/api/v0/export/public"
 USER_AGENT = "cubing-time-machine-data-builder/2.0"
@@ -215,15 +216,17 @@ KINDS = ("single", "average")
 # The names this script uses in its cache folder. Nothing else is ever pruned from it.
 CACHED_EXPORT = re.compile(r"WCA_export_(\d{14}|latest)\.tsv\.zip(\.part)?", re.ASCII)
 # The files this script writes into the output folder: meta.json, manifest.json, <event>/<region>.json,
-# <event>/<region>.deep.json, <event>/records.json, <event>/everyone.<kind>.json, competitions/index.json
-# and competitions/<competition id>.json (for a moment also as <name>.tmp and <name>.old.tmp). Nothing
+# <event>/<region>.deep.json, <event>/records.json, <event>/everyone.<kind>.json, competitions/index.json,
+# competitions/<competition id>.json and the files of the competitor profiles in persons/ (see
+# scripts/person_profiles.py; all of them for a moment also as <name>.tmp and <name>.old.tmp). Nothing
 # else is ever written there, and nothing else is ever deleted there (except <event>.json, the layout
 # of the first version of this script). The folder "competitions" (psych_sheets.FOLDER) is not the
-# folder of an event: main() refuses an export that has an event of that name.
+# folder of an event, and neither is "persons": main() refuses an export that has an event of such a name.
 GENERATED_FILE = re.compile(r"(meta|manifest)\.json"
                             r"|(?!competitions/)[0-9a-z]+/([A-Z]{2}|[a-z0-9]+(-[a-z0-9]+)*)(\.deep)?\.json"
                             r"|(?!competitions/)[0-9a-z]+/everyone\.(single|average)\.json"
-                            r"|competitions/[0-9A-Za-z]+\.json")
+                            r"|competitions/[0-9A-Za-z]+\.json"
+                            r"|persons/([0-9]{4}[A-Z]{2}|find-[0-9a-z_]{2})\.json")
 LEGACY_FILE = re.compile(r"[0-9a-z]+\.json")
 # Waits between the attempts to replace or remove a file that is in use (see patiently).
 REPLACE_WAITS = (0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
@@ -2153,6 +2156,8 @@ def fixtures_payload(export: Export, reference: dict, attempts: dict, top_n: int
                "crossings": reference["crossings"]}
     if "sheets" in reference:
         payload["sheets"] = reference["sheets"]
+    if "profiles" in reference:
+        payload["profiles"] = reference["profiles"]
     return payload
 
 
@@ -2434,6 +2439,8 @@ def is_own_file(path: str, relative: str) -> bool:
         start = f'"event":"{name}",'
     elif event == psych_sheets.FOLDER:
         start = '"events":[' if name == psych_sheets.INDEX_NAME else f'"id":"{name}",'
+    elif event == person_profiles.FOLDER:
+        start = f'"persons":"{name}",'
     elif name.startswith("everyone."):
         start = f'"event":"{event}","kind":"{name[len("everyone."):]}",'
     else:
@@ -2613,6 +2620,9 @@ def read_previous_meta(path: str) -> dict | None:
                   for key in ("deep", "everyone") if isinstance(event.get(key), dict))
     if size["competitions"] is not None:
         further += size["competitions"] + 1
+    block = meta.get("persons")        # ... and the files of the competitor profiles
+    if isinstance(block, dict):
+        further += (count(block.get("files")) or 0) + (count(block.get("lists")) or 0)
     size["files"] = files - further if files is not None and files >= further else None
     size["regionLevels"] = levels if isinstance(levels, str) and levels in ("all", "continents", "world") else None
     size["maxTopN"] = count(meta.get("maxTopN"))
@@ -2797,6 +2807,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-everyone", action="store_true",
                         help="do not write the everyone files (every improvement of everybody's personal best, "
                              "without names: what the place of any result on any day is worked out from)")
+    parser.add_argument("--no-persons", action="store_true",
+                        help="do not write the files of the competitor profiles (everybody's personal bests "
+                             "through time and the lists a name is looked up in)")
     parser.add_argument("--no-competitions", action="store_true",
                         help="do not write the competition files (who took part in every competition, with the "
                              "bests and world ranks they had on the day before it began: the psych sheets of "
@@ -2853,6 +2866,9 @@ def main(argv: list[str] | None = None) -> int:
         export_day = export_dt.date().toordinal() - EPOCH_ORDINAL
         last_day = max(export_day, export.last_result_day)
         event_order = sorted(export.rows, key=lambda e: (export.events.get(e, {}).get("rank", 10 ** 6), e))
+        if person_profiles.FOLDER in export.rows:
+            raise SystemExit(f"The export has an event with the id '{person_profiles.FOLDER}'. That is the name of "
+                             "the folder of the competitor profiles; this script has to be changed first.")
         if psych_sheets.FOLDER in export.rows:
             raise SystemExit(f"The export has an event with the id '{psych_sheets.FOLDER}'. That is the name of the "
                              "folder of the competition files, so this script cannot build such an event. "
@@ -2998,6 +3014,16 @@ def main(argv: list[str] | None = None) -> int:
                 export, regions, kept, records, args.top, args.selftest, seed, last_day, deeper, args.deep, everyone,
                 countries, None if sheets is None else (sheets, competition_texts, index_text))
             problems += selftest_problems
+        # ---- the profile of every competitor ---------------------------------
+        profiles = None
+        if not args.no_persons:
+            log("Putting together the profiles of the competitors")
+            listed = {event_id for event_id, _kind, _region in kept}
+            profiles = person_profiles.Profiles(export, [event_id for event_id in event_order if event_id in listed],
+                                                SCHEMA_VERSION)
+            problems += profiles.problems
+            if reference is not None:
+                reference["profiles"] = profiles.samples(seed, last_day)
         report(problems)
         if problems and not args.allow_mismatch:
             log("Nothing was written because a check failed (use --allow-mismatch to write anyway).")
@@ -3029,7 +3055,8 @@ def main(argv: list[str] | None = None) -> int:
         # ---- write ------------------------------------------------------
         # Everything goes to temporary files first (see OutputFiles); they are swapped in further down.
         before = previous_files(args.out)
-        sizes = {name: [0, 0] for name in ("standard", "deeper", "records", "everyone", "competitions")}  # [files, bytes]
+        sizes = {name: [0, 0] for name in ("standard", "deeper", "records", "everyone", "competitions",
+                                           "persons")}                                    # [files, bytes]
 
         def count(name: str, file_bytes: int) -> int:
             sizes[name][0] += 1
@@ -3100,6 +3127,9 @@ def main(argv: list[str] | None = None) -> int:
                 count("competitions", files.add_text(f"{psych_sheets.FOLDER}/{comp_id}.json", text))
             count("competitions", files.add_text(f"{psych_sheets.FOLDER}/{psych_sheets.INDEX_NAME}.json", index_text))
             del competition_texts
+        if profiles is not None:
+            for name, text in profiles.files():
+                count("persons", files.add_text(f"{person_profiles.FOLDER}/{name}.json", text))
 
         # continent key -> name
         continents = {key: name for key, name in sorted(regions.continents.values())
@@ -3139,6 +3169,10 @@ def main(argv: list[str] | None = None) -> int:
             # the files take together with their index.
             meta["competitions"] = {"count": sheets.count, "entries": sheets.entries, "people": sheets.people,
                                     "bytes": sizes["competitions"][1]}
+        if profiles is not None:
+            # Only there in a build with competitor profiles: how many people have one, in how many files,
+            # how many lists there are to look a name up in, and what all of that takes.
+            meta["persons"] = {**profiles.summary(), "bytes": sizes["persons"][1]}
         total_bytes = sum(taken for _files, taken in sizes.values()) + files.add("meta.json", meta)
         # manifest.json: the files of this build and, under "obsolete", those of earlier builds that it
         # no longer has. They are deleted once the new files are in place, and then the list goes too.
@@ -3184,7 +3218,8 @@ def main(argv: list[str] | None = None) -> int:
         f"dates {iso_day(meta['firstDay'])} .. {iso_day(last_day)}")
     notes = {"standard": f"standard files (top {args.top})", "deeper": f"deeper files (top {args.deep})",
              "records": "records files", "everyone": "everyone files",
-             "competitions": "competition files, their index among them"}
+             "competitions": "competition files, their index among them",
+             "persons": "files of the competitor profiles, the lists for looking up a name among them"}
     for name, (number, taken) in sizes.items():
         if number:
             log(f"  {notes[name]}: {number:,} with {taken / 1e6:.1f} MB")

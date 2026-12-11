@@ -1,0 +1,51 @@
+/* Cubing Time Machine – competitor profiles (person.html). The page shares its frame, its search and the look
+   of its table with the psych sheets (css/psych.css); only what is its own stands here. */
+
+/* The day the profile looks back from: a field with its shortcuts, between the head and the table. */
+.person-date {
+  margin: 14px 0 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+/* A match of the search has four parts, as a competition has on the psych sheets: here the WCA id is the third. */
+.person .finder-option {
+  cursor: pointer;
+}
+
+.profile-table .profile-event {
+  white-space: nowrap;
+}
+
+.profile-event .cubing-icon {
+  display: inline-block;
+  width: 1.5em;
+  margin-right: 6px;
+  font-size: 17px;
+  vertical-align: -3px;
+}
+
+/* Under a result: the day it counts from. */
+.profile-table .since {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.profile-table .col-wr a {
+  color: inherit;
+}
+
+@media print {
+  .person-date {
+    display: none;
+  }
+}
