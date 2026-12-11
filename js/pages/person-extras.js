@@ -1,21 +1,24 @@
 // Cubing Time Machine – the further sections of a profile (person.html): the records somebody set and held,
-// the barriers they broke, and their sum of ranks. js/pages/person.js draws the profile and calls these; each of
-// them returns markup and touches nothing on the page itself.
+// the barriers they broke, their sum of ranks, and their competitions round by round. js/pages/person.js draws
+// the profile and calls these; each of them returns markup and touches nothing on the page itself.
 //
-// `ctx` is what person.js hands over: { meta, version, eventsById, load(url, prepare), getEveryone(event, kind) }.
+// `ctx` is what person.js hands over:
+//   { meta, version, eventsById, load(url, prepare), getEveryone(event, kind), eventHtml(event id) }.
 // `regions` are the keys of the regions the person belongs to on the chosen day: ['world', continent, country]
 // ('' where the data has none).
 
 import { number, plural, nth } from '../core/text.js';
 import { formatResult } from '../core/format.js';
-import { formatMedium } from '../core/dates.js';
+import { formatMedium, formatRange } from '../core/dates.js';
 import { prepareFile, countThrough } from '../core/engine.js';
 import { recordsAt, regionKeysOfCountry } from '../core/stats.js';
 import { membersOf, crossingDays } from '../core/lookup.js';
 import { collectionOf, recordsBeaten, daysHeld, barriersOf, activeEvents, bestsOf, sumOfRanks, numberOf } from '../core/statlib.js';
+import { visitsBy, eventsIn, podiumsOf } from '../core/history.js';
 import { esc } from '../ui/site.js';
 
 const BARRIERS = 8;           // the newest barriers of an event that are listed
+const VISITS = 10;            // the newest competitions that are listed before "Show all" is pressed
 
 /** The name a region goes by: "World", a continent, or a country. */
 function regionLabel(meta, key) {
@@ -133,4 +136,78 @@ export async function sumOfRanksHtml(ctx, person, day, regions, progress) {
   return '<div class="table-wrap"><table class="data-table sheet-table stat-table"><thead><tr><th scope="col" class="col-name">Sum of ranks</th>'
     + wanted.map((region) => `<th scope="col" class="col-num">${esc(regionLabel(meta, region))}</th>`).join('') + '</tr></thead>'
     + `<tbody>${rows}</tbody></table></div>`;
+}
+
+// ───────────────────────── results by competition ─────────────────────────
+
+/** The tag of a record next to a result, as the rankings have it. */
+function recordTag(marker) {
+  if (!marker) return '';
+  const words = marker === 'WR' ? 'World record' : marker === 'NR' ? 'National record' : 'Continental record';
+  return ` <span class="tag ${marker === 'WR' ? 'tag-wr' : marker === 'NR' ? 'tag-nr' : 'tag-cr'}" title="${words} at the time">${esc(marker)}</span>`;
+}
+
+/** One result of a round: bold where it was a personal best, with the record it was. DNF and DNS are spelled out. */
+function resultCell(value, format, kind, best, record) {
+  const text = esc(formatResult(value, format, kind));
+  return `<td class="col-num">${best ? `<strong title="A personal best at the time">${text}</strong>` : text}${recordTag(record)}</td>`;
+}
+
+/** One competition: a line that names it, then its rounds - of one event, or of all of them. */
+function visitHtml(ctx, visit, event) {
+  const { competition } = visit;
+  const where = [competition.city, competition.countryName].filter(Boolean).join(', ');
+  let html = `<tbody><tr class="past-comp"><th colspan="5" scope="rowgroup"><a href="psych.html?comp=${encodeURIComponent(competition.id)}">${esc(competition.name)}</a>`
+    + ` <span class="quiet">· ${esc(formatRange(competition.start, competition.end))}${where ? ` · ${esc(where)}` : ''}</span></th></tr>`;
+  const rounds = event ? visit.rounds.filter((round) => round.event === event) : visit.rounds;
+  for (let from = 0, to = 0; from < rounds.length; from = to) {
+    while (to < rounds.length && rounds[to].event === rounds[from].event) to++;
+    const { format } = ctx.eventsById.get(rounds[from].event);
+    // The data has the rounds of an event as they were held; here the last one stands on top, as on a WCA profile.
+    for (let at = to - 1; at >= from; at--) {
+      const round = rounds[at];
+      html += `<tr><td class="col-name profile-event">${at === to - 1 ? ctx.eventHtml(round.event) : ''}</td><td>${esc(round.name)}</td>`
+        + `<td class="col-num">${round.place ? number(round.place) : ''}</td>`
+        + resultCell(round.best, format, 'single', round.singlePb, round.singleRecord)
+        + resultCell(round.average, format, 'average', round.averagePb, round.averageRecord) + '</tr>';
+    }
+  }
+  return `${html}</tbody>`;
+}
+
+/**
+ * The competitions of somebody by the end of a day, the newest first, with every round they had there.
+ * `visits` is their career as careerOf (js/core/history.js) gives it. `view` says what of it is wanted:
+ *   { event, all }   one event id, or '' for every event; all the competitions, or only the newest few
+ * Returns the parts for person.js to put in place:
+ *   { events, lead, body, total, left }
+ *     events        what there is to choose from: [event id, name] of every event the person had a round in by then
+ *     lead          a sentence on top: how many competitions, how many podiums
+ *     body          the table
+ *     total, left   how many competitions the view has, and how many of them the table leaves out
+ */
+export function pastParts(ctx, visits, day, view) {
+  const { meta, eventsById } = ctx;
+  const by = visitsBy(visits, day);
+  const events = eventsIn(by, meta.events.map((event) => event.id)).map((id) => [id, eventsById.get(id).name]);
+  const event = events.some(([id]) => id === view.event) ? view.event : '';
+  const mine = event ? by.filter((visit) => visit.rounds.some((round) => round.event === event)) : by;
+  const shown = (view.all ? mine : mine.slice(-VISITS)).slice().reverse();
+  const [first, second, third] = podiumsOf(by, event);
+
+  let lead = `<strong>${plural(mine.length, 'competition')}</strong>${event ? ` with ${esc(eventsById.get(event).name)}` : ''} by ${esc(formatMedium(day))}.`;
+  if (first + second + third > 0) {
+    lead += ` On the podium of a final <strong>${plural(first + second + third, 'time')}</strong>: `
+      + `${number(first)} first, ${number(second)} second and ${number(third)} third places.`;
+  }
+  if (shown.length < mine.length) lead += ` The newest ${number(shown.length)} are listed.`;
+
+  const body = shown.length === 0 ? '' : '<div class="table-wrap"><table class="data-table sheet-table stat-table past-table">'
+    + '<thead><tr><th scope="col" class="col-name">Event</th><th scope="col">Round</th><th scope="col" class="col-num">Place</th>'
+    + '<th scope="col" class="col-num">Single</th><th scope="col" class="col-num">Average</th></tr></thead>'
+    + shown.map((visit) => visitHtml(ctx, visit, event)).join('') + '</table></div>'
+    + '<p class="key"><span class="key-item"><strong>Bold</strong>: a personal best at the time</span>'
+    + '<span class="key-item">WR, NR and the like: a record at the time</span>'
+    + '<span class="key-item">The name of a competition leads to its psych sheet</span></p>';
+  return { events, lead: `<p>${lead}</p>`, body, total: mine.length, left: mine.length - shown.length };
 }

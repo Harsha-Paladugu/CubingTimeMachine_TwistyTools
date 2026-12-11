@@ -38,7 +38,7 @@ jobs:
     name: Build the data and the site
     runs-on: ubuntu-latest
     # Only there to end a run that hangs: the tests, the build with its checks
-    # and the upload of some 29,000 files have to fit in with room to spare.
+    # and the upload of some 36,000 files have to fit in with room to spare.
     timeout-minutes: 45
     permissions:
       contents: read
@@ -102,15 +102,16 @@ jobs:
       #     part and the bests and world ranks they had before it began - the
       #     psych sheets of the time;
       #   - the competitor profiles: everybody's personal bests through time,
-      #     and the lists a name is looked up in.
+      #     the lists a name is looked up in, and what everybody did at their
+      #     competitions round by round.
       # Before anything is written, the outcome is compared with the WCA's own
       # ranking tables (the lists of both sizes, and the best and the ranks of
       # every single person) and with a brute-force pass over random days and
       # regions, other ones every day: 60 rankings and the records of 5 days,
       # 12 rankings of a larger size, the places of 210 results, the days on
-      # which 60 results were beaten, 20 psych sheets and the profiles of 24
-      # people on three days each.
-      # The data comes to about 29,000 files and 630 MB. A GitHub Pages site
+      # which 60 results were beaten, 20 psych sheets, the profiles of 24
+      # people on three days each and every round of 16 people.
+      # The data comes to about 36,000 files and 755 MB. A GitHub Pages site
       # may be 1 GB at most; from 800 MB on the log of this step warns that it
       # is getting close (the options --deep, --no-everyone, --no-competitions
       # and --no-persons make the data smaller).

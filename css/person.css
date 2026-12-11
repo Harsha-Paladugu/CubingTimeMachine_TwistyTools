@@ -63,8 +63,38 @@
 /* The further sections of a profile stand apart from each other. */
 #honours,
 #career,
-#allround {
+#allround,
+#past {
   margin-top: 26px;
+}
+
+/* Results by competition: one block per competition - a line that names it, then its rounds. */
+.past-table .past-comp th {
+  padding-top: 16px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.past-table tbody:first-of-type .past-comp th {
+  padding-top: 8px;
+}
+
+.past-table .past-comp .quiet {
+  font-weight: 400;
+}
+
+.past-more {
+  margin-top: 10px;
+}
+
+/* On a narrow screen the tag of a record goes under its result, so that the single and the average of a round
+   both stay in sight. */
+@media (max-width: 600px) {
+  .past-table td .tag {
+    display: block;
+    width: max-content;
+    margin: 1px 0 2px auto;
+  }
 }
 
 /* The table of a WCA profile: NR, CR and WR on both sides of the two results, at every width. A place that is

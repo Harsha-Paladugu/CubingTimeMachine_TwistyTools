@@ -4,6 +4,6 @@
   "description": "Historical WCA rankings, psych sheets of past competitions and competitor profiles for any date, as a static site",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/unit.test.mjs tests/input.test.mjs tests/lists.test.mjs tests/lookup.test.mjs tests/person.test.mjs tests/statlib.test.mjs tests/site.test.mjs tests/psych.test.mjs tests/psych-view.test.mjs"
+    "test": "node --test tests/unit.test.mjs tests/input.test.mjs tests/lists.test.mjs tests/lookup.test.mjs tests/person.test.mjs tests/history.test.mjs tests/statlib.test.mjs tests/site.test.mjs tests/psych.test.mjs tests/psych-view.test.mjs"
   }
 }

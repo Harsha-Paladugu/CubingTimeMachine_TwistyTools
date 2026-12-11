@@ -3,6 +3,7 @@
 // as they stood on any day, with the place each of them had in the country, the continent and the world.
 //   js/core/person.js   reads the files of the profiles and answers what a profile shows
 //   js/core/lookup.js   the place of a result on a day, from the everyone file of its event
+//   js/core/history.js  what somebody did at their competitions, round by round
 //   this file      wires both to the document, the network and the history of the browser
 
 import { number, plural, splitName } from '../core/text.js';
@@ -11,7 +12,9 @@ import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from '../core
 import { prepareEveryone, membersOf, placeOf, crossingDays } from '../core/lookup.js';
 import { countThrough } from '../core/engine.js';
 import { drawChart } from '../ui/plot.js';
-import { recordsHtml, barriersHtml, sumOfRanksHtml } from './person-extras.js';
+import { prepareIndex } from '../core/psych.js';
+import { historyUrl, prepareHistory, roundsOf, careerOf } from '../core/history.js';
+import { recordsHtml, barriersHtml, sumOfRanksHtml, pastParts } from './person-extras.js';
 import {
   WCA_ID, bucketOf, bucketUrl, findUrl, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind,
   countryAt, competitionsBy, profileAt,
@@ -66,6 +69,13 @@ const dom = {
   allroundGo: $('allround-go'),
   allroundNote: $('allround-note'),
   allroundBody: $('allround-body'),
+  past: $('past'),
+  pastEvent: $('past-event'),
+  pastNote: $('past-note'),
+  pastLead: $('past-lead'),
+  pastBody: $('past-body'),
+  pastMoreLine: $('past-more-line'),
+  pastMore: $('past-more'),
   status: $('status'),
   about: document.querySelector('.about'),
   dataNote: $('data-note'),
@@ -100,6 +110,8 @@ const getBucket = (key) => load(bucketUrl(key, version), (raw) => prepareBucket(
 const getFind = (key) => load(findUrl(key, version), (raw) => prepareFind(raw, key));
 const getEveryone = (event, kind) => load(`data/${event}/everyone.${kind}.json?v=${version}`,
   (raw) => ({ everyone: prepareEveryone(raw), members: new Map() }));
+const getRounds = (key) => load(historyUrl(key, version), (raw) => prepareHistory(raw, key));
+const getCompetitions = () => load(`data/competitions/index.json?v=${version}`, prepareIndex);
 
 // ───────────────────────── address ─────────────────────────
 
@@ -294,6 +306,7 @@ function draw(token) {
     dom.career.hidden = true;
     dom.honours.hidden = true;
     dom.allround.hidden = true;
+    dom.past.hidden = true;
     return;
   }
 
@@ -331,12 +344,13 @@ function draw(token) {
   fillRanks(jobs, token, day, [['nr', countryKey], ['cr', continentKey], ['wr', 'world']]);
   showCareer(person);
   showHonours(person, day, token, ['world', continentKey, countryKey]);
+  showPast(person, token);
 }
 
 // ───────────────────────── records and sum of ranks ─────────────────────────
 
 // What js/pages/person-extras.js needs of this page.
-const extras = () => ({ meta, version, eventsById, load, getEveryone });
+const extras = () => ({ meta, version, eventsById, load, getEveryone, eventHtml });
 let regionsShown = ['world', '', ''];     // the regions of the person on the day on screen
 
 /** The records of the person by that day (they arrive a moment later), and the offer to work out the sum of ranks. */
@@ -433,6 +447,56 @@ async function showCareer(person) {
   dom.careerBarriers.innerHTML = barriersHtml(extras(), file, person, event, kind);
 }
 
+// ───────────────────────── results by competition ─────────────────────────
+
+// The career on the page: whose it is, their competitions (null until they are loaded), and what of them is shown.
+const past = { id: '', visits: null, event: '', all: false };
+
+function drawPast() {
+  const parts = pastParts(extras(), past.visits, dayNow(), past);
+  dom.pastNote.textContent = '';
+  dom.pastEvent.innerHTML = '<option value="">All events</option>'
+    + parts.events.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
+  dom.pastEvent.value = parts.events.some(([id]) => id === past.event) ? past.event : '';
+  dom.pastLead.innerHTML = parts.lead;
+  dom.pastBody.innerHTML = parts.body;
+  dom.pastMoreLine.hidden = parts.left === 0;
+  dom.pastMore.textContent = `Show all ${plural(parts.total, 'competition')}`;
+}
+
+/** The competitions under the profile, round by round: loaded once for a person, drawn again for every day. */
+async function showPast(person, token) {
+  // Only where the data has these files, and the list of competitions that they name their competitions by.
+  const there = Boolean(meta.history && meta.history.files > 0 && meta.competitions);
+  dom.past.hidden = !there;
+  if (!there) return;
+  if (past.id !== person.id) Object.assign(past, { id: person.id, visits: null, event: '', all: false });
+  if (past.visits) {
+    drawPast();
+    return;
+  }
+  dom.pastNote.textContent = 'Loading the competitions…';
+  dom.pastEvent.innerHTML = '<option value="">All events</option>';
+  dom.pastLead.innerHTML = '';
+  dom.pastBody.innerHTML = '';
+  dom.pastMoreLine.hidden = true;
+  let visits = null;
+  let stale = false;            // the two files are of different builds: the data was updated in between
+  try {
+    const [file, index] = await Promise.all([getRounds(bucketOf(person.id)), getCompetitions()]);
+    stale = file.competitions !== index.count;
+    if (!stale) visits = careerOf(roundsOf(file.people.get(person.id) || '', meta.history), index.competitions);
+  } catch { /* said below */ }
+  if (token !== renderToken) return;
+  if (!visits) {
+    dom.pastNote.textContent = stale ? 'The data was updated a moment ago. Reload the page to see the competitions.'
+      : 'The competitions could not be loaded.';
+    return;
+  }
+  past.visits = visits;
+  drawPast();
+}
+
 async function render() {
   const token = ++renderToken;
   const chosen = state.id !== '';
@@ -465,6 +529,7 @@ async function render() {
   dom.career.hidden = true;
   dom.honours.hidden = true;
   dom.allround.hidden = true;
+  dom.past.hidden = true;
   dom.links.hidden = true;
   dom.dateField.hidden = true;
   dom.place.hidden = true;
@@ -543,6 +608,14 @@ function wire() {
 
   for (const select of [dom.careerEvent, dom.careerKind]) select.addEventListener('change', () => shown && showCareer(shown));
   dom.allroundGo.addEventListener('click', () => shown && workOutSumOfRanks());
+  dom.pastEvent.addEventListener('change', () => {
+    Object.assign(past, { event: dom.pastEvent.value, all: false });
+    if (past.visits) drawPast();
+  });
+  dom.pastMore.addEventListener('click', () => {
+    past.all = true;
+    if (past.visits) drawPast();
+  });
 
   window.addEventListener('popstate', () => {
     readAddress();

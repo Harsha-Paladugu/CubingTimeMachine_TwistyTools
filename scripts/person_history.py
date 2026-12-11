@@ -1,0 +1,335 @@
+"""What every competitor did, round by round: the list of competitions on a profile is made of these files.
+scripts/build_data.py calls this, js/core/history.js reads what it writes.
+
+  persons/<the first six characters of a WCA id>.history.json        e.g. persons/2009ZE.history.json
+      {"schema":2,"persons":"2009ZE.history","competitions":18398,"ids":[WCA id, ...],"rows":[text, ...]}
+      rows[i] is what ids[i] did. The ids are those of persons/2009ZE.json, in its order.
+      "competitions" is how many competitions competitions/index.json of the same build lists: a text
+      names a competition by its position there, so it can only be read together with that very list.
+
+  meta.json, under "history"
+      {"events":[event id, ...],"rounds":[[round type id, name, final], ...],"markers":["", "WR", ...],
+       "files":...,"people":...,"results":...,"bytes":...}
+      What the numbers of a text stand for: the events in the order of the site, the round types in the
+      order in which they follow each other at a competition (round_types.rank; `final` is 1 for a
+      round that the medals are won in) and the markers of a record as the WCA spells them. "results"
+      counts the rounds that all the texts list together.
+
+A text is a row of whole numbers, written with the 64 characters of ALPHABET: five bits to a character,
+the lowest five first, and every character of a number but its last has 32 added. A number below 32
+takes one character and one below 1,024 two - most places and many results are that small, which keeps
+these files at about half the size the same numbers have as a JSON list. The numbers are, competition
+after competition in the order of the index:
+      the position of the competition in the index, less the position of the one before it (the first: less 0)
+      how many rounds follow
+      for every round - the events in the order of the site, the rounds of an event as they were held:
+          event * 32 + round * 2 + marked     `event` and `round` are positions in "events" and "rounds"
+          the place                           results.pos; 0 where the export has none
+          the best single + 2                 so DNS (-2) is 0, DNF (-1) is 1 and "no result" (0) is 2
+          the average + 2                     in the same way
+          only where `marked` is 1: the marker of the single and the marker of the average, as
+          positions in "markers" (0: none)
+
+Listed are all rounds - those without a successful result too - of the competitions that somebody has a
+successful result at. These are the competitions their profile counts (scripts/person_profiles.py), so
+the two always agree. A competition without a line in the index (see scripts/psych_sheets.py) is left
+out, and so is a round of an event that the site does not have.
+
+Now and then the export has a round under the id of another one - the first round of an event as a second
+final, say - so that somebody has the same round of an event twice at a competition. Both are listed, in
+the order of the export, and the log of the build says so.
+"""
+from __future__ import annotations
+
+import array
+import json
+import random
+
+ENDING = ".history"         # persons/2009ZE.history.json
+ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+ROUND_ROOM = 16             # the round types a text has room for (the export knows eleven)
+EVENT_ROOM = 256            # ... and the events
+SHIFT = 20                  # a person and a competition in one number: room for a million competitions
+OFFSET = 2                  # what is added to a result, so that DNS (-2), the smallest there is, becomes 0
+LIMIT = 2 ** 31 - 1         # a place has to fit into 32 bits
+TABLE = 1 << 15             # the numbers whose characters are looked up rather than worked out
+
+
+def pack(number: int) -> str:
+    """One number as its characters (see the top of this module)."""
+    text = ""
+    while number >= 32:
+        text += ALPHABET[32 | number & 31]
+        number >>= 5
+    return text + ALPHABET[number]
+
+
+def unpack(text: str) -> list:
+    """The numbers of a text: what unpack() of js/core/history.js does, for the tests."""
+    numbers, number, shift = [], 0, 0
+    for letter in text:
+        value = ALPHABET.index(letter)
+        number |= (value & 31) << shift
+        if value & 32:
+            shift += 5
+        else:
+            numbers.append(number)
+            number, shift = 0, 0
+    if shift:
+        raise ValueError("the text ends in the middle of a number")
+    return numbers
+
+
+PACKED = [pack(number) for number in range(TABLE)]
+
+
+class Rounds:
+    """Every row of the results table at a competition with a usable date, successful or not, as columns.
+
+    build_data.py hands every row to add() while it reads the table; History makes the files of them.
+    """
+
+    def __init__(self, comp_index: dict) -> None:
+        """`comp_index` gives the number of a competition in the lists of the export by its id."""
+        self.person = array.array("i")      # a position in person_ids
+        self.comp = array.array("i")        # the number of the competition
+        self.event = array.array("h")       # a position in event_ids
+        self.round = array.array("b")       # a position in round_ids
+        self.place = array.array("i")       # results.pos; 0 where it is missing or not positive
+        self.best = array.array("q")        # the best single of the round: -1 DNF, -2 DNS, 0 none
+        self.average = array.array("q")     # the average of the round, in the same way
+        self.marked = {}                    # row -> (marker of the single, of the average): positions in markers
+        self.person_ids, self.event_ids, self.round_ids, self.markers = [], [], [], [""]
+        self.add = self._adder(comp_index)
+
+    def __len__(self) -> int:
+        return len(self.person)
+
+    def _adder(self, comp_index: dict):
+        """The function that takes one row. It is called seven million times, so everything it needs is at hand."""
+        persons, events, rounds, markers = {}, {}, {}, {"": 0, "NULL": 0}
+        person_ids, event_ids, round_ids, marker_list = self.person_ids, self.event_ids, self.round_ids, self.markers
+        person_column, marked = self.person, self.marked
+        add_person, add_comp, add_event = self.person.append, self.comp.append, self.event.append
+        add_round, add_place = self.round.append, self.place.append
+        add_best, add_average = self.best.append, self.average.append
+        current = None          # the id of the competition of the row before
+        comp = None             # ... and its number: None for one that cannot be dated
+
+        def add(comp_id: str, event_id: str, person_id: str, round_id: str, pos: str, best: int, average: int,
+                single_marker: str, average_marker: str) -> None:
+            """One row of the results table: the two results as numbers, the other cells as the export has them."""
+            nonlocal current, comp
+            if comp_id != current:
+                current = comp_id
+                comp = comp_index.get(comp_id)
+            if comp is None:
+                return
+            person = persons.get(person_id)
+            if person is None:
+                person = persons[person_id] = len(person_ids)
+                person_ids.append(person_id)
+            event = events.get(event_id)
+            if event is None:
+                event = events[event_id] = len(event_ids)
+                event_ids.append(event_id)
+            round_number = rounds.get(round_id)
+            if round_number is None:
+                round_number = rounds[round_id] = len(round_ids)
+                round_ids.append(round_id)
+            single = markers.get(single_marker)
+            if single is None:
+                single = markers[single_marker] = len(marker_list)
+                marker_list.append(single_marker)
+            mean = markers.get(average_marker)
+            if mean is None:
+                mean = markers[average_marker] = len(marker_list)
+                marker_list.append(average_marker)
+            if single or mean:
+                marked[len(person_column)] = (single, mean)
+            try:
+                place = int(pos)
+            except ValueError:          # NULL or an empty cell
+                place = 0
+            add_person(person)
+            add_comp(comp)
+            add_event(event)
+            add_round(round_number)
+            add_place(place if 0 < place <= LIMIT else 0)
+            add_best(best)
+            add_average(average)
+
+        return add
+
+
+class History:
+    """What everybody with a profile did, competition by competition, ready to be written."""
+
+    def __init__(self, rounds: Rounds, buckets: dict, event_ids: list, competitions: list, comp_ids: list,
+                 round_types: dict, schema: int) -> None:
+        """`buckets` holds the WCA ids of every file of profiles ({the first six characters: ids}),
+        `event_ids` the events of the site in its order, `competitions` the competitions of the index in
+        its order - as their numbers in the lists of the export, of which `comp_ids` is the one of the
+        ids - and `round_types` what the export says about a round type: {id: (rank, name, final)}.
+        """
+        self.source = rounds
+        self.buckets = {key: sorted(ids) for key, ids in buckets.items()}
+        self.schema = schema
+        self.problems = []
+        self.notes = []             # what is odd about the export, but no reason not to write the files
+        self.events = list(event_ids)
+        self.comp_ids = comp_ids
+        self.position = {comp: place for place, comp in enumerate(competitions)}
+        self.rounds = [[round_id, name, final] for round_id, (_rank, name, final)
+                       in sorted(round_types.items(), key=lambda item: (item[1][0], item[0]))]
+        self.markers = list(rounds.markers)
+        self.texts = {}             # WCA id -> text, for everybody with at least one round
+        self.results = 0            # the rounds that the texts list
+        if len(self.rounds) > ROUND_ROOM or len(self.events) > EVENT_ROOM:
+            self.problems.append(f"the export has {len(self.rounds)} round types and the site {len(self.events)} events; "
+                                 f"the files of the competitors' rounds have room for {ROUND_ROOM} and {EVENT_ROOM}")
+            return
+
+        self.event_of = [self.events.index(event_id) if event_id in self.events else -1 for event_id in rounds.event_ids]
+        known = {round_id: number for number, (round_id, _name, _final) in enumerate(self.rounds)}
+        self.round_of = [known.get(round_id, -1) for round_id in rounds.round_ids]
+        with_profile = {wca_id for ids in self.buckets.values() for wca_id in ids}
+        self.listed = [wca_id in with_profile for wca_id in rounds.person_ids]
+        self._pack()
+
+    def _pack(self) -> None:
+        """Put the rounds in order and write everybody's text."""
+        rounds, position = self.source, self.position
+        listed, event_of, round_of = self.listed, self.event_of, self.round_of
+        # Row -> what the rows are ordered by: person, competition (as its position in the index), event
+        # and round in one number. -1 for a row that is not listed.
+        keys = array.array("q", [-1]) * len(rounds)
+        counted = set()         # person << SHIFT | position: somebody has a successful result there
+        strange = {}            # round type that is missing from the round_types table -> rows
+        row = -1
+        for person, comp, event, round_number, best, average in zip(rounds.person, rounds.comp, rounds.event,
+                                                                    rounds.round, rounds.best, rounds.average):
+            row += 1
+            if not listed[person]:
+                continue
+            site = event_of[event]
+            where = position.get(comp)
+            if site < 0 or where is None:
+                continue
+            number = round_of[round_number]
+            if number < 0:
+                strange[rounds.round_ids[round_number]] = strange.get(rounds.round_ids[round_number], 0) + 1
+                continue
+            pair = person << SHIFT | where
+            if best > 0 or average > 0:
+                counted.add(pair)
+            keys[row] = (pair << 8 | site) << 4 | number
+        if strange:
+            self.problems.append(f"{sum(strange.values()):,} round(s) of a round type that is missing from the round_types "
+                                 f"table, e.g. {sorted(strange)[:5]}: the list of somebody's competitions cannot say "
+                                 "which round it was and leaves them out")
+        chosen = [row for row, key in enumerate(keys) if key >= 0 and key >> 12 in counted]
+        del counted
+        chosen.sort(key=keys.__getitem__)
+        self.results = len(chosen)
+
+        ids, texts, mask = rounds.person_ids, self.texts, (1 << SHIFT) - 1
+        places, bests, averages, marked = rounds.place, rounds.best, rounds.average, rounds.marked
+        packed, table = PACKED, TABLE
+        odd = 0                 # results below -2: there is no such thing
+        doubled, last = [], -1  # rows that are the same round of somebody as the row before them
+        current, parts, before = -1, [], 0
+        start, total = 0, len(chosen)
+        while start < total:
+            pair = keys[chosen[start]] >> 12
+            stop = start + 1
+            while stop < total and keys[chosen[stop]] >> 12 == pair:
+                stop += 1
+            person, where = pair >> SHIFT, pair & mask
+            if person != current:
+                if current >= 0:
+                    texts[ids[current]] = "".join(parts)
+                current, parts, before = person, [], 0
+            parts.append(packed[where - before] if where - before < table else pack(where - before))
+            parts.append(packed[stop - start] if stop - start < table else pack(stop - start))
+            before = where
+            for row in chosen[start:stop]:
+                key = keys[row]
+                if key == last:
+                    doubled.append(row)
+                last = key
+                tags = marked.get(row)
+                parts.append(packed[(key >> 4 & 255) * 32 + (key & 15) * 2 + (tags is not None)])
+                place = places[row]
+                parts.append(packed[place] if place < table else pack(place))
+                for value in (bests[row], averages[row]):
+                    if value < -OFFSET:
+                        odd += 1
+                        value = 0
+                    value += OFFSET
+                    parts.append(packed[value] if value < table else pack(value))
+                if tags is not None:
+                    parts.append(packed[tags[0]])
+                    parts.append(packed[tags[1]])
+            start = stop
+        if current >= 0:
+            texts[ids[current]] = "".join(parts)
+        if odd:
+            self.problems.append(f"{odd:,} result(s) below -2 (DNS), which stands for nothing: the list of somebody's "
+                                 "competitions would show them as rounds without a result")
+        if doubled:
+            row = doubled[0]
+            self.notes.append(f"{len(doubled):,} time(s) somebody has the same round of an event twice at a competition, "
+                              f"e.g. {ids[rounds.person[row]]} at {self.comp_ids[rounds.comp[row]]} "
+                              f"({rounds.event_ids[rounds.event[row]]}, round type {rounds.round_ids[rounds.round[row]]}). "
+                              "The list of their competitions has both")
+
+    def files(self):
+        """(name, text) of every file; the name is what stands between "persons/" and ".json"."""
+        for key in sorted(self.buckets):
+            ids = self.buckets[key]
+            rows = ",".join(f'"{self.texts.get(wca_id, "")}"' for wca_id in ids)
+            yield key + ENDING, (f'{{"schema":{self.schema},"persons":"{key}{ENDING}","competitions":{len(self.position)},'
+                                 f'"ids":{json.dumps(ids, separators=(",", ":"))},"rows":[{rows}]}}')
+
+    def summary(self) -> dict:
+        """What meta.json says under "history" (the size of the files is added by the caller)."""
+        return {"events": self.events, "rounds": self.rounds, "markers": self.markers,
+                "files": len(self.buckets), "people": len(self.texts), "results": self.results}
+
+    def samples(self, seed: int, count: int = 16) -> list:
+        """The rounds of some people, worked out a second time straight from the rows: for tests/check_engine.mjs.
+
+        `count` people picked at random; an entry is {"id": WCA id, "rounds": [...]} with every round as
+          [competition id, event id, round type id, place, best single, average, marker of the single, of the average]
+        and the rounds in ascending order of these lists.
+        """
+        rounds = self.source
+        if rounds is None or not self.texts:
+            return []
+        rng = random.Random(seed)
+        pool = [person for person, wca_id in enumerate(rounds.person_ids) if wca_id in self.texts]
+        chosen = set(rng.sample(pool, min(count, len(pool))))
+        mine = {person: [] for person in chosen}
+        for row, person in enumerate(rounds.person):
+            if person in mine:
+                mine[person].append(row)
+        samples = []
+        for person in sorted(chosen, key=rounds.person_ids.__getitem__):
+            rows = [row for row in mine[person]
+                    if self.event_of[rounds.event[row]] >= 0 and self.round_of[rounds.round[row]] >= 0
+                    and rounds.comp[row] in self.position]
+            counted = {rounds.comp[row] for row in rows if rounds.best[row] > 0 or rounds.average[row] > 0}
+            listed = []
+            for row in rows:
+                if rounds.comp[row] in counted:
+                    single, mean = rounds.marked.get(row, (0, 0))
+                    listed.append([self.comp_ids[rounds.comp[row]], rounds.event_ids[rounds.event[row]],
+                                   rounds.round_ids[rounds.round[row]], rounds.place[row], rounds.best[row],
+                                   rounds.average[row], rounds.markers[single], rounds.markers[mean]])
+            samples.append({"id": rounds.person_ids[person], "rounds": sorted(listed)})
+        return samples
+
+    def release(self) -> None:
+        """Let go of the rows: once the samples are drawn, only the texts are needed."""
+        self.source = None

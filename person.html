@@ -152,6 +152,23 @@
         <p><button type="button" id="allround-go" class="btn">Work it out</button> <span id="allround-note" class="notice" aria-live="polite"></span></p>
         <div id="allround-body"></div>
       </div>
+
+      <!-- Every competition by the chosen day, round by round. -->
+      <div id="past" hidden>
+        <div class="panel-head">
+          <h3 class="panel-title">Results by competition</h3>
+        </div>
+        <div class="stat-controls">
+          <div class="field">
+            <label class="field-label" for="past-event">Event</label>
+            <select id="past-event"><option value="">All events</option></select>
+          </div>
+        </div>
+        <p id="past-note" class="notice" aria-live="polite"></p>
+        <div id="past-lead"></div>
+        <div id="past-body"></div>
+        <p id="past-more-line" class="past-more" hidden><button type="button" id="past-more" class="plain-button"></button></p>
+      </div>
       <p id="status" class="visually-hidden" aria-live="polite"></p>
     </section>
 
@@ -167,6 +184,7 @@
         <li><strong>World rank through time</strong> follows one event through the whole career. While a personal best stands, its rank slowly gets worse as other people overtake it; a new personal best is a step up.</li>
         <li><strong>Records</strong> counts the results the WCA marked as a world, continental or national record, says for how many days the person was the holder of a world record (a record belongs to whoever set it until it is beaten), and lists the records they hold on the chosen day.</li>
         <li><strong>Barriers</strong>, under the chart, are the round times the person went under in that event, and the how-manieth person in the world they were to do so.</li>
+        <li><strong>Results by competition</strong> lists the competitions the person had a successful result at by the chosen day, the newest first, with every round they took part in there: the place they finished the round in, its best single and its average. A result in bold was a personal best at the time; a tag such as NR or WR marks a record of the time. The podiums count the first three places in finals, as the WCA counts medals.</li>
         <li><strong>The search</strong> finds people by the words of their name as it is written in Latin letters, or by their WCA ID from the year on (2009ZE…).</li>
       </ul>
       <p id="data-note" class="data-note"></p>

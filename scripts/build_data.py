@@ -104,6 +104,9 @@ Output
                                         events held, number of people
     data/competitions/<id>.json         one competition: who took part in which event, with the bests
                                         and world ranks they had before it began
+    data/persons/...                    the competitor profiles (scripts/person_profiles.py describes
+                                        them) and what everybody did at their competitions, round by
+                                        round (scripts/person_history.py)
 
 Use an output directory that is reserved for this data. Every file is written
 under a temporary name first and all of them are swapped in at the very end
@@ -117,8 +120,8 @@ else in the directory is touched.
 
 The log ends with how much each kind of file takes. A GitHub Pages site may
 be 1 GB at most, so from 800 MB on the log warns that the data is getting
-close: --deep with a smaller number, --deep 0, --no-everyone and
---no-competitions make it smaller.
+close: --deep with a smaller number, --deep 0, --no-everyone,
+--no-competitions and --no-persons make it smaller.
 
 Checks
 ------
@@ -198,6 +201,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import psych_sheets     # noqa: E402 (it can only be found after the lines above)
 import person_profiles  # noqa: E402
+import person_history   # noqa: E402
 
 API_URL = "https://www.worldcubeassociation.org/api/v0/export/public"
 USER_AGENT = "cubing-time-machine-data-builder/2.0"
@@ -217,8 +221,9 @@ KINDS = ("single", "average")
 CACHED_EXPORT = re.compile(r"WCA_export_(\d{14}|latest)\.tsv\.zip(\.part)?", re.ASCII)
 # The files this script writes into the output folder: meta.json, manifest.json, <event>/<region>.json,
 # <event>/<region>.deep.json, <event>/records.json, <event>/everyone.<kind>.json, competitions/index.json,
-# competitions/<competition id>.json and the files of the competitor profiles in persons/ (see
-# scripts/person_profiles.py; all of them for a moment also as <name>.tmp and <name>.old.tmp). Nothing
+# competitions/<competition id>.json and the files of the competitors in persons/ (see
+# scripts/person_profiles.py and scripts/person_history.py; all of them for a moment also as
+# <name>.tmp and <name>.old.tmp). Nothing
 # else is ever written there, and nothing else is ever deleted there (except <event>.json, the layout
 # of the first version of this script). The folder "competitions" (psych_sheets.FOLDER) is not the
 # folder of an event, and neither is "persons": main() refuses an export that has an event of such a name.
@@ -226,7 +231,7 @@ GENERATED_FILE = re.compile(r"(meta|manifest)\.json"
                             r"|(?!competitions/)[0-9a-z]+/([A-Z]{2}|[a-z0-9]+(-[a-z0-9]+)*)(\.deep)?\.json"
                             r"|(?!competitions/)[0-9a-z]+/everyone\.(single|average)\.json"
                             r"|competitions/[0-9A-Za-z]+\.json"
-                            r"|persons/([0-9]{4}[A-Z]{2}|find-[0-9a-z_]{2}|ids)\.json"
+                            r"|persons/([0-9]{4}[A-Z]{2}(\.history)?|find-[0-9a-z_]{2}|ids)\.json"
                             r"|(?!competitions/)[0-9a-z]+/(owners|fast)\.(single|average)\.json")
 LEGACY_FILE = re.compile(r"[0-9a-z]+\.json")
 # Waits between the attempts to replace or remove a file that is in use (see patiently).
@@ -478,9 +483,10 @@ class EventRows:
 class Export:
     """Everything the builder needs from the export, loaded into memory."""
 
-    def __init__(self, zf: zipfile.ZipFile, with_competitions: bool = False) -> None:
+    def __init__(self, zf: zipfile.ZipFile, with_competitions: bool = False, with_history: bool = False) -> None:
         """`with_competitions` also sets aside what only the competition files need: where every
-        competition took place and every row of the results table, successful or not.
+        competition took place and every row of the results table, successful or not. `with_history`
+        sets every row aside once more, with its results: what somebody did round by round.
         """
         self.zf = zf
         self.metadata = read_metadata(zf)
@@ -498,6 +504,8 @@ class Export:
         # Who took part where (see scripts/psych_sheets.py); None in a build without competition
         # files. competition_sheets() turns the rows into sheets and lets go of them.
         self.taking_part = psych_sheets.ResultRows(self.comp_index, self.current_name) if with_competitions else None
+        # Every round of everybody (see scripts/person_history.py); None in a build without those files.
+        self.round_rows = person_history.Rounds(self.comp_index) if with_history else None
         self._load_results()
 
     # -- small tables ------------------------------------------------------
@@ -507,8 +515,25 @@ class Export:
             self.events[event_id] = {"name": name, "format": fmt, "rank": int(rank)}
 
         self.round_rank = {}        # round_type_id -> rank
-        for round_id, rank in read_small_table(self.zf, "round_types", "id", "rank"):
-            self.round_rank[round_id] = int(rank)
+        self.round_types = {}       # round_type_id -> (rank, name, 1 for a final and 0 for any other round)
+        text, index = open_table(self.zf, "round_types")
+        t_id, t_rank = columns(index, "round_types", "id", "rank")
+        # What a round is called and whether medals are won in it: only the list of somebody's
+        # competitions says so, and an export without the two columns can be built all the same - a
+        # round then goes by its id, and none counts as a final.
+        t_name, t_final = index.get("name"), index.get("final")
+        if t_name is None or t_final is None:
+            log("WARNING: the round_types table has no 'name' or no 'final' column; rounds go by their ids and "
+                "none counts as a final")
+        with text:
+            for line in text:
+                f = line.rstrip("\r\n").split("\t")
+                if len(f) <= max(t_id, t_rank):
+                    continue                            # blank or truncated line
+                self.round_rank[f[t_id]] = int(f[t_rank])
+                named = t_name is not None and t_final is not None and len(f) > max(t_name, t_final)
+                self.round_types[f[t_id]] = (int(f[t_rank]), unescape_tsv(f[t_name]) if named else f[t_id],
+                                             int(named and to_int(f[t_final]) != 0))
 
         self.countries = {}         # id -> [name, iso2, continent_id]
         for country_id, iso2, name, continent in read_small_table(
@@ -612,9 +637,10 @@ class Export:
                                          "round_type_id", "event_id", "person_name", "person_id",
                                          "person_country_id", "regional_single_record",
                                          "regional_average_record", "format_id")
-        # The place somebody finished in is a column that only the competition files read.
+        # The place somebody finished in is a column that only the competition files and the rounds of everybody read.
         collect = self.taking_part.add if self.taking_part is not None else None
-        r_pos = columns(index, "results", "pos")[0] if collect is not None else 0
+        keep = self.round_rows.add if self.round_rows is not None else None     # ... and the rounds of everybody
+        r_pos = columns(index, "results", "pos")[0] if collect is not None or keep is not None else 0
         need = max(r_id, r_best, r_avg, r_comp, r_round, r_event, r_pname, r_pid, r_country, r_rs, r_ra, r_format,
                    r_pos)
 
@@ -660,6 +686,8 @@ class Export:
                     collect(comp_id, f[r_event], f[r_pid], f[r_country], f[r_round], f[r_pos], f[r_id], f[r_pname])
                 best = int(f[r_best])
                 avg = int(f[r_avg])
+                if keep is not None:            # every row again, this time with what was achieved
+                    keep(comp_id, f[r_event], f[r_pid], f[r_round], f[r_pos], best, avg, f[r_rs], f[r_ra])
                 if best <= 0 and avg <= 0:
                     continue
                 comp = comp_index.get(comp_id)
@@ -2159,6 +2187,8 @@ def fixtures_payload(export: Export, reference: dict, attempts: dict, top_n: int
         payload["sheets"] = reference["sheets"]
     if "profiles" in reference:
         payload["profiles"] = reference["profiles"]
+    if "histories" in reference:
+        payload["histories"] = reference["histories"]
     return payload
 
 
@@ -2624,6 +2654,9 @@ def read_previous_meta(path: str) -> dict | None:
     block = meta.get("persons")        # ... and the files of the competitor profiles
     if isinstance(block, dict):
         further += sum(count(block.get(key)) or 0 for key in ("files", "lists", "identities", "fast"))
+    block = meta.get("history")        # ... and those of what everybody did round by round
+    if isinstance(block, dict):
+        further += count(block.get("files")) or 0
     size["files"] = files - further if files is not None and files >= further else None
     size["regionLevels"] = levels if isinstance(levels, str) and levels in ("all", "continents", "world") else None
     size["maxTopN"] = count(meta.get("maxTopN"))
@@ -2810,7 +2843,8 @@ def main(argv: list[str] | None = None) -> int:
                              "without names: what the place of any result on any day is worked out from)")
     parser.add_argument("--no-persons", action="store_true",
                         help="do not write the files of the competitor profiles (everybody's personal bests "
-                             "through time and the lists a name is looked up in)")
+                             "through time, the lists a name is looked up in and what everybody did at their "
+                             "competitions round by round; the last of these needs the competition files too)")
     parser.add_argument("--no-competitions", action="store_true",
                         help="do not write the competition files (who took part in every competition, with the "
                              "bests and world ranks they had on the day before it began: the psych sheets of "
@@ -2857,7 +2891,9 @@ def main(argv: list[str] | None = None) -> int:
     zip_path = args.zip or download_export(args.cache)
     log(f"Reading {zip_path}")
     with zipfile.ZipFile(zip_path) as zf, OutputFiles(args.out) as files:
-        export = Export(zf, not args.no_competitions)
+        # What everybody did round by round names a competition by its place in the list of competitions,
+        # so it is only collected where both the profiles and the competition files are built.
+        export = Export(zf, not args.no_competitions, not args.no_competitions and not args.no_persons)
         regions = Regions(export)
 
         export_dt = parse_export_date(str(export.metadata.get("export_date", "")))
@@ -3025,6 +3061,20 @@ def main(argv: list[str] | None = None) -> int:
             problems += profiles.problems
             if reference is not None:
                 reference["profiles"] = profiles.samples(seed, last_day)
+        # ---- what every competitor did, round by round ------------------------
+        history = None
+        if profiles is not None and sheets is not None and export.round_rows is not None:
+            log("Putting together what everybody did at their competitions, round by round")
+            history = person_history.History(
+                export.round_rows, {key: [wca_id for wca_id, _text in rows] for key, rows in profiles.buckets.items()},
+                profiles.event_ids, sheets.competition, export.comp_ids, export.round_types, SCHEMA_VERSION)
+            problems += history.problems
+            for note in history.notes:
+                log(f"NOTE: {note}")
+            if reference is not None:
+                reference["histories"] = history.samples(seed)
+            history.release()
+        export.round_rows = None        # seven million rows that nothing needs from here on
         report(problems)
         if problems and not args.allow_mismatch:
             log("Nothing was written because a check failed (use --allow-mismatch to write anyway).")
@@ -3063,7 +3113,7 @@ def main(argv: list[str] | None = None) -> int:
         # Everything goes to temporary files first (see OutputFiles); they are swapped in further down.
         before = previous_files(args.out)
         sizes = {name: [0, 0] for name in ("standard", "deeper", "records", "everyone", "competitions",
-                                           "persons")}                                    # [files, bytes]
+                                           "persons", "history")}                         # [files, bytes]
 
         def count(name: str, file_bytes: int) -> int:
             sizes[name][0] += 1
@@ -3145,6 +3195,9 @@ def main(argv: list[str] | None = None) -> int:
                 for name, text in profiles.owners_files(everyone):
                     count("persons", files.add_text(name, text))
                     identities += 1
+        if history is not None:
+            for name, text in history.files():
+                count("history", files.add_text(f"{person_profiles.FOLDER}/{name}.json", text))
 
         # continent key -> name
         continents = {key: name for key, name in sorted(regions.continents.values())
@@ -3189,6 +3242,11 @@ def main(argv: list[str] | None = None) -> int:
             # how many lists there are to look a name up in, and what all of that takes.
             meta["persons"] = {**profiles.summary(), "identities": identities, "fast": len(fast_files),
                                "bytes": sizes["persons"][1]}
+        if history is not None:
+            # Only there in a build with these files: what the numbers in them stand for (see
+            # scripts/person_history.py), how many files there are, how many people and rounds they
+            # list, and what they take.
+            meta["history"] = {**history.summary(), "bytes": sizes["history"][1]}
         total_bytes = sum(taken for _files, taken in sizes.values()) + files.add("meta.json", meta)
         # manifest.json: the files of this build and, under "obsolete", those of earlier builds that it
         # no longer has. They are deleted once the new files are in place, and then the list goes too.
@@ -3235,7 +3293,8 @@ def main(argv: list[str] | None = None) -> int:
     notes = {"standard": f"standard files (top {args.top})", "deeper": f"deeper files (top {args.deep})",
              "records": "records files", "everyone": "everyone files",
              "competitions": "competition files, their index among them",
-             "persons": "files of the competitor profiles, the lists for looking up a name among them"}
+             "persons": "files of the competitor profiles, the lists for looking up a name among them",
+             "history": "files of what the competitors did at their competitions, round by round"}
     for name, (number, taken) in sizes.items():
         if number:
             log(f"  {notes[name]}: {number:,} with {taken / 1e6:.1f} MB")

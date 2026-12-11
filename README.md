@@ -53,7 +53,10 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   their profile as it stood on any day – the best single and average they had
   in every event, the day each of them counts from, and its place in the
   country, the continent and the world at the time. Every place links to the
-  ranking of that day.
+  ranking of that day. Below that: the records they had set and held, their
+  world rank through time with the barriers they broke, their sum of ranks,
+  and every competition they had been to, round by round - place, single and
+  average, with personal bests and records marked.
 - **Head-to-head** (`versus.html`): two competitors and one event – their
   personal bests on one chart, who was ahead on how many days, and every day
   the lead changed.
@@ -114,7 +117,7 @@ Pages is free for **public** repositories (private ones need a paid plan).
    **Run workflow**. (The run that started with your push began before Pages
    was switched on, so it will have failed at its last step. That is expected.)
 
-About five minutes later the site is live at
+Five to ten minutes later the site is live at
 `https://<your-user-name>.github.io/<repository-name>/` – or at your own
 domain, if the repository has one (a `CNAME` file in this folder and the
 **Custom domain** field on the same settings page).
@@ -130,7 +133,7 @@ once a day, and whenever you press **Run workflow**.
 Good to know:
 
 - The `data/` folder is **not** stored in the repository (it is listed in
-  `.gitignore`): it is about 29,000 files (some 630 MB) that change every
+  `.gitignore`): it is about 36,000 files (some 755 MB) that change every
   day, and the workflow generates them afresh for each deployment. You only
   need a copy of your own to run the site on your computer (see below).
 - If a check fails – for example because the WCA changed the format of its
@@ -146,7 +149,7 @@ Good to know:
   60 days – the daily runs of the workflow itself do not count as activity,
   only commits do. It tells you by e-mail; one click on the Actions tab
   re-enables it, and so does any push.
-- A full run takes about five minutes, most of it for downloading the export
+- A full run takes five to ten minutes, most of it for downloading the export
   and building the data.
 - To refresh less often, change the `cron` line in the workflow file.
 
@@ -156,7 +159,7 @@ If you would rather publish a fixed snapshot and update it by hand:
 
 1. Remove the line `data/` from `.gitignore` and delete
    `.github/workflows/deploy.yml`.
-2. Commit and push everything, including `data/` (about 630 MB; the options
+2. Commit and push everything, including `data/` (about 755 MB; the options
    `--deep`, `--no-everyone`, `--no-competitions` and `--no-persons` under
    [Rebuild the data](#rebuild-the-data) make it smaller).
 3. **Settings → Pages → Source: Deploy from a branch**, branch `main`, folder
@@ -196,7 +199,7 @@ python scripts/build_data.py
 ```
 
 This downloads the newest export (about 400 MB, kept in `.cache/`), reads all
-of it and rewrites `data/`. It takes five to seven minutes and 2.5 GB of
+of it and rewrites `data/`. It takes about seven minutes and 3.5 GB of
 memory; the competition files account for one to two minutes and 0.5 GB of
 that. `data/` and `.cache/` are managed by the script: use folders that are
 reserved for it.
@@ -207,8 +210,8 @@ reserved for it.
 | `--top N` | Size of the standard rankings (default 100). The site adapts by itself. |
 | `--deep M` | The longest list the data supports (default 1000): every region whose top M has results that its top N does not have gets a second, deeper file. `--deep 0` builds without these files; any other number has to be larger than `--top`. |
 | `--no-everyone` | Build without the everyone files, which hold everybody's personal bests through time and are what the place of any result is worked out from. |
-| `--no-persons` | Build without the files of the competitor profiles: everybody's personal bests through time and the lists a name is looked up in. The page `person.html` then says that this copy of the data has none. |
-| `--no-competitions` | Build without the competition files, which hold the psych sheets of every competition: who took part, with the bests and world ranks they had before it began. Everything else comes out exactly as it does with them. |
+| `--no-persons` | Build without the files of the competitor profiles: everybody's personal bests through time, the lists a name is looked up in and what everybody did at their competitions round by round. The page `person.html` then says that this copy of the data has none. |
+| `--no-competitions` | Build without the competition files, which hold the psych sheets of every competition: who took part, with the bests and world ranks they had before it began. A profile then has no list of competitions either, which names them by their place in the list of competitions. Everything else comes out exactly as it does with them. |
 | `--regions all\|continents\|world` | Which rankings to build: world, continents and countries (default), without the countries, or the world only. |
 | `--selftest N` | Also compare N random event / region / date combinations with a slow brute-force calculation. With the deeper files that adds N/5 rankings of a larger size; with the everyone files the places of 7 results on each of N/2 days and the days on which 6 results were beaten in each of N/6 regions; with the competition files N/3 psych sheets. |
 | `--seed NUMBER` | Which random combinations `--selftest` picks. By default the seed is today's date, so a daily build tests other days every time; it is printed, so a failure can be repeated. |
@@ -313,9 +316,13 @@ record, in the top 10 or in the top 100.
 | `competitions/index.json` | the list of these competitions | 1 | 1.7 MB | 0.5 MB compressed |
 | `persons/<year and two letters>.json` | the profiles of everybody whose WCA ID begins that way | 6,712 | 86 MB | 0.3 MB, 110 KB compressed |
 | `persons/find-<two characters>.json` | the people with a name that has a word beginning that way | 574 | 35 MB | 1.3 MB, 0.45 MB compressed |
+| `persons/<year and two letters>.history.json` | what the same people did at their competitions, round by round | 6,712 | 67 MB | 0.24 MB, 0.15 MB compressed |
+| `persons/ids.json` | the WCA IDs of everybody, for the sum of ranks | 1 | 3 MB | 0.8 MB compressed |
+| `owners.single.json`, `owners.average.json` | whose every part of an everyone file is | 40 | 13 MB | 1.9 MB, 0.8 MB compressed |
+| `fast.single.json`, `fast.average.json` | the 100,000 fastest results of an event, one by one | 40 | 40 MB | 1.7 MB, 0.6 MB compressed |
 
-Together with `meta.json` and `manifest.json` that is about 29,000 files and
-630 MB (as of December 2026).
+Together with `meta.json` and `manifest.json` that is about 36,000 files and
+755 MB (as of December 2026).
 
 ### Psych sheets of the past
 
@@ -388,6 +395,7 @@ data/competitions/index.json        the competitions that have a file
 data/competitions/<id>.json         one competition: its psych sheets
 data/persons/2009ZE.json            the profiles of everybody whose WCA ID begins with 2009ZE
 data/persons/find-ze.json           everybody with a name that has a word beginning with "ze"
+data/persons/2009ZE.history.json    what the same people did at their competitions, round by round
 data/persons/ids.json               the WCA IDs of everybody, in order
 data/<event>/owners.<kind>.json     whose every part of the everyone file is
 data/<event>/fast.<kind>.json       the 100,000 fastest results of the event, one by one
@@ -595,6 +603,21 @@ event one by one - for singles every solve, not only the best of a round -
 with who set each and when. Its `limit` says how far it reaches: a barrier
 beyond it cannot be counted, and the page says so.
 
+The list of somebody's competitions needs every round they ever took part
+in: seven million rows of the results table. `scripts/person_history.py`
+writes them next to the profiles, one file for the same people
+(`data/persons/2009ZE.history.json`), and keeps them small: a person's
+rounds are one text of numbers at five bits to a character, so a place or a
+result under ten seconds takes two characters and a whole round about nine. A round is its event, its round type, the place, the best single and
+the average, plus the record it was where it was one; a competition is its
+position in `competitions/index.json`, which is why a build without the
+competition files has no such lists. What the numbers stand for - the
+events, the round types in the order they are held, the markers of the
+records - is in `meta.json` under `history`. Listed are all rounds, those
+that ended in a DNF too, of the competitions the person has a successful
+result at: the same competitions the profile counts. Personal bests are not
+stored; the page marks them as it reads a career from its first round on.
+
 ## Tests
 
 ```
@@ -648,6 +671,14 @@ every competition file the way the page does (`js/core/psych.js`), holds them
 against each other, against `meta.json` and against `manifest.json`, and has
 to get every reference sheet out of them row by row. For data that was built
 with `--no-competitions` it says that it left this part out.
+
+The competitor files are checked in the same way. The build works out the
+profiles of 24 people a second time on three days each, and the rounds of 16
+people straight from the rows of the results table (`profiles` and
+`histories` in the reference file). `check_engine.mjs` reads every file the
+way the page does, has to get these out of them, and holds the two kinds of
+file against each other: for every single competitor the competitions of
+their rounds have to be the competitions their profile counts, day for day.
 
 ## Links you can share
 
@@ -710,6 +741,7 @@ each folder only uses the ones above it in this list:
 | `js/core/lookup.js` | Reads an everyone file: the place of any result on any day. |
 | `js/core/psych.js`, `js/core/psych-view.js` | Read the competition files (the psych sheet of any event at any competition), and the rules and sentences of the psych sheet page. |
 | `js/core/person.js` | Reads the files of the competitor profiles and the lists a name is looked up in. |
+| `js/core/history.js` | Reads what somebody did at their competitions round by round: their career, its personal bests and podiums. |
 | `js/core/statlib.js` | The arithmetic of the further statistics: head-to-head, clubs, sum of ranks, records, the recap of a competition. |
 | `js/core/lists.js`, `js/core/input.js`, `js/core/format.js`, `js/core/dates.js`, `js/core/text.js`, `js/core/url.js`, `js/core/axis.js` | Small helpers: the sizes a list can have, what may be typed into a field, how results, dates and numbers are written, the address of the rankings page, the ticks of an axis. |
 | `js/ui/menu.js` | The menu of the statistics: one list for every page. |
@@ -721,7 +753,7 @@ each folder only uses the ones above it in this list:
 | `css/styles.css` | The look of everything, and the rankings page. |
 | `css/psych.css`, `css/person.css`, `css/stats.css` | What the psych sheets, the profiles and the further statistics add to it (each page loads the ones it needs, in this order). |
 | `scripts/build_data.py` | Turns the WCA export into `data/`. |
-| `scripts/psych_sheets.py`, `scripts/person_profiles.py` | The parts of it that make the competition files and the files of the competitor profiles. |
+| `scripts/psych_sheets.py`, `scripts/person_profiles.py`, `scripts/person_history.py` | The parts of it that make the competition files, the files of the competitor profiles and those of everybody's rounds. |
 | `scripts/new_page.py`, `scripts/templates/` | Start a new statistic from a template (see below). |
 | `scripts/make_map.py` | Makes `js/ui/worldmap.js`. |
 | `tests/` | Unit tests (`*.test.mjs` for `js/core/`, `test_*.py` for the build) and the end-to-end check (`check_engine.mjs`). |
