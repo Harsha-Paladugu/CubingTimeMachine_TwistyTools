@@ -1,0 +1,161 @@
+/* Cubing Time Machine – the front page (index.html): what it adds to css/styles.css and css/stats.css.
+   Colours by role only. Rules and type, no boxes: the page is a sheet like every other. */
+
+/* A part of the page: a heavy rule, its heading and, beside the heading, one line that says what the part holds. */
+.part {
+  margin-top: 38px;
+  padding-top: 14px;
+  border-top: 3px solid var(--ink);
+  scroll-margin-top: 8px;
+}
+
+.part:focus {
+  outline: none;
+}
+
+.part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  margin-bottom: 12px;
+}
+
+.part-title {
+  font: 700 24px/1.15 var(--font-head);
+  font-stretch: 87.5%;
+  letter-spacing: 0.01em;
+}
+
+.part-note {
+  max-width: 92ch;
+  color: var(--ink-2);
+}
+
+/* ───────────── the day ───────────── */
+
+/* The first part stands right under the masthead; its heading is the date. */
+.live {
+  margin-top: 4px;
+}
+
+.part-date {
+  font: 700 31px/1.12 var(--font-head);
+  font-stretch: 87.5%;
+  letter-spacing: 0.01em;
+}
+
+.part-date + .part-note {
+  margin-top: 3px;
+}
+
+/* The notes under the figures of this page are a few words each: one line is room enough on every screen. */
+.front .figures {
+  --note-lines: 1;
+}
+
+/* Without JavaScript, or when the data cannot be loaded, the figures and the lists of the day have nothing to
+   show: the page begins with its index. */
+.no-js .live,
+.is-broken .live {
+  display: none;
+}
+
+/* The two lists of the day stand side by side where both have the room. */
+.front-live {
+  display: grid;
+  gap: 26px 44px;
+  margin-top: 26px;
+}
+
+@media (min-width: 1010px) {
+  .front-live {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.front-live .panel-title {
+  margin-bottom: 10px;
+}
+
+.front-table td {
+  border-bottom: 1px solid var(--rule);
+}
+
+.front-table .col-date {
+  width: 1%;
+  padding-right: 18px;
+  color: var(--ink-2);
+}
+
+/* ───────────── the index ───────────── */
+
+/* The tools: two columns of lines, read downwards. */
+@media (min-width: 761px) {
+  .tool-list {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(6, auto);
+    grid-auto-columns: minmax(0, 1fr);
+    column-gap: 44px;
+  }
+
+  .tool-list li {
+    grid-template-columns: 9.5em minmax(0, 1fr);
+  }
+}
+
+/* The statistics: the titles alone, subject under subject, in as many columns as the screen holds (three at
+   most: what was achieved, the places it earned, who came). A subject is never cut in two. */
+.index-cols {
+  columns: 3 260px;
+  column-gap: 44px;
+}
+
+.index-group {
+  break-inside: avoid;
+  margin: 0 0 26px;
+}
+
+.index-group .group-head {
+  justify-content: space-between;
+}
+
+.index-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+
+/* A title that takes two lines is set in from the second line on, as in the index of a book. */
+.index-list li {
+  padding: 3.5px 0 3.5px 14px;
+  text-indent: -14px;
+}
+
+/* In an index every entry is a link: the underline is kept for the pointer. */
+.index-list a {
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .index-list a:hover {
+    text-decoration: underline;
+  }
+}
+
+.front .about {
+  margin-top: 20px;
+}
+
+@media (max-width: 760px) {
+  .part-date {
+    font-size: 24px;
+  }
+
+  .part-title {
+    font-size: 21px;
+  }
+}

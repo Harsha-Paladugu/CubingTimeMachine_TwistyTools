@@ -5,6 +5,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { formatCentiseconds, formatSeconds, decodeMulti, formatResult, formatAttempts, describeChange } from '../js/core/format.js';
 import {
@@ -24,7 +25,7 @@ import {
 } from '../js/core/text.js';
 import { secondsLabel, timeTicks, fallbackTimeTicks, linearTicks } from '../js/core/axis.js';
 import {
-  VIEWS, SORTS, COMPARES, MAX_QUERY, MAX_RESULT, cutQuery, readParams, writeParams, kindFor, saveState, readSaved,
+  VIEWS, SORTS, COMPARES, MAX_QUERY, MAX_RESULT, PARAMS, cutQuery, readParams, writeParams, kindFor, saveState, readSaved,
 } from '../js/core/url.js';
 
 const ch = (...codePoints) => String.fromCodePoint(...codePoints);
@@ -1677,4 +1678,19 @@ test('an entry of the browser history brings a view back whole', () => {
   assert.equal(readSaved({ ...saved, day: '16000' }, site).day, site.maxDay);
   assert.equal(readSaved({ ...saved, query: 'a'.repeat(200) }, site).query.length, MAX_QUERY);
   assert.equal(readSaved({ ...saved, region: 'europe' }, site).region, 'europe');
+});
+
+test('the front page sends every old address of the rankings on', () => {
+  // The names that an address of the rankings can have: all that writeParams writes ...
+  const site = { events: new Map([['333', { single: true, average: true }]]), regions: new Set(['world', 'PL']), minDay: 0, maxDay: 20000, maxTop: 1000 };
+  const base = { event: '333', type: 'average', region: 'PL', day: 15000, query: 'abc', top: 500, result: '7.50' };
+  const written = new Set();
+  for (const more of [{ view: 'ranking', compare: '1y' }, { view: 'countries', sort: 'count' }, { view: 'tenure', only: true }]) {
+    for (const name of new URLSearchParams(writeParams({ ...base, ...more }, site, true)).keys()) written.add(name);
+  }
+  assert.deepEqual([...written].sort(), [...PARAMS].sort());
+  // ... and the list of the script that sends them on, which is no module and cannot import it.
+  const script = readFileSync(new URL('../js/ui/moved.js', import.meta.url), 'utf8');
+  const names = JSON.parse(script.match(/var NAMES = (\[[^\]]*\]);/)[1].replaceAll("'", '"'));
+  assert.deepEqual(names, PARAMS);
 });

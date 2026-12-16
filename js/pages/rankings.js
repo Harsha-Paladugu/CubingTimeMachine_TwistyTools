@@ -1,4 +1,4 @@
-// Cubing Time Machine – user interface of the rankings (index.html).
+// Cubing Time Machine – user interface of the rankings (rankings.html).
 // Loads the pruned data files, rebuilds the picture of the selected day with
 // js/core/engine.js and js/core/stats.js and renders it. No framework, no build step.
 // What every page of the site needs in the same form comes from js/ui/site.js.
@@ -2986,7 +2986,7 @@ function wireControls() {
     speedIndex = (speedIndex + 1) % PLAY_SPEEDS.length;
     const speed = PLAY_SPEEDS[speedIndex];
     dom.speed.textContent = `${speed}×`;
-    // The same words as in index.html, which has the name of the first speed.
+    // The same words as in rankings.html, which has the name of the first speed.
     dom.speed.setAttribute('aria-label', `Playback speed: ${speed === 1 ? 'normal' : `${speed} times`}`);
   });
 

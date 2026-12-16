@@ -3,7 +3,7 @@
     python scripts/new_page.py streaks "Streaks" "Who improved at the most competitions in a row."
 
 writes streaks.html and js/pages/streaks.js (a small working page: replace its run() with your own) and
-says which line to add to the menu in js/ui/menu.js. Nothing that exists is overwritten.
+says which line lists it among the tools of the front page and the catalogue. Nothing that exists is overwritten.
 """
 from __future__ import annotations
 
@@ -32,7 +32,10 @@ def main(argv: list) -> int:
         with open(path, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
         print(f"wrote {os.path.relpath(path, ROOT)}")
-    print(f"\nNow add this line to the group it belongs to in js/ui/menu.js:\n    ['{name}.html', '{heading}', '{tagline.rstrip('.')}'],")
+    about = tagline.replace("\\", "\\\\").replace("'", "\\'")
+    print(f"\nNow add this line to PAGES in js/stats/index.js (with the subject it belongs to as its group, if it has one):\n"
+          f"  {{ page: '{name}.html', title: '{heading}', about: '{about}' }},\n"
+          "and run: node scripts/front_index.mjs")
     return 0
 
 

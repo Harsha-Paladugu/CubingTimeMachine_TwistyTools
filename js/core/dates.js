@@ -92,6 +92,7 @@ const LONG = make({ weekday: 'long', year: 'numeric', month: 'long', day: 'numer
 const DATE = make({ year: 'numeric', month: 'long', day: 'numeric' });
 const MEDIUM = make({ year: 'numeric', month: 'short', day: 'numeric' });
 const MONTH = make({ year: 'numeric', month: 'short' });
+const MONTH_DAY = make({ month: 'long', day: 'numeric' });
 
 /** "Saturday, March 14, 2015" */
 export const formatLong = (day) => LONG.format(new Date(day * MS_PER_DAY));
@@ -101,6 +102,8 @@ export const formatDate = (day) => DATE.format(new Date(day * MS_PER_DAY));
 export const formatMedium = (day) => MEDIUM.format(new Date(day * MS_PER_DAY));
 /** "Mar 2015" */
 export const formatMonth = (day) => MONTH.format(new Date(day * MS_PER_DAY));
+/** "March 14": a day of the year, whatever the year. */
+export const formatMonthDay = (day) => MONTH_DAY.format(new Date(day * MS_PER_DAY));
 
 /** "Mar 13 – 15, 2015" for a competition lasting several days. */
 export function formatRange(startDay, endDay) {

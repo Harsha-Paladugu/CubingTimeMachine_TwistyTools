@@ -42,23 +42,35 @@ import solves from './solves.js';
 import averages from './averages.js';
 import delegates from './delegates.js';
 
-export const GROUPS = ['Participation', 'Competitions and countries', 'Medals and places', 'Podiums and near misses', 'Records', 'Results',
-  'Solves and milestones', 'Averages of many solves', 'Delegates'];
+/** The subjects, in the order the front page and the catalogue list them: what was achieved, the places it earned, who came. */
+export const GROUPS = ['Records', 'Results', 'Medals and places', 'Podiums and near misses', 'Solves and milestones', 'Averages of many solves',
+  'Participation', 'Competitions and countries', 'Delegates'];
+
+/** The name a subject has in an address: stats.html#group-medals-and-places. */
+export const groupId = (group) => `group-${group.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
 export const STATISTICS = [participation, competitions, medals, podiums, records, results, solves, averages, delegates].flat();
 
 const byId = new Map(STATISTICS.map((statistic) => [statistic.id, statistic]));
 export const findStatistic = (id) => byId.get(id) || null;
 
-/** The statistics that have a page of their own: the catalogue lists them next to the others. */
+/**
+ * The tools: the pages with a search, a chart or a map of their own. The front page and the catalogue list them in
+ * this order (the front page as it was written by scripts/front_index.mjs: run it after a change here); `group` is
+ * the subject whose statistics a tool belongs with, where it has one.
+ */
 export const PAGES = [
-  { page: 'index.html', title: 'Rankings', group: 'Results', about: 'The top 100 of any day, with the records and who led for how long.' },
+  { page: 'rankings.html', title: 'Rankings', group: 'Results', about: 'The top 100 of any day, with records and more.' },
   { page: 'sor.html', title: 'Sum of ranks', group: 'Results', about: 'The all-round ranking of any day.', sources: { wca: 'sum-of-all-ranks' } },
   { page: 'clubs.html', title: 'Sub-X clubs', group: 'Results', about: 'Who had broken a barrier, and when.' },
-  { page: 'records.html', title: 'Oldest standing records', group: 'Records', about: 'The records that had stood the longest on any day.', sources: { wca: 'oldest-standing-records', cubing: 'oldest-records' } },
+  { page: 'person.html', title: 'Competitors', group: 'Participation', about: 'Anybody’s profile as it stood on any day.' },
+  { page: 'versus.html', title: 'Head-to-head', group: 'Results', about: 'Two competitors through time.' },
+  { page: 'whatif.html', title: 'Your times', group: 'Results', about: 'Where your results stood in history.' },
+  { page: 'psych.html', title: 'Psych sheets', group: 'Competitions and countries', about: 'Any competition, the day before it began.' },
+  { page: 'records.html', title: 'Oldest records', group: 'Records', about: 'The records that had stood the longest.', sources: { wca: 'oldest-standing-records', cubing: 'oldest-records' } },
   { page: 'today.html', title: 'On this day', group: 'Records', about: 'The records that were set on a day of the year.' },
   { page: 'countries.html', title: 'Country race', group: 'Competitions and countries', about: 'How many of the world’s best each country had.' },
-  { page: 'map.html', title: 'World map', group: 'Competitions and countries', about: 'The countries on any day, by national record or by people in the world’s list.' },
+  { page: 'map.html', title: 'World map', group: 'Competitions and countries', about: 'The countries of any day, on a map.' },
 ];
 
 /** Where a statistic is found elsewhere: [[name of the site, address], ...]. */

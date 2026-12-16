@@ -9,6 +9,11 @@ export const SORTS = ['record', 'name', 'count'];
 export const COMPARES = ['off', '1w', '1m', '3m', '1y', '5y', '10y'];
 export const MAX_QUERY = 80;
 export const MAX_RESULT = 16;         // the longest text the "Rank a result" field takes
+/**
+ * Every name an address of the rankings can have. The front page knows an old address of the rankings by them
+ * and sends it on (js/ui/moved.js has the same list).
+ */
+export const PARAMS = ['event', 'type', 'region', 'date', 'view', 'compare', 'sort', 'only', 'q', 'top', 'result'];
 
 /**
  * A text cut to `max` (a length counted as the browser counts it), character by character: a character that

@@ -366,17 +366,37 @@
   }
 }
 
-/* ───────────── all statistics (stats.html) ───────────── */
+/* ───────────── lists of statistics: the catalogue (stats.html) and the index of the front page ───────────── */
 
-.catalogue .find-input {
-  width: min(100%, 26em);
+/* The heading of a subject: its name, the number of its entries, and a rule in ink under both. */
+.group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--ink);
+  font: 700 16px/1.2 var(--font-head);
+  letter-spacing: 0.02em;
 }
 
-.catalogue-group {
-  margin: 26px 0 8px;
-  font-size: 1rem;
+.group-head a {
+  text-decoration: none;
 }
 
+@media (hover: hover) {
+  .group-head a:hover {
+    text-decoration: underline;
+  }
+}
+
+.group-count {
+  color: var(--ink-2);
+  font: 400 13px/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One line per entry: its title and what it lists. On a wide screen the titles stand in a column of their own. */
 .stat-list {
   margin: 0;
   padding: 0;
@@ -388,20 +408,126 @@
   border-top: 1px solid var(--rule);
 }
 
+.group-head + .stat-list li:first-child {
+  border-top: 0;
+}
+
 .stat-list a {
-  margin-right: 8px;
   font-weight: 600;
 }
 
-.stat-back {
-  margin: 0 0 14px;
+.stat-list .quiet {
+  display: block;
+  color: var(--ink-2);
+  font-size: 13.5px;
 }
 
-.stat-list .quiet,
-.stat-more {
-  color: var(--ink-2);
+@media (min-width: 761px) {
+  .stat-list li {
+    display: grid;
+    grid-template-columns: minmax(0, min(27em, 42%)) minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .stat-list a {
+    justify-self: start;
+  }
+
+  .stat-list .quiet {
+    font-size: inherit;
+  }
 }
 
 .stat-more {
   margin: 10px 0 0;
+  color: var(--ink-2);
+}
+
+/* The catalogue: a heavy rule, its heading, the field that finds an entry, the subjects as one line of links. */
+.catalogue {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 3px solid var(--ink);
+}
+
+.catalogue-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 16px;
+}
+
+.catalogue-find .field-label {
+  flex: 0 0 100%;
+  margin-bottom: 1px;
+}
+
+.stat .find-input {
+  width: min(100%, 26em);
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--control);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  appearance: none;
+}
+
+.catalogue-count {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.catalogue .group-head {
+  margin-top: 30px;
+  border-bottom-width: 2px;
+  font-size: 20px;
+  scroll-margin-top: 8px;
+}
+
+.see-also {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* ───────────── one statistic (stats.html?id=...) ───────────── */
+
+/* The way back: the catalogue, and the subject of the statistic in it. */
+.trail {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.trail + .results {
+  margin-top: 10px;
+}
+
+/* Its choices stand between the heading and the list, in one line of boxes, each under its label. */
+.stat-sheet .stat-controls {
+  margin-top: 14px;
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.stat-sheet .stat-controls .field {
+  display: block;
+}
+
+.stat-sheet .sheet-asof {
+  margin: 12px 0 8px;
 }

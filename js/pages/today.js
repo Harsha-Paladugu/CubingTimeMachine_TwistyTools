@@ -5,10 +5,9 @@ import { regionKeysOfCountry } from '../core/stats.js';
 import { formatResult } from '../core/format.js';
 import { MS_PER_DAY } from '../core/dates.js';
 import { prepareIndex } from '../core/psych.js';
-import { recordsBeaten, barrierBroken } from '../core/statlib.js';
+import { recordsSet, barrierBroken, RECORD_CODES } from '../core/statlib.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const CODES = { world: 'WR', africa: 'AfR', asia: 'AsR', europe: 'ER', 'north-america': 'NAR', oceania: 'OcR', 'south-america': 'SAR' };
 const BIG = 200;              // a competition with more people than this is worth a line
 
 start(async (meta) => {
@@ -45,19 +44,9 @@ start(async (meta) => {
         if (!years.has(yearOf(day))) years.set(yearOf(day), { records: [], competition: null });
         return years.get(yearOf(day));
       };
-      files.forEach((file, at) => {
-        const regions = file.countries.map((id) => regionKeysOfCountry(meta, id));
-        for (const kind of ['single', 'average']) {
-          const table = file[kind];
-          if (!table) continue;
-          const taken = new Set();  // a world record is not listed again as the record of its continent
-          for (const hit of recordsBeaten(table, regions, wanted).filter((item) => onDay(item.day)).sort((x, y) => (x.key === 'world' ? -1 : 1) - (y.key === 'world' ? -1 : 1))) {
-            if (taken.has(hit.row)) continue;
-            taken.add(hit.row);
-            slot(hit.day).records.push({ ...hit, event: events[at], kind, file, table });
-          }
-        }
-      });
+      for (const record of recordsSet(events, files, (id) => regionKeysOfCountry(meta, id), wanted)) {
+        if (onDay(record.day)) slot(record.day).records.push(record);
+      }
       for (const competition of index ? index.competitions : []) {
         if (competition.people > BIG && onDay(competition.end)) {
           const year = slot(competition.end);
@@ -75,7 +64,7 @@ start(async (meta) => {
           const [id, name] = file.persons[table.p[row]];
           const comp = file.comps[table.c[row]];
           const barrier = record.key === 'world' && event.format === 'time' && record.previous ? barrierBroken(record.previous, record.value) : 0;
-          return `<li><span class="day-tag">${CODES[record.key] || esc(record.key)}</span> ${esc(event.name)} ${kind} `
+          return `<li><span class="day-tag">${RECORD_CODES[record.key] || esc(record.key)}</span> ${esc(event.name)} ${kind} `
             + `<strong>${esc(formatResult(record.value, event.format, kind))}</strong> by ${personLink(id, name)} `
             + `<span class="quiet">(${esc(countryName(meta, file.countries[table.k[row]]))})</span> at `
             + `<a href="psych.html?comp=${encodeURIComponent(comp[0])}">${esc(comp[1])}</a>`

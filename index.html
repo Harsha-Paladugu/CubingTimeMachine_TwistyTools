@@ -3,28 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
+  <!-- Only this site's own scripts, styles and data. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
-  <title>Cubing Time Machine – historical WCA rankings and records</title>
-  <meta name="description" content="The top 100 of every WCA speedcubing event, single and average, as it stood on any day in history – for the world, every continent and every country – with record histories and more.">
+  <title>Cubing Time Machine – WCA results and statistics for any day in history</title>
+  <meta name="description" content="The official results of the World Cube Association as they stood on any day in history: rankings, records, competitor profiles, psych sheets and every statistic of the cubing world.">
   <meta property="og:title" content="Cubing Time Machine">
-  <meta property="og:description" content="WCA rankings and records as they stood on any day in history: world, continental and national top 100, single and average.">
+  <meta property="og:description" content="WCA rankings, records, profiles, psych sheets and statistics as they stood on any day in history.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
 
-  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/pages/rankings.js adds their stylesheet
-       once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
-  <link rel="preconnect" href="https://cdn.cubing.net">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/stats.css">
+  <link rel="stylesheet" href="css/front.css">
 
+  <!-- Until the site had this page the rankings stood here: an old address of theirs is sent on before anything is drawn. -->
+  <script src="js/ui/moved.js"></script>
   <script src="js/ui/theme.js"></script>
-  <script type="module" src="js/pages/rankings.js"></script>
+  <script type="module" src="js/pages/front.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#results">Skip to the results</a>
+  <a class="skip-link" href="#index">Skip to the index</a>
 
   <header class="masthead">
     <div class="wrap">
@@ -33,199 +34,252 @@
         <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
       </div>
       <h1>
+        <a class="site-name" href="index.html" aria-current="page">
           <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
             <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
             <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
             <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
           </svg>
-        Cubing Time Machine
+          Cubing Time Machine
+        </a>
       </h1>
-      <!-- The statistics of the site: js/ui/menu.js holds the list and fills this in as the page is read. -->
-      <nav class="menu" id="menu" aria-label="Statistics"></nav>
+      <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">Official WCA rankings and records as they stood on any day in history – for the world, every continent and every country.</p>
+      <p class="tagline">The official results of the World Cube Association as they stood on any day in history. Choose a day, and every list is shown as it stood then.</p>
     </div>
   </header>
 
-  <main class="wrap">
-    <noscript><div class="alert">This page needs JavaScript to rebuild the rankings in your browser.</div></noscript>
+  <main class="wrap front">
+    <noscript><div class="alert">The figures and the lists of the day need JavaScript, and so do the pages of this site. The index below is here without it.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
-    <!-- ───────────── What to show ───────────── -->
-    <section class="controls" aria-label="Choose event, region, result type and list size">
-      <div class="field">
-        <h2 class="field-label" id="events-label">Event</h2>
-        <div id="events" class="events" role="radiogroup" aria-labelledby="events-label"></div>
-      </div>
+    <!-- The day: its date, the size of the data and two short lists. js/pages/front.js fills all of it in; the rows
+         of the tables are there from the start so that nothing below them moves. -->
+    <section class="part live" aria-labelledby="today-title">
+      <h2 class="part-date" id="today-title">Today</h2>
+      <p class="part-note" id="fresh">&nbsp;</p>
 
-      <div class="field-row">
-        <div class="field field-region">
-          <h2 class="field-label" id="region-label">Region</h2>
-          <div class="region-controls">
-            <div class="choice" role="radiogroup" aria-labelledby="region-label">
-              <label class="choice-item"><input type="radio" name="level" value="world" checked><span>World</span></label>
-              <label class="choice-item"><input type="radio" name="level" value="continent"><span>Continent</span></label>
-              <label class="choice-item"><input type="radio" name="level" value="country"><span>Country</span></label>
-            </div>
-            <select id="continent" class="select" aria-label="Continent" hidden></select>
-            <select id="country" class="select" aria-label="Country" hidden></select>
+      <h3 class="visually-hidden">Key figures</h3>
+      <dl class="figures">
+        <div class="figure"><dt>Days of history</dt><dd class="figure-value" id="figure-days">–</dd><dd class="figure-note" id="figure-days-note"></dd></div>
+        <div class="figure"><dt>Competitions</dt><dd class="figure-value" id="figure-competitions">–</dd><dd class="figure-note" id="figure-competitions-note"></dd></div>
+        <div class="figure"><dt>Competitors</dt><dd class="figure-value" id="figure-competitors">–</dd><dd class="figure-note">each with a profile</dd></div>
+        <div class="figure"><dt>Results</dt><dd class="figure-value" id="figure-results">–</dd><dd class="figure-note">every official one</dd></div>
+        <div class="figure"><dt>Events</dt><dd class="figure-value" id="figure-events">–</dd><dd class="figure-note" id="figure-events-note"></dd></div>
+        <div class="figure"><dt>Statistics</dt><dd class="figure-value"><span data-count="statistics">81</span></dd><dd class="figure-note">and <span data-count="tools">11</span> tools</dd></div>
+      </dl>
+
+      <div class="front-live">
+        <section aria-labelledby="on-this-day">
+          <h3 class="panel-title" id="on-this-day">On this day</h3>
+          <div class="table-wrap">
+            <table class="data-table front-table" aria-labelledby="on-this-day">
+              <thead>
+                <tr><th scope="col" class="col-date">Year</th><th scope="col" id="day-head">Record set on this day of the year</th></tr>
+              </thead>
+              <tbody id="day-rows">
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+              </tbody>
+            </table>
           </div>
-        </div>
+          <p class="stat-more" id="day-more">&nbsp;</p>
+        </section>
 
-        <div class="field">
-          <h2 class="field-label" id="type-label">Result</h2>
-          <div class="choice" role="radiogroup" aria-labelledby="type-label">
-            <label class="choice-item"><input type="radio" name="type" value="single" checked><span>Single</span></label>
-            <label class="choice-item"><input type="radio" name="type" value="average"><span>Average</span></label>
+        <section aria-labelledby="newest-records">
+          <h3 class="panel-title" id="newest-records">Newest world records</h3>
+          <div class="table-wrap">
+            <table class="data-table front-table" aria-labelledby="newest-records">
+              <thead>
+                <tr><th scope="col" class="col-date">Set on</th><th scope="col">World record</th></tr>
+              </thead>
+              <tbody id="newest-rows">
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+                <tr><td class="col-date">&nbsp;</td><td></td></tr>
+              </tbody>
+            </table>
           </div>
-        </div>
-
-        <!-- How many places the lists have. A text field, not a number field: no spinner, no changes by the
-             mouse wheel, and "1,000" can be typed and shown. js/pages/rankings.js sets the largest size the data holds. -->
-        <div class="field field-top">
-          <label class="field-label" for="top">Top</label>
-          <input id="top" class="number-input" type="text" inputmode="numeric" enterkeyhint="done"
-                 autocomplete="off" spellcheck="false" maxlength="6" value="100" placeholder="100"
-                 aria-describedby="top-hint"
-                 title="How many places the lists have: a whole number from 1 to 100. Empty means 100.">
-          <span id="top-hint" class="visually-hidden">How many places the lists have: a whole number from 1 to 100. Empty means 100.</span>
-        </div>
+          <p class="stat-more" id="newest-more">&nbsp;</p>
+        </section>
       </div>
     </section>
 
-    <!-- ───────────── When ───────────── -->
-    <section class="when" aria-label="Choose the date">
-      <div class="field field-date">
-        <label class="field-label" for="date">Date</label>
-        <div class="date-controls">
-          <div class="stepper">
-            <button id="step-back" class="btn btn-square" type="button" aria-label="Go back one step">
-              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
-            </button>
-            <input id="date" class="date-input" type="date" required>
-            <button id="step-forward" class="btn btn-square" type="button" aria-label="Go forward one step">
-              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"/></svg>
-            </button>
-          </div>
-          <label class="inline-select">
-            <span>Step</span>
-            <select id="step-unit" class="select">
-              <option value="day">1 day</option>
-              <option value="week">1 week</option>
-              <option value="month" selected>1 month</option>
-              <option value="year">1 year</option>
-            </select>
-          </label>
-          <button id="latest" class="btn" type="button" title="Jump to the newest data">Latest</button>
-          <span class="play-group">
-            <button id="play" class="btn btn-play" type="button" title="Play history forward from the selected date">
-              <svg class="icon-play" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 4v16l14-8z" fill="currentColor"/></svg>
-              <svg class="icon-pause" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>
-              <span id="play-label">Play</span>
-            </button>
-            <button id="speed" class="btn btn-speed" type="button" title="Playback speed" aria-label="Playback speed: normal">1×</button>
-          </span>
-        </div>
+    <!-- The index. scripts/front_index.mjs writes the two lists and the numbers from js/stats/index.js: run it
+         after a change there (a test holds this page against it). -->
+    <section class="part" id="index" aria-labelledby="tools" tabindex="-1">
+      <div class="part-head">
+        <h2 class="part-title" id="tools">Tools</h2>
+        <p class="part-note"><span data-count="tools">11</span> pages with a search, a chart or a map of their own.</p>
       </div>
-
-      <figure class="timeline" aria-labelledby="timeline-caption">
-        <figcaption class="timeline-head">
-          <span id="timeline-caption" class="timeline-caption">No. 1 and the last ranked place over time</span>
-          <span id="timeline-legend" class="timeline-legend"></span>
-        </figcaption>
-        <div id="timeline" aria-label="Date. Drag, click or use the arrow keys to travel through time."></div>
-        <p class="timeline-hint">Drag or click the chart to travel through time.<span class="hint-keys"> With the chart focused: ←/→ move one day, Shift+←/→ one week, Page Up/Down one step.</span></p>
-        <details class="timeline-table">
-          <summary>Show this chart as a table</summary>
-          <div id="timeline-table" class="table-wrap"></div>
-        </details>
-      </figure>
-    </section>
-
-    <!-- ───────────── The results ───────────── -->
-    <section class="results" id="results" aria-labelledby="results-title" tabindex="-1">
-      <header class="results-head">
-        <div class="results-heading">
-          <h2 id="results-title">Loading…</h2>
-          <p id="results-date" class="results-date"></p>
-        </div>
-        <label class="inline-select lookup" id="lookup-wrap" hidden>
-          <span>Rank a result</span>
-          <input id="lookup" type="search" placeholder="e.g. 7.50 or 1:23.45" maxlength="16"
-                 autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
-                 aria-describedby="lookup-hint"
-                 title="What would this result have ranked on the chosen date?">
-        </label>
-        <span id="lookup-hint" class="visually-hidden">What would this result have ranked on the chosen date? A single or an average, as chosen under Result. The answer follows this field.</span>
-      </header>
-      <div id="lookup-out" class="lookup-out" hidden></div>
-
-      <h3 id="figures-title" class="visually-hidden" hidden>Key figures</h3>
-      <dl id="figures" class="figures" hidden></dl>
-
-      <div class="tabs" role="tablist" aria-label="Statistics">
-        <button type="button" class="tab" role="tab" id="tab-ranking" data-view="ranking" aria-controls="panel" aria-selected="true">Top <span data-topn>100</span></button>
-        <button type="button" class="tab" role="tab" id="tab-records" data-view="records" aria-controls="panel" aria-selected="false" tabindex="-1">Record history</button>
-        <button type="button" class="tab" role="tab" id="tab-leaders" data-view="leaders" aria-controls="panel" aria-selected="false" tabindex="-1">Days at No. 1</button>
-        <button type="button" class="tab" role="tab" id="tab-tenure" data-view="tenure" aria-controls="panel" aria-selected="false" tabindex="-1">Days in the top <span data-topn>100</span></button>
-        <button type="button" class="tab" role="tab" id="tab-countries" data-view="countries" aria-controls="panel" aria-selected="false" tabindex="-1">Countries</button>
-      </div>
-
-      <div id="panel" class="panel" role="tabpanel" aria-labelledby="tab-ranking">
-        <div class="panel-head">
-          <h3 id="panel-title" class="panel-title"></h3>
-          <div class="toolbar">
-            <label class="inline-select filter">
-              <span>Filter</span>
-              <input id="search" type="search" placeholder="Name, country or competition" maxlength="80" autocomplete="off" spellcheck="false">
-            </label>
-            <label class="inline-select" id="compare-wrap">
-              <span>Movement since</span>
-              <select id="compare" class="select">
-                <option value="off" selected>Off</option>
-                <option value="1w">1 week earlier</option>
-                <option value="1m">1 month earlier</option>
-                <option value="3m">3 months earlier</option>
-                <option value="1y">1 year earlier</option>
-                <option value="5y">5 years earlier</option>
-                <option value="10y">10 years earlier</option>
-              </select>
-            </label>
-            <label class="check" id="current-only-wrap" hidden><input type="checkbox" id="current-only"> <span>Only people in the top <span data-topn>100</span> on this date</span></label>
-            <button id="share" class="btn" type="button"><span id="share-label">Copy link</span></button>
-          </div>
-        </div>
-
-        <!-- The note above the table. It begins with the sentence about how much of the list is on screen; for a long
-             list that sentence keeps a line to itself and ends in a button ("Show all 995 people"): one element that
-             stays, js/pages/rankings.js only changes its text. -->
-        <p id="notice" class="notice" hidden><span id="notice-line" hidden><span id="notice-showing"></span> <button type="button" id="notice-list" class="link-button" data-list="all" data-from="top" hidden></button></span><span id="notice-text"></span></p>
-
-        <div class="table-wrap table-main">
-          <table id="table" class="data-table" aria-labelledby="panel-title">
-            <thead id="table-head"></thead>
-            <tbody id="table-body"></tbody>
-          </table>
-        </div>
-        <p id="key" class="key" hidden></p>
-        <div id="empty" class="empty" hidden></div>
-      </div>
-      <p id="status" class="visually-hidden" aria-live="polite"></p>
-    </section>
-
-    <!-- ───────────── Small print ───────────── -->
-    <section class="about" aria-labelledby="about-title">
-      <h2 id="about-title">How to read this</h2>
-      <ul>
-        <li><strong>One line per person.</strong> Everybody is listed with the best official result they had achieved by the chosen date, exactly like the WCA rankings, only for a day in the past.</li>
-        <li><strong>A result counts from the last day of its competition.</strong> The WCA data does not say on which day of a competition a solve happened, so the picture of a given day includes every competition that had finished by then and whose results have been published. A record that fell again before its competition was over never shows up as a record here, and results of the last few days are usually still arriving.</li>
-        <li><strong>Regions.</strong> A result belongs to the country its owner represented at the time, and to that country's continent – the rule the WCA uses for its own regional rankings and records. Somebody who changed country can appear in two national lists.</li>
-        <li><strong>Shared places.</strong> People with the same result share a place; when that happens at the very end of a list, all of them are shown. Shared records count for everybody who holds them.</li>
-        <li id="about-lookup" hidden><strong>Rank a result.</strong> A result typed into that field is placed among the best results of everybody who had one by the chosen date – all of them, not only the people in the list. It is counted like any other result: whoever has a better one is ahead of it, and people with the same one share its place. The line under the answer says until when it would have been No. 1, in the top 10, the top 100 and the top 1,000 of the chosen region: each date is the first day on which it no longer was.</li>
-        <li><strong>WR</strong>, continental (<abbr title="for example ER, AsR, NAR">CR</abbr>) and <strong>NR</strong> tags are the WCA's own: they mark results it flagged as a record at the time. Because a result only counts here once its competition has ended, a record can in rare cases appear a day late: below a better result that is listed earlier, or after an untagged result has already taken first place.</li>
-        <li><strong>The chart</strong> follows the best result of the list through time and, from the day the list is full, its last place. Times are drawn on a logarithmic scale, so equal distances mean equal percentages: the early years, when records fell by seconds, and recent ones, when they fall by hundredths, fit on one chart.</li>
+      <!-- generated:tools -->
+      <ul class="stat-list tool-list">
+        <li><a href="rankings.html">Rankings</a> <span class="quiet">The top 100 of any day, with records and more.</span></li>
+        <li><a href="sor.html">Sum of ranks</a> <span class="quiet">The all-round ranking of any day.</span></li>
+        <li><a href="clubs.html">Sub-X clubs</a> <span class="quiet">Who had broken a barrier, and when.</span></li>
+        <li><a href="person.html">Competitors</a> <span class="quiet">Anybody’s profile as it stood on any day.</span></li>
+        <li><a href="versus.html">Head-to-head</a> <span class="quiet">Two competitors through time.</span></li>
+        <li><a href="whatif.html">Your times</a> <span class="quiet">Where your results stood in history.</span></li>
+        <li><a href="psych.html">Psych sheets</a> <span class="quiet">Any competition, the day before it began.</span></li>
+        <li><a href="records.html">Oldest records</a> <span class="quiet">The records that had stood the longest.</span></li>
+        <li><a href="today.html">On this day</a> <span class="quiet">The records that were set on a day of the year.</span></li>
+        <li><a href="countries.html">Country race</a> <span class="quiet">How many of the world’s best each country had.</span></li>
+        <li><a href="map.html">World map</a> <span class="quiet">The countries of any day, on a map.</span></li>
       </ul>
-      <p id="data-note" class="data-note"></p>
+      <!-- /generated:tools -->
+    </section>
+
+    <section class="part" aria-labelledby="statistics">
+      <div class="part-head">
+        <h2 class="part-title" id="statistics">Statistics</h2>
+        <p class="part-note"><span data-count="statistics">81</span> lists in <span data-count="groups">9</span> subjects, each of them for any day. What each one lists is said under <a href="stats.html">All statistics</a>.</p>
+      </div>
+      <!-- generated:statistics -->
+      <div class="index-cols">
+        <section class="index-group" aria-labelledby="index-group-records">
+          <h3 class="group-head" id="index-group-records"><a href="stats.html#group-records">Records</a> <span class="group-count">9</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=records-by-person">Records by person</a></li>
+            <li><a href="stats.html?id=world-records-in-most-events">World records in most events</a></li>
+            <li><a href="stats.html?id=world-records-by-country">World records by country</a></li>
+            <li><a href="stats.html?id=current-world-records-by-country">Current world records by country</a></li>
+            <li><a href="stats.html?id=most-records-at-a-competition">Most records at a single competition</a></li>
+            <li><a href="stats.html?id=longest-standing-records">Longest standing records</a></li>
+            <li><a href="stats.html?id=longest-streak-of-world-records">Longest streak of world records</a></li>
+            <li><a href="stats.html?id=potentially-seen-world-records">Potentially seen world records</a></li>
+            <li><a href="stats.html?id=world-championship-records">World Championship records</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-results">
+          <h3 class="group-head" id="index-group-results"><a href="stats.html#group-results">Results</a> <span class="group-count">11</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=best-podiums">Best podiums</a></li>
+            <li><a href="stats.html?id=best-first-result">Best first result</a></li>
+            <li><a href="stats.html?id=best-result-off-podium">Best result not providing a podium</a></li>
+            <li><a href="stats.html?id=worst-result-on-podium">Worst result providing a podium</a></li>
+            <li><a href="stats.html?id=5bld-faster-than-4bld">5BLD became faster than 4BLD</a></li>
+            <li><a href="stats.html?id=5bld-before-4bld">5BLD before 4BLD</a></li>
+            <li><a href="stats.html?id=yearly-rankings">Yearly rankings</a></li>
+            <li><a href="stats.html?id=smallest-single-average-difference">Smallest difference between a single and an average</a></li>
+            <li><a href="stats.html?id=most-frequent-results">Most frequent results</a></li>
+            <li><a href="stats.html?id=top-100-appearances">Appearances in the top 100 results</a></li>
+            <li><a href="stats.html?id=sum-of-ranks">Sum of ranks of chosen events</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-medals-and-places">
+          <h3 class="group-head" id="index-group-medals-and-places"><a href="stats.html#group-medals-and-places">Medals and places</a> <span class="group-count">8</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=medal-collection">Best medal collection</a></li>
+            <li><a href="stats.html?id=medals-from-abroad-by-country">Best medal collection from abroad by country</a></li>
+            <li><a href="stats.html?id=medals-from-abroad-by-person">Best medal collection from abroad by person</a></li>
+            <li><a href="stats.html?id=most-second-places">Most second places</a></li>
+            <li><a href="stats.html?id=most-third-places">Most third places</a></li>
+            <li><a href="stats.html?id=most-fourth-places">Most fourth places</a></li>
+            <li><a href="stats.html?id=most-finals">Most finals</a></li>
+            <li><a href="stats.html?id=complete-competition-winners">Complete competition winners</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-podiums-and-near-misses">
+          <h3 class="group-head" id="index-group-podiums-and-near-misses"><a href="stats.html#group-podiums-and-near-misses">Podiums and near misses</a> <span class="group-count">10</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=most-podiums-at-a-competition">Most podiums at a single competition</a></li>
+            <li><a href="stats.html?id=most-podiums-together">Most podiums together</a></li>
+            <li><a href="stats.html?id=longest-streak-of-podiums">Longest streak of podiums</a></li>
+            <li><a href="stats.html?id=most-competitions-before-winning">Most competitions before winning</a></li>
+            <li><a href="stats.html?id=weeks-with-a-win">Weeks with a win</a></li>
+            <li><a href="stats.html?id=world-championship-podiums-by-country">World Championship podiums by country</a></li>
+            <li><a href="stats.html?id=world-championship-podiums-by-person">World Championship podiums by person</a></li>
+            <li><a href="stats.html?id=uncrowned-kings">Uncrowned kings</a></li>
+            <li><a href="stats.html?id=podium-missers">Podium missers</a></li>
+            <li><a href="stats.html?id=record-missers">Record missers</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-solves-and-milestones">
+          <h3 class="group-head" id="index-group-solves-and-milestones"><a href="stats.html#group-solves-and-milestones">Solves and milestones</a> <span class="group-count">9</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=most-solves">Most completed solves</a></li>
+            <li><a href="stats.html?id=most-solves-by-a-person-at-a-competition">Most solves by one person at a competition</a></li>
+            <li><a href="stats.html?id=most-solves-in-a-year">Most solves in a year</a></li>
+            <li><a href="stats.html?id=solves-milestones">Shortest time to a number of solves</a></li>
+            <li><a href="stats.html?id=longest-time-to-sub-10">Longest time to a sub-10 average</a></li>
+            <li><a href="stats.html?id=shortest-time-to-all-singles">Shortest time to get all singles</a></li>
+            <li><a href="stats.html?id=shortest-time-to-all-singles-and-averages">Shortest time to get all singles and averages</a></li>
+            <li><a href="stats.html?id=all-events-achievers">All events achievers</a></li>
+            <li><a href="stats.html?id=longest-streak-of-personal-records">Longest streak of competitions with a personal record</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-averages-of-many-solves">
+          <h3 class="group-head" id="index-group-averages-of-many-solves"><a href="stats.html#group-averages-of-many-solves">Averages of many solves</a> <span class="group-count">5</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=average-of-n">Average of 5, 12, 25, 50 or 100</a></li>
+            <li><a href="stats.html?id=moving-average">Moving average</a></li>
+            <li><a href="stats.html?id=best-counting-single">Best single counting into an average of 5</a></li>
+            <li><a href="stats.html?id=best-potential-fmc-mean">Best potential FMC mean</a></li>
+            <li><a href="stats.html?id=most-solves-before-bld-success">Most solves before a successful BLD attempt</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-participation">
+          <h3 class="group-head" id="index-group-participation"><a href="stats.html#group-participation">Participation</a> <span class="group-count">13</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=most-competitions">Most competitions</a></li>
+            <li><a href="stats.html?id=most-countries">Most countries</a></li>
+            <li><a href="stats.html?id=most-continents">Most continents</a></li>
+            <li><a href="stats.html?id=most-competitions-abroad">Most competitions abroad</a></li>
+            <li><a href="stats.html?id=competitions-per-year">Competitions per year by person</a></li>
+            <li><a href="stats.html?id=most-competitions-in-a-month">Most competitions in a single month</a></li>
+            <li><a href="stats.html?id=most-competitions-in-a-week">Most competitions in a single week</a></li>
+            <li><a href="stats.html?id=most-distinct-dates">Most distinct dates competed on</a></li>
+            <li><a href="stats.html?id=longest-streak-in-own-country">Longest streak of competitions in own country</a></li>
+            <li><a href="stats.html?id=competitions-milestones">Shortest time to a number of competitions</a></li>
+            <li><a href="stats.html?id=most-people-met">Most people met</a></li>
+            <li><a href="stats.html?id=longest-competitions-path">Longest path through competitions</a></li>
+            <li><a href="stats.html?id=most-name-parts">Most parts in a name</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-competitions-and-countries">
+          <h3 class="group-head" id="index-group-competitions-and-countries"><a href="stats.html#group-competitions-and-countries">Competitions and countries</a> <span class="group-count">12</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=most-competitors">Most competitors at a competition</a></li>
+            <li><a href="stats.html?id=fewest-competitors">Fewest competitors at a competition</a></li>
+            <li><a href="stats.html?id=competitors-by-event">Competitors by event</a></li>
+            <li><a href="stats.html?id=competitions-by-week">Competitions by week</a></li>
+            <li><a href="stats.html?id=competition-days-by-region">Competition days by region</a></li>
+            <li><a href="stats.html?id=competitions-per-year-by-country">Competitions per year by country</a></li>
+            <li><a href="stats.html?id=competitions-per-year-since-2021">Competitions by country, year by year</a></li>
+            <li><a href="stats.html?id=average-event-count">Average event count by competition</a></li>
+            <li><a href="stats.html?id=average-events-by-country">Average number of events at a competition by country</a></li>
+            <li><a href="stats.html?id=sum-of-country-ranks">Sum of country ranks</a></li>
+            <li><a href="stats.html?id=dnf-rate-by-event">DNF rate by event</a></li>
+            <li><a href="stats.html?id=most-solves-at-a-competition">Most solves at a competition</a></li>
+          </ul>
+        </section>
+        <section class="index-group" aria-labelledby="index-group-delegates">
+          <h3 class="group-head" id="index-group-delegates"><a href="stats.html#group-delegates">Delegates</a> <span class="group-count">4</span></h3>
+          <ul class="index-list">
+            <li><a href="stats.html?id=delegated-competitions-per-year">Delegated competitions per year</a></li>
+            <li><a href="stats.html?id=most-delegated-competitions">Most delegated competitions</a></li>
+            <li><a href="stats.html?id=most-frequent-delegate-pairs">Most frequent delegate pairs</a></li>
+            <li><a href="stats.html?id=most-records-delegated">Most records delegated</a></li>
+          </ul>
+        </section>
+      </div>
+      <!-- /generated:statistics -->
+    </section>
+
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">How this site works</h2>
+      <ul>
+        <li><strong>Any day.</strong> Every page has a date. It shows what stood at the end of that day, from the first competition on June 5, 1982 to the newest results.</li>
+        <li><strong>A result counts from the last day of its competition.</strong> The WCA’s data does not say on which day of a competition a solve was done.</li>
+        <li><strong>Worked out in your browser.</strong> The site is plain files: every list is put together in your browser from the results, so its pages need JavaScript.</li>
+        <li><strong>Rebuilt every night</strong> from the results the World Cube Association publishes.</li>
+        <li><strong>Found elsewhere.</strong> Many of the statistics are also published, for today’s results, by <a href="https://statistics.worldcubeassociation.org/" rel="noopener">WCA Statistics</a>, by <a href="https://jonatanklosko.github.io/wca_statistics/" rel="noopener">Jonatan Kłosko’s WCA statistics</a> and by <a href="https://cubing.com/results/statistics" rel="noopener">cubing.com</a>. Each statistic here names where else it is found.</li>
+      </ul>
+      <p id="pending" class="data-note" hidden></p>
     </section>
   </main>
 

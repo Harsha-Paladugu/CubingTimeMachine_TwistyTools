@@ -96,7 +96,7 @@ start(async (meta) => {
       if (!whole) return;
       writeParams({ event: event.id, type: kind, shade: shade === 'record' ? '' : shade, date: day === meta.lastDay ? '' : dayToISO(day) });
       const link = (key) => (event.regions && Object.hasOwn(event.regions, key)
-        ? `<a href="index.html?event=${encodeURIComponent(event.id)}&amp;type=${kind}&amp;region=${key}&amp;date=${dayToISO(day)}">${esc(nameOf.get(key) || key)}</a>`
+        ? `<a href="rankings.html?event=${encodeURIComponent(event.id)}&amp;type=${kind}&amp;region=${key}&amp;date=${dayToISO(day)}">${esc(nameOf.get(key) || key)}</a>`
         : esc(nameOf.get(key) || key));
       showTable(`<tr><th scope="col" class="col-rank">#</th><th scope="col" class="col-name">Country</th>`
         + `<th scope="col" class="col-num">${shade === 'record' ? 'National record' : 'People in the list'}</th></tr>`,

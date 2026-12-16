@@ -15,8 +15,11 @@ export const $ = (id) => document.getElementById(id);
 
 let version = '';
 
-/** Start a page: load the index of the data, then call setup(meta). A failure leaves one message on the page. */
-export function start(setup) {
+/**
+ * Start a page: load the index of the data, then call setup(meta). A failure leaves one message on the page.
+ * `icons` is false for a page that shows no event icons, so that it does not ask for their font.
+ */
+export function start(setup, icons = true) {
   const fail = (message) => {
     document.documentElement.classList.add('is-broken');
     showAlert($('alert'), message, () => location.reload());
@@ -33,7 +36,7 @@ export function start(setup) {
     version = dataVersion(meta);
     fillExportDate($('attribution-date'), meta);
     await setup(meta);
-    loadIconFont();
+    if (icons) loadIconFont();
   }, fail);
 }
 

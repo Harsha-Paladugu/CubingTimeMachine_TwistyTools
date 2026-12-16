@@ -194,6 +194,34 @@ export function recordsBeaten(table, regionsOfCountry, wanted) {
   return found;
 }
 
+/** What a record of the world or of a continent is called for short. */
+export const RECORD_CODES = { world: 'WR', africa: 'AfR', asia: 'AsR', europe: 'ER', 'north-america': 'NAR', oceania: 'OcR', 'south-america': 'SAR' };
+
+/**
+ * The records of the regions `wanted(key)` in every event: recordsBeaten for the single and the average of each
+ * file of records (`files[i]` belongs to `events[i]`). A result that was the record of the world is not listed
+ * again as the record of its continent. `regionsOf(country id)` gives the keys of the regions of a country.
+ * Returns [{ day, key, value, previous, row, event, kind, file, table }], event by event.
+ */
+export function recordsSet(events, files, regionsOf, wanted) {
+  const found = [];
+  files.forEach((file, at) => {
+    const regions = file.countries.map(regionsOf);
+    for (const kind of ['single', 'average']) {
+      const table = file[kind];
+      if (!table) continue;
+      const taken = new Set();
+      const worldFirst = (hit) => (hit.key === 'world' ? 0 : 1);
+      for (const hit of recordsBeaten(table, regions, wanted).sort((x, y) => worldFirst(x) - worldFirst(y))) {
+        if (taken.has(hit.row)) continue;
+        taken.add(hit.row);
+        found.push({ ...hit, event: events[at], kind, file, table });
+      }
+    }
+  });
+  return found;
+}
+
 /** The round barrier a time went under for the first time, as a value ("5.00" for 4.90 after 5.25); 0 for none. */
 export function barrierBroken(previous, value) {
   if (!(previous > value)) return 0;

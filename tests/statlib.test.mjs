@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compareBests, clubMembers, clubGrowth, activeEvents, bestsOf, sumOfRanks, beatenAfter, recordsBeaten, barrierBroken,
+  compareBests, clubMembers, clubGrowth, activeEvents, bestsOf, sumOfRanks, beatenAfter, recordsBeaten, recordsSet, barrierBroken,
   podiumOf, climbsOf, recordsSetAt, prepareFast, fastCovers, timesUnder, firstOf, collectionOf, daysHeld, barriersOf, numberOf,
 } from '../js/core/statlib.js';
 
@@ -73,6 +73,24 @@ test('records: when they were beaten, and the barriers they broke', () => {
   assert.equal(barrierBroken(610, 490), 500);
   assert.equal(barrierBroken(3120, 2950), 3000);
   assert.equal(barrierBroken(490, 490), 0);
+
+  // The records of every event in one list: a record of the world is not the record of its continent once more.
+  const files = [
+    { countries: ['A', 'B'], single: rows, average: null },
+    { countries: ['B'], single: table([[15, 0, 300, 0]]), average: table([[25, 0, 350, 0], [35, 1, 340, 0]]) },
+  ];
+  const regionsOf = (country) => (country === 'A' ? ['world', 'x'] : ['world', 'y']);
+  const set = recordsSet(['first', 'second'], files, regionsOf, () => true);
+  assert.deepEqual(set.map((item) => [item.event, item.kind, item.day, item.key, item.value, item.row]), [
+    ['first', 'single', 10, 'world', 1000, 0], ['first', 'single', 20, 'world', 880, 2], ['first', 'single', 40, 'world', 700, 4],
+    ['first', 'single', 30, 'x', 880, 3],       // equal to the record of the world, but better than the 1000 of its own region
+    ['second', 'single', 15, 'world', 300, 0], ['second', 'average', 25, 'world', 350, 0], ['second', 'average', 35, 'world', 340, 1],
+  ]);
+  assert.equal(set[1].file, files[0]);
+  assert.equal(set[5].table, files[1].average);
+  // Without the world, the regions below it are what is left.
+  assert.deepEqual(recordsSet(['first'], files.slice(0, 1), regionsOf, (key) => key !== 'world').map((item) => [item.day, item.key, item.value]),
+    [[10, 'x', 1000], [20, 'y', 880], [30, 'x', 880], [40, 'x', 700]]);
 });
 
 test('a competition, looked back at', () => {

@@ -10,7 +10,8 @@ import {
   top, topPeople, smallestRows, groupRows, weekOf, mondayOf, monthOf, recordLevel, eachRecord, recordsByCompetition, championshipsOf,
   personalBests, ranks, firstVisits, eachFinal,
 } from '../js/stats/lib.js';
-import { STATISTICS, GROUPS, findStatistic } from '../js/stats/index.js';
+import { STATISTICS, GROUPS, PAGES, groupId, findStatistic } from '../js/stats/index.js';
+import { withIndex, counts } from '../scripts/front_index.mjs';
 import { optionsOf, valuesOf, cellText } from '../js/stats/run.js';
 import { PARTS } from '../js/stats/data.js';
 import { isoToDay, yearOf } from '../js/core/dates.js';
@@ -304,4 +305,20 @@ test('most competitions, medals, records, solves and podiums of the small world'
     [1, 'Gamma2011', '30.70', 'Bob Beta 9.80, Ann Alpha 9.90, Cy Cyan 11.00'],
     [2, 'Alpha2010', '32.80', 'Ann Alpha 10.00, Bob Beta 10.90, Cy Cyan 11.90']]);   // Beta's third place has no average
   assert.deepEqual((await run(hub, findStatistic('best-podiums'), { region: 'europe' })).table, []);
+});
+
+test('the front page lists every tool and every statistic', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  // The page is what scripts/front_index.mjs writes from the lists: a statistic that was added or renamed is not on it until then.
+  assert.ok(withIndex(page) === page, 'index.html is out of date: run "node scripts/front_index.mjs"');
+  for (const statistic of STATISTICS) assert.ok(page.includes(`href="stats.html?id=${statistic.id}"`), statistic.id);
+  for (const tool of PAGES) assert.ok(page.includes(`<a href="${tool.page}">${tool.title}</a>`), tool.page);
+  for (const group of GROUPS) assert.ok(page.includes(`href="stats.html#${groupId(group)}"`), group);
+  assert.deepEqual(counts(), { tools: PAGES.length, statistics: STATISTICS.length, groups: GROUPS.length });
+  assert.equal(new Set(GROUPS.map(groupId)).size, GROUPS.length);
+  // Every tool is a page of its own, and where it names a subject it is one of the subjects.
+  for (const tool of PAGES) {
+    await readFile(new URL(`../${tool.page}`, import.meta.url), 'utf8');
+    assert.ok(tool.title && tool.about && (!tool.group || GROUPS.includes(tool.group)), tool.page);
+  }
 });

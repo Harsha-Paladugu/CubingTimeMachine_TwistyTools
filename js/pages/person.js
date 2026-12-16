@@ -229,7 +229,7 @@ function rankHtml(rank, job, region, day) {
   if (region !== 'world') params.set('region', region);
   params.set('date', dayToISO(day));
   if (rank > meta.topN) params.set('top', String(longest));
-  return `<a href="index.html?${esc(params.toString())}">${number(rank)}</a>`;
+  return `<a href="rankings.html?${esc(params.toString())}">${number(rank)}</a>`;
 }
 
 function showRanks(job, file, day, regions) {

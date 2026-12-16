@@ -35,17 +35,18 @@
         <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
       </div>
       <h1>
+        <a class="site-name" href="index.html">
           <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
             <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
             <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
             <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
           </svg>
-        Cubing Time Machine
+          Cubing Time Machine
+        </a>
       </h1>
-      <!-- The statistics of the site: js/ui/menu.js holds the list and fills this in as the page is read. -->
-      <nav class="menu" id="menu" aria-label="Statistics"></nav>
+      <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">Every statistic of the cubing world in one place, each of them for any day.</p>
     </div>
   </header>
 
@@ -54,28 +55,37 @@
     <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
-    <!-- The catalogue: every statistic there is, by subject. Shown when the address names none. -->
+    <!-- The catalogue: the tools and every statistic there is, subject by subject. Shown when the address names
+         no statistic; js/pages/stats.js writes the lists and the line of links that jumps to a subject. -->
     <section id="catalogue" class="catalogue" aria-labelledby="catalogue-title" hidden>
-      <h2 id="catalogue-title">All statistics</h2>
+      <header class="results-head">
+        <h2 id="catalogue-title">All statistics</h2>
+      </header>
       <p id="catalogue-lead" class="stat-lead"></p>
-      <div class="field">
-        <label class="field-label" for="find">Find a statistic</label>
+      <div class="catalogue-find">
+        <label class="field-label" for="find">Find a statistic or a tool</label>
         <input id="find" class="find-input" type="search" autocomplete="off" spellcheck="false">
+        <span id="catalogue-count" class="catalogue-count" aria-live="polite"></span>
       </div>
+      <ul id="catalogue-jump" class="jump" aria-label="Subjects"></ul>
       <div id="catalogue-list"></div>
     </section>
 
-    <!-- One statistic (stats.html?id=...): js/pages/stats.js puts in the controls it has and fills the table. -->
+    <!-- One statistic (stats.html?id=...): the way back, what it is, its choices, then the list.
+         js/pages/stats.js puts in the controls it has and fills the table. -->
     <div id="statistic" hidden>
-      <p class="stat-back"><a href="stats.html"><span aria-hidden="true">←</span> All statistics</a></p>
-      <section id="controls" class="controls stat-controls" aria-label="What to show"></section>
+      <p class="trail">
+        <a href="stats.html"><span aria-hidden="true">←</span> All statistics</a> <span aria-hidden="true">/</span>
+        <a id="trail-group" href="stats.html"></a>
+      </p>
 
-      <section class="results sheet" id="results" aria-labelledby="results-title">
+      <section class="results sheet stat-sheet" id="results" aria-labelledby="results-title">
         <header class="results-head">
           <h2 id="results-title">Statistic</h2>
-          <p id="results-note" class="sheet-asof" aria-live="polite"></p>
         </header>
         <p id="lead" class="stat-lead"></p>
+        <section id="controls" class="controls stat-controls" aria-label="What to show"></section>
+        <p id="results-note" class="sheet-asof" aria-live="polite"></p>
         <div class="table-wrap table-main">
           <table id="table" class="data-table sheet-table stat-table" aria-labelledby="results-title" hidden>
             <thead id="table-head"></thead>
@@ -83,6 +93,7 @@
           </table>
         </div>
         <p id="more" class="stat-more"></p>
+        <p id="siblings" class="stat-more"></p>
       </section>
 
       <section class="about" aria-labelledby="about-title">

@@ -34,15 +34,17 @@
         <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
       </div>
       <h1>
+        <a class="site-name" href="index.html">
           <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
             <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
             <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
             <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
           </svg>
-        Cubing Time Machine
+          Cubing Time Machine
+        </a>
       </h1>
-      <!-- The statistics of the site: js/ui/menu.js holds the list and fills this in as the page is read. -->
-      <nav class="menu" id="menu" aria-label="Statistics"></nav>
+      <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
       <p class="tagline">The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.</p>
     </div>
@@ -78,7 +80,7 @@
     <!-- A copy of the data without competition files: one sentence instead of a search that cannot work. -->
     <div id="no-sheets" class="empty" hidden>
       <p class="empty-title">No psych sheets in this copy of the data</p>
-      <p>It was built without the competition files that psych sheets are made from. <a href="index.html">The rankings</a> work as usual.</p>
+      <p>It was built without the competition files that psych sheets are made from. <a href="rankings.html">The rankings</a> work as usual.</p>
     </div>
 
     <!-- ───────────── The sheet ───────────── -->

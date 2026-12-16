@@ -11,7 +11,7 @@ import {
   reasonOf, number, esc,
 } from '../ui/kit.js';
 import { Hub } from '../stats/data.js';
-import { STATISTICS, GROUPS, PAGES, findStatistic, sourceLinks } from '../stats/index.js';
+import { STATISTICS, GROUPS, PAGES, groupId, findStatistic, sourceLinks } from '../stats/index.js';
 import { optionsOf, runStatistic, cellText, resultText, eventsOf, valuesOf, LIMITS } from '../stats/run.js';
 import { isoToDay, dayToISO, formatLong, formatMedium } from '../core/dates.js';
 import { fold } from '../core/text.js';
@@ -20,23 +20,45 @@ const NUMERIC = ['number', 'decimal', 'percent', 'days', 'result'];
 
 // ───────────────────────── the catalogue ─────────────────────────
 
+const statisticHref = (statistic) => `stats.html?id=${encodeURIComponent(statistic.id)}`;
+
 function catalogue() {
-  const entries = [...STATISTICS.map((statistic) => ({ ...statistic, href: `stats.html?id=${encodeURIComponent(statistic.id)}` })),
-    ...PAGES.map((page) => ({ ...page, href: page.page }))];
+  document.title = 'Cubing Time Machine – all statistics';
+  const tools = PAGES.map((page) => ({ ...page, href: page.page }));
+  const statistics = STATISTICS.map((statistic) => ({ ...statistic, href: statisticHref(statistic) }));
+  const total = tools.length + statistics.length;
+  const row = (entry) => `<li><a href="${esc(entry.href)}">${esc(entry.title)}</a> <span class="quiet">${esc(entry.about)}</span></li>`;
+  // A block of the list: a heading with the number of its lines, the lines, and what may follow them.
+  const block = (id, title, items, after = '') => (items.length === 0 ? '' : `<section aria-labelledby="${id}">`
+    + `<h3 class="group-head" id="${id}">${esc(title)} <span class="group-count">${number(items.length)}</span></h3>`
+    + `<ul class="stat-list">${items.map(row).join('')}</ul>${after}</section>`);
+  const jump = (id, title, count) => `<li><a href="#${id}">${esc(title)}</a> <span class="group-count">${number(count)}</span></li>`;
   const draw = () => {
     const words = fold($('find').value).split(/\s+/).filter(Boolean);
-    const found = entries.filter((entry) => words.every((word) => fold(`${entry.title} ${entry.about} ${entry.group}`).includes(word)));
-    $('catalogue-list').innerHTML = GROUPS.map((group) => {
-      const items = found.filter((entry) => entry.group === group);
-      return items.length === 0 ? '' : `<h3 class="catalogue-group">${esc(group)}</h3><ul class="stat-list">${items.map((entry) => (
-        `<li><a href="${esc(entry.href)}">${esc(entry.title)}</a> <span class="quiet">${esc(entry.about)}</span></li>`)).join('')}</ul>`;
-    }).join('') || '<p class="stat-lead">No statistic has these words.</p>';
+    const has = (entry, subject) => words.every((word) => fold(`${entry.title} ${entry.about} ${subject}`).includes(word));
+    const foundTools = tools.filter((tool) => has(tool, `tools ${tool.group}`));
+    const found = statistics.filter((statistic) => has(statistic, statistic.group));
+    const count = foundTools.length + found.length;
+    // While a word is typed the list is what was found and nothing else.
+    $('catalogue-count').textContent = words.length === 0 ? '' : count === 0 ? 'Nothing has these words.' : `${number(count)} of ${number(total)}`;
+    $('catalogue-jump').hidden = words.length > 0;
+    $('catalogue-list').innerHTML = block('group-tools', 'Tools', foundTools) + GROUPS.map((group) => {
+      const related = words.length ? [] : tools.filter((tool) => tool.group === group);
+      const also = related.length === 0 ? '' : `<p class="see-also">Tools on this subject: ${related.map((tool) => (
+        `<a href="${esc(tool.href)}">${esc(tool.title)}</a>`)).join(', ')}.</p>`;
+      return block(groupId(group), group, found.filter((statistic) => statistic.group === group), also);
+    }).join('');
   };
-  $('catalogue-lead').textContent = `${number(entries.length)} statistics, each of them for any day since the first competition. `
-    + 'They are worked out in your browser from the results of the World Cube Association.';
+  $('catalogue-lead').textContent = `${number(statistics.length)} statistics and ${number(tools.length)} tools, each of them for any day since the first `
+    + 'competition. They are worked out in your browser from the results of the World Cube Association.';
+  $('catalogue-jump').innerHTML = jump('group-tools', 'Tools', tools.length)
+    + GROUPS.map((group) => jump(groupId(group), group, statistics.filter((statistic) => statistic.group === group).length)).join('');
   $('find').addEventListener('input', draw);
   $('catalogue').hidden = false;
   draw();
+  // The address may name a subject (stats.html#group-records), which is on the page only now.
+  const named = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  if (named) named.scrollIntoView();
 }
 
 // ───────────────────────── one statistic ─────────────────────────
@@ -85,6 +107,12 @@ async function statisticPage(meta, statistic) {
   document.title = `Cubing Time Machine – ${statistic.title}`;
   $('results-title').textContent = statistic.title;
   $('lead').textContent = statistic.about;
+  // The way back names the subject, and the others of the subject follow the list.
+  $('trail-group').textContent = statistic.group;
+  $('trail-group').href = `stats.html#${groupId(statistic.group)}`;
+  const others = STATISTICS.filter((other) => other.group === statistic.group && other !== statistic);
+  $('siblings').innerHTML = others.length === 0 ? '' : `More in <a href="stats.html#${groupId(statistic.group)}">${esc(statistic.group)}</a>: `
+    + `${others.map((other) => `<a href="${esc(statisticHref(other))}">${esc(other.title)}</a>`).join(', ')}.`;
   $('about-list').innerHTML = [...(statistic.notes || []),
     'A competition counts from its last day on, as everywhere on this site: the list of a day has the results of every competition that was over by then.']
     .map((line) => `<li>${esc(line)}</li>`).join('');

@@ -735,7 +735,7 @@ function drawTable(sheet) {
   // The way to the rankings of that day - not where the rankings have no list of that kind by then.
   const firstDay = eventsById.get(event)?.[by]?.firstDay;
   if (Number.isInteger(firstDay) && firstDay <= day) {
-    notes.push(`<span class="screen-only"><a class="nowrap" href="index.html?event=${encodeURIComponent(event)}&amp;type=${by}&amp;date=${dayToISO(day)}">`
+    notes.push(`<span class="screen-only"><a class="nowrap" href="rankings.html?event=${encodeURIComponent(event)}&amp;type=${by}&amp;date=${dayToISO(day)}">`
       + `World top ${number(meta.topN)} on ${esc(formatMedium(day))}</a>.</span>`);
   }
   const pending = pendingCompetitions(meta.pending, day, ', so the bests and world ranks on this sheet can still change');
