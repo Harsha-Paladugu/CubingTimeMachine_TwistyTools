@@ -111,6 +111,10 @@ jobs:
       # 12 rankings of a larger size, the places of 210 results, the days on
       # which 60 results were beaten, 20 psych sheets, the profiles of 24
       # people on three days each and every round of 16 people.
+      # An export whose ranking tables do not have the newest competitions yet
+      # is built all the same when leaving those competitions out makes the
+      # two agree. A check that fails is shown as an error on the page of the
+      # run, where everybody can read it (the log is for signed-in people).
       # The data comes to about 36,000 files and 755 MB. A GitHub Pages site
       # may be 1 GB at most; from 800 MB on the log of this step warns that it
       # is getting close (the options --deep, --no-everyone, --no-competitions

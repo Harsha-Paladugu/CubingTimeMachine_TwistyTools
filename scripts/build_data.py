@@ -210,6 +210,7 @@ SCHEMA_VERSION = 2             # version of the JSON files this script writes
 RETIRED_RANK = 900             # events.rank >= this means "no longer an official event"
 PENDING_WINDOW = 30            # days before the export in which a finished competition may still lack its results
 MAX_SHRINK_PERCENT = 10        # a build that much smaller than the previous one needs --allow-shrink
+MAX_LATE_COMPETITIONS = 200    # as many competitions may be newer than the ranks tables (see late_competitions)
 MAX_ATTEMPT_NUMBER = 100       # result_attempts.attempt_number beyond this is not believed
 SIZE_WARNING_BYTES = 800 * 10 ** 6     # a GitHub Pages site may be 1 GB at most; from here on the log says so
 CROSSING_DAYS_SAVED = 1200     # how many crossing days a --fixtures file lists per sample (enough for a top 1,000)
@@ -1627,8 +1628,13 @@ class ExpectedRanks:
 
 
 def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n: int, which: str,
-                             deeper: dict | None = None, deep_n: int = 0, standings: dict | None = None) -> list[str]:
+                             deeper: dict | None = None, deep_n: int = 0, standings: dict | None = None,
+                             without: set | None = None) -> list[str]:
     """Compare what this build says about the export date with the WCA's own ranks_* tables.
+
+    With `without` (indexes of competitions, see late_competitions) the tables are held against
+    this build minus the results of those competitions: everybody's best and ranks only, because
+    the lists of the ranking files cannot leave a competition out.
 
     Up to three things are held against each table:
       * the top N that follows from the rows of the standard files;
@@ -1742,12 +1748,12 @@ def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n
             continue
         world_events = {e for (e, k, r) in kept if k == kind and r == WORLD}
         region_lists = {(e, r) for (e, k, r) in kept if k == kind and r != WORLD}
-        events = sorted({event_id for event_id, rows in shallow.items() if rows} | world_events)
+        events = [] if without else sorted({event_id for event_id, rows in shallow.items() if rows} | world_events)
         for event_id in events:
             compare(event_id, WORLD, listed(kept, event_id, WORLD, top_n), shallow.get(event_id, set()))
         checked_regions = 0
         places = 0          # places of this build's regional rankings that were held against the WCA's
-        if check_regions:
+        if check_regions and not without:
             keys = {pair for pair, rows in regional.items() if upto(rows, top_n)} | region_lists
             for event_id, key in sorted(keys):
                 places += compare(event_id, key, listed(kept, event_id, key, top_n),
@@ -1761,12 +1767,13 @@ def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n
                     + ("there are none" if not checked_regions else
                        f"none of the {checked_regions} lists anybody under the country the persons table gives them"))
         failed = len(problems) - before
-        log(f"checked {kind} rankings against {table}: {len(events)} world"
-            + (f", {checked_regions} continental and national ({places:,} places)" if check_regions else "")
-            + f" - {'OK' if not failed else f'{failed} MISMATCH(ES)'}")
+        if not without:
+            log(f"checked {kind} rankings against {table}: {len(events)} world"
+                + (f", {checked_regions} continental and national ({places:,} places)" if check_regions else "")
+                + f" - {'OK' if not failed else f'{failed} MISMATCH(ES)'}")
 
         # ---- the top M of the deeper files ----
-        if deep_n:
+        if deep_n and not without:
             before = len(problems)
             events = sorted(set(world) | world_events)
             for event_id in events:
@@ -1798,6 +1805,8 @@ def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n
                 if standing is None:
                     unread += 1
                     continue            # the file does not decode, and check_everyone() has said so
+                if without:
+                    standing = standing_without(export, event_id, kind, standing, without)
                 expected = ExpectedRanks(export, regions, standing)
                 waiting = set(expected.world)       # the people of the file whom the table has not mentioned yet
                 reported = {key for (e, key) in differs if e == event_id}
@@ -1826,10 +1835,102 @@ def verify_against_wca_ranks(export: Export, regions: Regions, kept: dict, top_n
                         f"there and here), {len(only_theirs):,} person(s) only in the WCA table "
                         f"{sorted(only_theirs)[:5]}, {len(only_mine):,} only in the everyone file {only_mine[:5]}")
             failed = len(problems) - before
-            log(f"checked everybody's {kind} bests against {table}: {compared:,} people in {len(events) - unread} event(s)"
+            log(f"checked everybody's {kind} bests against {table}"
+                + (f", without {len(without)} competition(s) the table lacks" if without else "")
+                + f": {compared:,} people in {len(events) - unread} event(s)"
                 + (f" ({unread} left out: the everyone file cannot be read)" if unread else "")
                 + f" - {'OK' if not failed else f'{failed} MISMATCH(ES)'}")
     return problems
+
+
+def late_competitions(export: Export, standings: dict) -> set:
+    """The competitions whose results the ranks tables of this export do not have yet.
+
+    The WCA works out its ranks tables some time after results are posted, and an export that is
+    made in between has the new results without their ranks. Then nobody is worse here than in
+    the tables, and whoever is better has the better results from the competitions in question.
+
+    Returns the indexes of the competitions at which somebody has a result that beats the best the
+    table gives them (any result, for somebody the table does not list in that event): the fewest
+    competitions the tables can be missing. Whether that is all there is to the difference is for
+    verify_against_wca_ranks(..., without=...) to say. The answer is empty when the tables do not
+    simply lag: nobody is better here, a table knows a better result or a person that this build
+    does not (no missing competition explains that), a table or an everyone file is missing, or
+    more than MAX_LATE_COMPETITIONS competitions would have to be missing.
+    """
+    late = set()
+    for kind, table in (("single", "ranks_single"), ("average", "ranks_average")):
+        if find_member(export.zf, table) is None:
+            return set()
+        theirs = {}         # event -> {person: the best the table gives them}
+        text, index = open_table(export.zf, table)
+        k_best, k_person, k_event = columns(index, table, "best", "person_id", "event_id")
+        need = max(k_best, k_person, k_event)
+        with text:
+            for line in text:
+                f = line.rstrip("\r\n").split("\t")
+                if len(f) <= need:
+                    continue
+                person = export.person_index.get(f[k_person])
+                if person is None:
+                    return set()                    # somebody this build has no result for
+                theirs.setdefault(f[k_event], {})[person] = to_int(f[k_best])
+        for event_id in sorted(set(theirs) | {e for (e, k) in standings if k == kind}):
+            standing = standings.get((event_id, kind))
+            if standing is None:
+                return set()                        # no everyone file to go by
+            mine = {}
+            for person, _country, best in zip(*standing):
+                if best < mine.get(person, best + 1):
+                    mine[person] = best
+            table_bests = theirs.get(event_id, {})
+            if any(best < mine.get(person, 0) or person not in mine for person, best in table_bests.items()):
+                return set()                        # the table is ahead of this build somewhere
+            beaten = {person: table_bests.get(person) for person, best in mine.items()
+                      if best != table_bests.get(person)}
+            if not beaten:
+                continue
+            ev = export.rows[event_id]
+            values = ev.best if kind == "single" else ev.avg
+            people, comps = ev.person, ev.comp
+            for row in range(len(ev)):
+                person = people[row]
+                if person in beaten and values[row] > 0 and (beaten[person] is None or values[row] < beaten[person]):
+                    late.add(comps[row])
+    return late if len(late) <= MAX_LATE_COMPETITIONS else set()
+
+
+def standing_without(export: Export, event_id: str, kind: str, standing: tuple, without: set) -> tuple:
+    """A standing of check_everyone() as it would be had the competitions `without` not been held.
+
+    Only the bests of the people who took part in one of those competitions are worked out anew,
+    from the rows of the event; everybody else keeps what the everyone file says, so that it is
+    still the file that is held against the WCA's table.
+    """
+    ev = export.rows[event_id]
+    values = ev.best if kind == "single" else ev.avg
+    people, countries, comps = ev.person, ev.ctry, ev.comp
+    width = len(export.country_ids)
+    touched = {people[row] * width + countries[row] for row in range(len(ev))
+               if comps[row] in without and values[row] > 0}
+    if not touched:
+        return standing
+    left = {}           # person and country -> their best at the other competitions
+    for row in range(len(ev)):
+        key = people[row] * width + countries[row]
+        if key in touched and comps[row] not in without and 0 < values[row] < left.get(key, values[row] + 1):
+            left[key] = values[row]
+    owners, where, bests = array.array("i"), array.array("i"), array.array("q")
+    for person, country, best in zip(*standing):
+        key = person * width + country
+        if key in touched:
+            best = left.get(key)
+            if best is None:
+                continue                            # all their results in this event are from those competitions
+        owners.append(person)
+        where.append(country)
+        bests.append(best)
+    return owners, where, bests
 
 
 def check_people(export: Export, kept: dict, deeper: dict) -> list[str]:
@@ -2810,11 +2911,21 @@ def competition_files(export: Export, sheets: psych_sheets.Sheets) -> tuple[list
     return texts, index_text, problems
 
 
+def annotate(reasons: list[str]) -> None:
+    """In a GitHub Actions run, put the reasons on the page of the run: its log is for signed-in people only."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    for reason in reasons[:9]:          # GitHub shows ten per step; the last one is the exit code
+        text = reason[:1000].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::error title=The data was not built::{text}", flush=True)
+
+
 def report(problems: list[str]) -> None:
     for problem in problems[:40]:
         log(f"CHECK FAILED: {problem}")
     if len(problems) > 40:
         log(f"... and {len(problems) - 40} more")
+    annotate(problems)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -3005,6 +3116,7 @@ def main(argv: list[str] | None = None) -> int:
             log(f"SMALLER THAN THE PREVIOUS BUILD ({previous_meta}): {line}")
         if shrunk and not args.allow_shrink:
             report(problems)
+            annotate([f"smaller than the build that is online: {line}" for line in shrunk])
             log(f"Nothing was written because this build is over {MAX_SHRINK_PERCENT} % smaller than the "
                 "previous one (use --allow-shrink if that is expected).")
             return 1
@@ -3040,8 +3152,26 @@ def main(argv: list[str] | None = None) -> int:
             everyone_problems, standings = check_everyone(export, kept, deeper, everyone)
             problems += everyone_problems
         if not args.skip_verify:
-            problems += verify_against_wca_ranks(export, regions, kept, args.top, args.regions, deeper, args.deep,
-                                                 standings)
+            mismatches = verify_against_wca_ranks(export, regions, kept, args.top, args.regions, deeper, args.deep,
+                                                  standings)
+            # An export that is made after results were posted and before the WCA worked out its ranks
+            # tables anew has the results without their ranks. The tables then are this build without
+            # the newly posted competitions, and that is what they are held against instead.
+            late = late_competitions(export, standings) if mismatches and standings else set()
+            if late:
+                names = sorted(export.comp_ids[index] for index in late)
+                shown = ", ".join(names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
+                log(f"The ranks tables may lack the results of {len(late)} competition(s) of this export ({shown}): "
+                    "comparing everybody's bests and ranks once more without them")
+                if verify_against_wca_ranks(export, regions, kept, args.top, args.regions, deeper, args.deep,
+                                            standings, late):
+                    log("That is not all there is to the difference: the mismatches stand")
+                else:
+                    log(f"NOTE: the ranks tables of this export do not have the results of {shown} yet. Without "
+                        "them everybody's best and ranks are the WCA's own, so the mismatches above are not "
+                        "failed checks")
+                    mismatches = []
+            problems += mismatches
         del standings
         reference = None
         if args.selftest > 0:

@@ -2936,6 +2936,69 @@ class FailClosed(BuildCase):
         code, output = self.build(self.export(tables), "--top", 2, "--deep", 0, "--no-everyone")
         self.assertEqual(code, 0, output)
 
+    @staticmethod
+    def tables_before_zeta() -> dict:
+        """The export with the ranks tables as they were before the results of ZetaOpen2011 came in.
+
+        That competition gave Eve her 980 and her 1190 in 3x3x3 (1200 and 1400 before) and her only
+        result in magic.
+        """
+        tables = standard_tables()
+        tables["ranks_single"][1:] = [
+            [300, GUS, "222", 1, 1, 1], [350, ANN, "222", 2, 1, 1],
+            [980, BOB, "333", 1, 1, 1], [990, FAY, "333", 2, 2, 1], [995, DEE, "333", 3, 3, 2],
+            [1000, ANN, "333", 4, 4, 2], [1000, CY, "333", 4, 1, 1], [1200, EVE, "333", 6, 5, 3],
+            [150, ANN, "magic", 1, 1, 1], [150, FAY, "magic", 1, 1, 1], [170, DEE, "magic", 3, 3, 1]]
+        tables["ranks_average"][1:] = [
+            [1190, BOB, "333", 1, 1, 1], [1200, ANN, "333", 2, 2, 1], [1250, CY, "333", 3, 1, 1],
+            [1250, DEE, "333", 3, 3, 2], [1400, EVE, "333", 5, 4, 3]]
+        return tables
+
+    def test_ranks_tables_that_lag_behind_the_results(self) -> None:
+        """An export made after results were posted and before the WCA ranked them is built all the same."""
+        code, output = self.build(self.export(self.tables_before_zeta()))
+        self.assertEqual(code, 0, output)
+        self.assertIn("MISMATCH(ES)", output)       # the tables do differ from the build ...
+        self.assertIn("The ranks tables may lack the results of 1 competition(s) of this export (ZetaOpen2011)", output)
+        self.assertIn("checked everybody's single bests against ranks_single, without 1 competition(s) the table "
+                      "lacks: 11 people in 3 event(s) - OK", output)
+        self.assertIn("checked everybody's average bests against ranks_average, without 1 competition(s) the table "
+                      "lacks: 5 people in 1 event(s) - OK", output)
+        self.assertIn("NOTE: the ranks tables of this export do not have the results of ZetaOpen2011 yet.", output)
+        self.assertNotIn("CHECK FAILED", output)    # ... and that is no reason to keep the data back
+        with open(os.path.join(self.out, "333", "world.json"), encoding="utf-8") as handle:
+            self.assertIn("ZetaOpen2011", handle.read())        # the results the tables lack are in the files
+
+    def test_ranks_tables_that_lag_and_differ_otherwise(self) -> None:
+        differ = "The ranks tables may lack the results of 1 competition(s) of this export (ZetaOpen2011)"
+        # Ann is second in 2x2x2 and the table makes her third: no competition that is missing explains it.
+        tables = self.tables_before_zeta()
+        set_cells(tables, "ranks_single", "350", world_rank=3)
+        code, output = self.build(self.export(tables))
+        self.assert_nothing_written(code, output)
+        self.assertIn(differ, output)
+        self.assertIn("That is not all there is to the difference: the mismatches stand", output)
+        self.assertIn("CHECK FAILED: 333 single", output)
+        # A table that knows a better result than the export has: that is no lag, and nothing is tried.
+        tables = self.tables_before_zeta()
+        set_cells(tables, "ranks_single", "990", best=985)
+        code, output = self.build(self.export(tables))
+        self.assert_nothing_written(code, output)
+        self.assertNotIn("The ranks tables may lack", output)
+        # Without the everyone files there are no bests of everybody to compare without a competition.
+        code, output = self.build(self.export(self.tables_before_zeta()), "--no-everyone")
+        self.assert_nothing_written(code, output)
+        self.assertNotIn("The ranks tables may lack", output)
+
+    def test_a_failed_check_is_shown_on_the_page_of_a_github_run(self) -> None:
+        tables = standard_tables()
+        set_cells(tables, "ranks_single", "350", world_rank=3)
+        for inside, expected in (("true", 1), ("", 0)):
+            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": inside}):
+                code, output = self.build(self.export(tables))
+            self.assert_nothing_written(code, output)
+            self.assertEqual(output.count("::error title=The data was not built::222 single"), expected, output)
+
     def test_a_ranks_table_without_regional_ranks(self) -> None:
         tables = standard_tables()
         tables["ranks_single"] = [row[:4] for row in tables["ranks_single"]]

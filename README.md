@@ -229,7 +229,14 @@ fails:
   equal the WCA's own ranking tables from the same export: the top 100 as the
   standard files give it, the top 1,000 as the deeper files give it and, from
   the everyone files, the best result and the ranks of every single person in
-  those tables.
+  those tables. One difference is allowed for. The WCA works those tables out
+  some time after results are posted, so an export that is made in between has
+  the results of the newest competitions without their ranks. The build then
+  finds the competitions at which somebody did better than the tables say and
+  holds the tables against itself without them: everybody's best and ranks
+  have to be equal, and then the data is written with all the results and a
+  note in the log. Anything that no missing competition explains is a failed
+  check as before.
 - Every row of every ranking file has to be an entry of the everyone files:
   the same person, country, day and result.
 - Every average in a ranking file has to come with its complete list of
