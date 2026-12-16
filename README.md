@@ -912,7 +912,15 @@ The pages load nothing from other sites except the event icons
 ([cubing/icons](https://github.com/cubing/icons), from cdn.cubing.net). They
 are decorative and fetched after the page is on screen; without them the
 event buttons simply show their names. A Content-Security-Policy in every
-page allows exactly that and nothing else.
+page allows exactly that, and one thing more: the live site is served
+through Cloudflare, which adds the script of its Web Analytics to every page
+on the way to the visitor (it counts visits without cookies; nothing in this
+repository names it). The policy lets that script load
+(static.cloudflareinsights.com) and report (cloudflareinsights.com), as
+[Cloudflare's documentation](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/content-security-policies/)
+asks. A copy of the site that is not served through Cloudflare loads nothing
+from there, and the two addresses can be taken out of the policy of the pages
+and of `scripts/templates/page.html`.
 
 There is no licence file: if you publish the code and want others to be
 allowed to reuse it, add a `LICENSE` of your choice.
