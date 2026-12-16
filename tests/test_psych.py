@@ -2305,7 +2305,7 @@ class Pieces(unittest.TestCase):
     def test_the_slow_way_reads_nothing_but_lines(self) -> None:
         # The reference of the self-test, on the lines of the story in a column order of its own.
         order = ["person_country_id", "pos", "id", "event_id", "best", "person_id", "average", "round_type_id",
-                 "competition_id", "unused"]
+                 "competition_id", "unused", "format_id"]
         column = {name: position for position, name in enumerate(order)}
         lines = ["\t".join(str(dict(zip(RESULT_COLUMNS, row)).get(name, "-")) for name in order) + "\r\n"
                  for row in RESULTS[1:]]

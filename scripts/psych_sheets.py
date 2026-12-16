@@ -76,6 +76,8 @@ import collections
 import json
 import re
 
+import dual_rounds
+
 FOLDER = "competitions"         # data/competitions/
 INDEX_NAME = "index"            # data/competitions/index.json: no competition can have this id
 B_FINAL = "b"                   # round_types.id of the B final
@@ -586,7 +588,7 @@ class Sheets:
         return problems
 
     # -- which sheets the self-test recomputes ----------------------------------
-    def samples(self, rng, count: int, retired, without_average) -> list:
+    def samples(self, rng, count: int, retired, without_average, dual=()) -> list:
         """`count` sheets (fewer if there are not as many) as (competition id, event id), no sheet twice.
 
         A mistake hides where a sheet is unusual, so the draws take turns between nine kinds of them:
@@ -594,7 +596,8 @@ class Sheets:
         days, one that began while another one with the same event was still running (whose results
         must not count yet), a retired event, an event without averages, one of the newest
         competitions, a sheet of one or two people, and any sheet at all. `retired` and
-        `without_average` hold event ids; `rng` is a random.Random.
+        `without_average` hold event ids; `rng` is a random.Random. Where there are sheets of events
+        with dual rounds - `dual` holds them as (competition id, event id) - they are a tenth kind.
         """
         sheets = []         # (competition number, block)
         for k in range(len(self.competition)):
@@ -631,6 +634,11 @@ class Sheets:
             [sheet for sheet in sheets if size[sheet[1]] <= 2],
             sheets,
         ]
+        if dual:
+            together = [(k, block) for k, block in sheets
+                        if (self.comp_ids[self.competition[k]], self.events[self.block_event[block]]) in dual]
+            if together:
+                pools.append(together)
         picked = []
         taken = set()
         waiting = iter(sheets)      # for a draw that keeps hitting sheets it has already: the next one in order
@@ -961,6 +969,41 @@ def check_files(schema: int, events: list, index_text: str, texts: list, expecte
 # The reference: sheets worked out the slow way, from the lines of the results table
 # --------------------------------------------------------------------------
 
+def places_together(rows: list, start: int, round_rank: dict) -> tuple[dict, tuple]:
+    """Reference for dual rounds, which scripts/dual_rounds.py describes: two rounds with one ranking.
+
+    `rows` are the rows of one event at one competition as (WCA id, round type id, format id, best,
+    average) and `start` is the first day of the competition. Returns ({WCA id: place in the two rounds
+    together}, the ids of the two round types), or ({}, ()) where the first two rounds are usual ones.
+    The long way on purpose: a place is one more than the number of people with a better result.
+    """
+    by_round = {}
+    for person_id, round_id, format_id, best, average in rows:
+        by_round.setdefault(round_id, []).append((person_id, format_id, best, average))
+    if start < dual_rounds.SINCE or len(by_round) < 2:
+        return {}, ()
+    one, two = sorted(by_round, key=lambda round_id: (round_rank.get(round_id, 0), round_id))[:2]
+    first, second = by_round[one], by_round[two]
+    formats = {row[1] for row in first + second}
+    if len(formats) != 1 or formats & dual_rounds.BY_MATCHES:
+        return {}, ()
+    if any(len({row[0] for row in part}) != len(part) for part in (first, second)):
+        return {}, ()                   # somebody twice in a round
+    succeeded = {row[0] for row in first if row[2] > 0}
+    if not (4 * len(second) > 3 * len(first) or any(row[0] not in succeeded for row in second)):
+        return {}, ()                   # two usual rounds: a quarter was eliminated, and all who went on had a result
+    by_average = bool(formats & dual_rounds.AVERAGES)
+    worst = float("inf")
+    counted = {}                        # WCA id -> the better of their results, as what it is ranked by
+    for person_id, _format_id, best, average in first + second:
+        single = best if best > 0 else worst
+        mine = (average if average > 0 else worst, single) if by_average else (single,)
+        if person_id not in counted or mine < counted[person_id]:
+            counted[person_id] = mine
+    results = list(counted.values())
+    return {person_id: 1 + sum(other < mine for other in results) for person_id, mine in counted.items()}, (one, two)
+
+
 def brute_force_sheets(lines, column: dict, wanted: list, events: list, dates: dict, round_rank: dict) -> tuple[dict, dict]:
     """Reference for the sheets: nothing but the lines of the results table and the dates of the competitions.
 
@@ -975,12 +1018,14 @@ def brute_force_sheets(lines, column: dict, wanted: list, events: list, dates: d
       held     {competition id: {event id, ...}}: which events of the site every competition with
                usable dates has rows in - what the index of the files has to list
     None of the columns, numbers or orders that the files were made of is used: every row is read
-    again, and for every sheet every result of its event is looked at.
+    again, and for every sheet every result of its event is looked at. The place somebody finished in
+    is results.pos of their last round, and in dual rounds that of the two rounds together
+    (places_together).
     """
-    c_id, c_pos, c_best, c_average, c_comp, c_round, c_event, c_person, c_country = (
+    c_id, c_pos, c_best, c_average, c_comp, c_round, c_event, c_person, c_country, c_format = (
         column[name] for name in ("id", "pos", "best", "average", "competition_id", "round_type_id", "event_id",
-                                  "person_id", "person_country_id"))
-    need = max(c_id, c_pos, c_best, c_average, c_comp, c_round, c_event, c_person, c_country)
+                                  "person_id", "person_country_id", "format_id"))
+    need = max(c_id, c_pos, c_best, c_average, c_comp, c_round, c_event, c_person, c_country, c_format)
     site = set(events)
     wanted_comps = {comp_id for comp_id, _event_id in wanted}
     rows_at = {comp_id: [] for comp_id in wanted_comps}     # every row of a wanted competition in an event of the site
@@ -1000,11 +1045,12 @@ def brute_force_sheets(lines, column: dict, wanted: list, events: list, dates: d
         if found is None:
             found = held[comp_id] = set()
         found.add(event_id)
+        best, average = int(f[c_best]), int(f[c_average])
         if comp_id in wanted_comps:
-            rows_at[comp_id].append((event_id, f[c_person], f[c_round], int(f[c_id]), f[c_pos], f[c_country]))
+            rows_at[comp_id].append((event_id, f[c_person], f[c_round], int(f[c_id]), f[c_pos], f[c_country],
+                                     f[c_format], best, average))
         columns = results.get(event_id)
         if columns is not None:
-            best, average = int(f[c_best]), int(f[c_average])
             if best > 0 or average > 0:
                 columns[0].append(number_of.setdefault(f[c_person], len(number_of)))
                 columns[1].append(when[1])
@@ -1024,17 +1070,20 @@ def brute_force_sheets(lines, column: dict, wanted: list, events: list, dates: d
         all_singles, all_averages = sorted(singles.values()), sorted(averages.values())
         took_part = {}      # WCA id -> [(round type id, result id, pos), ...] in this event
         stood_for = {}      # WCA id -> the country ids of all their rows at this competition
-        for event, person_id, round_id, result_id, pos, country_id in rows_at[comp_id]:
+        event_rows = []     # the rows of this event as places_together() takes them
+        for event, person_id, round_id, result_id, pos, country_id, format_id, best, average in rows_at[comp_id]:
             stood_for.setdefault(person_id, set()).add(country_id)
             if event == event_id:
                 took_part.setdefault(person_id, []).append((round_id, result_id, pos))
+                event_rows.append((person_id, round_id, format_id, best, average))
+        together, dual = places_together(event_rows, start, round_rank)
         rows = []
         for person_id in sorted(took_part):
             mine = took_part[person_id]
             rounds = [row for row in mine if row[0] != B_FINAL] or mine     # a B final only counts without another round
             last = max(rounds, key=lambda row: (round_rank.get(row[0], 0), row[1]))
             try:
-                place = int(last[2])
+                place = together[person_id] if last[0] in dual else int(last[2])
             except ValueError:
                 place = 0
             person = number_of.get(person_id)

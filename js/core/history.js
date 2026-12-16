@@ -63,8 +63,10 @@ export function prepareHistory(raw, key) {
  *     competition     its position in the list of competitions
  *     event           the event id
  *     round, name     the id of the round type and what it is called ("f", "Final")
- *     final           whether it is a round that medals are won in
- *     place           the place finished in that round; 0 where the data has none
+ *     final           whether it is a round that medals are won in: a final - or, of two dual rounds that end
+ *                     with the final, the one somebody's better result is from (scripts/dual_rounds.py)
+ *     place           the place finished in that round, in dual rounds that of the two together; 0 where the
+ *                     data has none
  *     best, average   raw WCA values; -1 is DNF, -2 DNS and 0 no result
  *     singleRecord, averageRecord   the record it was at the time: "WR", "NR", "ER", ... or ''
  */

@@ -1,6 +1,7 @@
-# The data of the site: about 22,000 generated files (the rankings, and one
-# file per competition) that change every day. The GitHub workflow builds
-# them afresh for each deployment, so they are not stored in the repository.
+# The data of the site: about 36,000 generated files (the rankings, one file
+# per competition, the profiles and the rows of the statistics) that change
+# every day. The GitHub workflow builds them afresh for each deployment, so
+# they are not stored in the repository.
 # (Remove the next line if you publish without the workflow; the README
 # explains how.)
 data/

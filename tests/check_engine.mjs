@@ -35,6 +35,10 @@
 // js/core/history.js: for everybody the competitions of those rounds have to be the competitions that their
 // profile counts, and the reference lists of the fixtures file ("histories") have to come out of the files.
 //
+// The rows the statistics of stats.html are worked out from (stats/) are read with js/core/columns.js: every
+// file has to unpack, every event has to have its files, and the rows have to add up to what meta.json says.
+// (scripts/stat.mjs --all then works every statistic out from them.)
+//
 // A reference ranking row is
 //   [rank, WCA id, value, competition id, country id, record marker, solves]
 // (marker '' when the result carries none; solves only for the rows of an
@@ -60,6 +64,7 @@ import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/core/lo
 import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/core/person.js';
 import { bestsOf, prepareFast } from '../js/core/statlib.js';
 import { prepareHistory, roundsOf, careerOf } from '../js/core/history.js';
+import { readColumns } from '../js/core/columns.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = process.argv[2];
@@ -174,11 +179,45 @@ if (withCompetitions) filesAnnounced += (Number.isInteger(announced?.count) ? an
 if (meta.persons) filesAnnounced += meta.persons.files + meta.persons.lists + (meta.persons.identities || 0) + (meta.persons.fast || 0);
 // ... and, under "history", the files of what everybody did round by round.
 if (meta.history) filesAnnounced += meta.history.files;
+// ... and, under "stats", the files of the rows the statistics are worked out from.
+if (meta.stats) filesAnnounced += meta.stats.files;
 const manifest = existsSync(join(dataDir, 'manifest.json')) ? readJson(join(dataDir, 'manifest.json')) : null;
 if (manifest) {
   const listed = manifest.files.length;
   const expected = filesChecked + filesAnnounced + 2;
   if (listed !== expected) fail(`manifest.json lists ${listed} files, the index accounts for ${expected}`);
+}
+
+// ───────────── the rows of the statistics ─────────────
+
+let statsChecked = 0;
+let statsRows = 0;
+if (meta.stats) {
+  const folder = join(dataDir, 'stats');
+  try {
+    const index = readJson(join(folder, 'index.json'));
+    const names = readdirSync(folder);
+    if (names.length !== meta.stats.files) fail(`meta.json announces ${meta.stats.files} files of the statistics, stats/ has ${names.length}`);
+    const expected = new Set(['index.json', 'people.bin', 'visits.bin', 'delegates.bin', 'places.bin']);
+    for (const [id] of index.events) {
+      for (const part of ['rounds', 'person', 'best', 'average', ...(index.attempts ? ['attempts'] : [])]) expected.add(`${id}.${part}.bin`);
+    }
+    if (!sameSet(new Set(names), expected)) fail('stats/ does not hold the files its index names: the four lists, and the parts of every event');
+    statsRows = index.events.reduce((sum, [, rows]) => sum + rows, 0);
+    if (statsRows !== meta.stats.rows || index.rows !== statsRows) {
+      fail(`the events of the statistics have ${statsRows} rows, their index says ${index.rows} and meta.json ${meta.stats.rows}`);
+    }
+    for (const name of names.filter((file) => file.endsWith('.bin'))) {
+      const file = readFileSync(join(folder, name));
+      const columns = await readColumns(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), name.slice(0, -'.bin'.length));
+      const rows = new Map(index.events).get(name.split('.')[0]);
+      if (name.endsWith('.best.bin') && columns.best.length !== rows) fail(`stats/${name} has ${columns.best.length} rows, the index says ${rows}`);
+      statsChecked++;
+    }
+    statsChecked++;         // the index
+  } catch (error) {
+    fail(`the files of the statistics cannot be used: ${error.message}`);
+  }
 }
 
 // ───────────── the competition files ─────────────
@@ -613,7 +652,10 @@ if (personsMeta) {
       fail(`the files of everybody's rounds need ${COMPETITIONS}/index.json, which cannot be used: ${error.message}`);
     }
     if (!tables) fail(`persons/ has ${histories.size} files of rounds that meta.json does not announce`);
-    const order = tables ? new Map(tables.rounds.map((type, at) => [type[0], at])) : null;
+    // When a round is held: a round type may be listed a second time, for dual rounds (scripts/person_history.py),
+    // and the first place of its id is the one that says it.
+    const order = new Map();
+    for (const [at, type] of (tables ? tables.rounds : []).entries()) if (!order.has(type[0])) order.set(type[0], at);
     const place = new Map(meta.events.map((event, at) => [event.id, at]));
     let stray = '';
     for (const [key, file] of index && tables ? histories : []) {
@@ -778,6 +820,7 @@ if (meta.history) {
     + `${historiesChecked} of ${historySamples.length} reference lists of rounds reproduced with js/core/history.js`);
 }
 if (fastChecked) console.log(`${fastChecked} files of the fastest results are in order and begin with the world's best`);
+if (meta.stats) console.log(`${statsChecked} files of the statistics unpack with js/core/columns.js and hold ${statsRows} rows`);
 if (placeSamples.length || crossingSamples.length) {
   console.log(`${placesChecked} of ${placeSamples.length} reference places and ${crossingsChecked} of ${crossingSamples.length} `
     + `lists of the days a result was overtaken reproduced with js/core/lookup.js (from ${everyoneOpened} everyone files)`);

@@ -1,0 +1,172 @@
+// Cubing Time Machine – all statistics (stats.html): the catalogue of every statistic, and any one of them
+// (stats.html?id=<id>) worked out in the browser for the day, the region and the event that were chosen.
+//
+//   js/stats/index.js        the statistics there are; each is one object in a file of that folder
+//   js/stats/data.js         the data a statistic is given: the results table up to the chosen day
+//   js/stats/run.js          runs a statistic and says what a cell of its table reads
+// This file is the page around them: the catalogue, the controls, the address and the table.
+
+import {
+  $, start, load, loadBytes, fillSelect, regionOptions, regionName, KINDS, dayField, readDay, params, writeParams, personLink, showTable, note,
+  reasonOf, number, esc,
+} from '../ui/kit.js';
+import { Hub } from '../stats/data.js';
+import { STATISTICS, GROUPS, PAGES, findStatistic, sourceLinks } from '../stats/index.js';
+import { optionsOf, runStatistic, cellText, resultText, eventsOf, valuesOf, LIMITS } from '../stats/run.js';
+import { isoToDay, dayToISO, formatLong, formatMedium } from '../core/dates.js';
+import { fold } from '../core/text.js';
+
+const NUMERIC = ['number', 'decimal', 'percent', 'days', 'result'];
+
+// ───────────────────────── the catalogue ─────────────────────────
+
+function catalogue() {
+  const entries = [...STATISTICS.map((statistic) => ({ ...statistic, href: `stats.html?id=${encodeURIComponent(statistic.id)}` })),
+    ...PAGES.map((page) => ({ ...page, href: page.page }))];
+  const draw = () => {
+    const words = fold($('find').value).split(/\s+/).filter(Boolean);
+    const found = entries.filter((entry) => words.every((word) => fold(`${entry.title} ${entry.about} ${entry.group}`).includes(word)));
+    $('catalogue-list').innerHTML = GROUPS.map((group) => {
+      const items = found.filter((entry) => entry.group === group);
+      return items.length === 0 ? '' : `<h3 class="catalogue-group">${esc(group)}</h3><ul class="stat-list">${items.map((entry) => (
+        `<li><a href="${esc(entry.href)}">${esc(entry.title)}</a> <span class="quiet">${esc(entry.about)}</span></li>`)).join('')}</ul>`;
+    }).join('') || '<p class="stat-lead">No statistic has these words.</p>';
+  };
+  $('catalogue-lead').textContent = `${number(entries.length)} statistics, each of them for any day since the first competition. `
+    + 'They are worked out in your browser from the results of the World Cube Association.';
+  $('find').addEventListener('input', draw);
+  $('catalogue').hidden = false;
+  draw();
+}
+
+// ───────────────────────── one statistic ─────────────────────────
+
+const compLink = (d, comp, dated) => `<a href="psych.html?comp=${encodeURIComponent(d.comps.id[comp])}">${esc(d.comps.name[comp])}</a>`
+  + (dated ? ` <span class="quiet">${esc(formatMedium(d.comps.end[comp]))}</span>` : '');
+const who = (d, person) => personLink(d.personId(person), d.personName(person));
+/** A delegate, by the position of the name: a link where the name is one competitor's and nobody else's. */
+const named = (d, delegate) => (d.delegates.person[delegate] >= 0 ? who(d, d.delegates.person[delegate]) : esc(d.delegates.names[delegate]));
+
+/** What a cell shows: names and competitions as links, the rest as run.js words it. */
+function cell(d, column, row, o) {
+  const value = row[column.key];
+  if (value === null || value === undefined) return '';
+  switch (column.type) {
+    case 'person': return who(d, value);
+    case 'people': return value.map((person) => who(d, person)).join(', ');
+    case 'comp': return compLink(d, value, true);
+    case 'comps': return value.map((comp) => compLink(d, comp, false)).join(', ');
+    case 'result': return `<strong>${esc(cellText(d, column, row, o))}</strong>`;
+    case 'delegate': return named(d, value);
+    case 'delegates': return value.map((delegate) => named(d, delegate)).join(', ');
+    case 'results': return value.map((item) => `${who(d, item.person)} <span class="quiet">${esc(resultText(d, column, row, o, item.value))}</span>`).join(', ');
+    default: return esc(cellText(d, column, row, o));
+  }
+}
+
+function showRows({ d, rows, tied, columns }, o) {
+  // Next to a person stands the country they stood for at their latest competition by the day.
+  const shown = columns.flatMap((column) => (column.type === 'person' && column.country !== false
+    ? [column, { key: column.key, label: 'Country', type: 'country of' }] : [column]));
+  const ranked = rows.length > 0 && rows[0].rank !== undefined;
+  const css = (column) => (NUMERIC.includes(column.type) ? ' class="col-num"' : column.type === 'person' ? ' class="col-name"' : ['people', 'results', 'comps', 'list', 'delegates'].includes(column.type) ? ' class="wrap-cell"' : '');
+  const head = `<tr>${ranked ? '<th scope="col" class="col-rank">#</th>' : ''}${shown.map((column) => `<th scope="col"${css(column)}${column.title ? ` title="${esc(column.title)}"` : ''}>${esc(column.label)}</th>`).join('')}</tr>`;
+  const body = rows.map((row) => `<tr>${ranked ? `<td class="col-rank">${number(row.rank)}</td>` : ''}${shown.map((column) => {
+    if (column.type !== 'country of') return `<td${css(column)}>${cell(d, column, row, o)}</td>`;
+    const country = d.countryOf[row[column.key]];
+    return `<td>${country >= 0 ? esc(d.countries[country].name) : ''}</td>`;
+  }).join('')}</tr>`).join('');
+  showTable(head, body);
+  $('more').textContent = rows.length === 0 ? 'Nothing to list on this day.'
+    : tied ? `${number(tied)} more share the last place of this list.` : '';
+}
+
+async function statisticPage(meta, statistic) {
+  document.title = `Cubing Time Machine – ${statistic.title}`;
+  $('results-title').textContent = statistic.title;
+  $('lead').textContent = statistic.about;
+  $('about-list').innerHTML = [...(statistic.notes || []),
+    'A competition counts from its last day on, as everywhere on this site: the list of a day has the results of every competition that was over by then.']
+    .map((line) => `<li>${esc(line)}</li>`).join('');
+  // A site that has the statistic on several pages is named once, with a link to each of them.
+  const sites = new Map();
+  for (const [name, href] of sourceLinks(statistic.sources)) sites.set(name, [...(sites.get(name) || []), href]);
+  const link = (href, label) => `<a href="${esc(href)}" rel="noopener">${esc(label)}</a>`;
+  const pageName = (href) => href.slice(href.lastIndexOf('/') + 1).split('?')[0].replace(/[_-]+/g, ' ');
+  $('sources').innerHTML = sites.size === 0 ? '' : `For today's results this is also found at ${[...sites].map(([name, hrefs]) => {
+    if (hrefs.length === 1) return link(hrefs[0], name);
+    const names = hrefs.map(pageName);
+    const distinct = new Set(names).size === names.length;
+    return `${esc(name)} – ${hrefs.map((href, at) => link(href, distinct ? names[at] : String(at + 1))).join(' / ')}`;
+  }).join(', ')}.`;
+  $('statistic').hidden = false;
+
+  let hub;
+  try {
+    const [index, competitions] = await Promise.all([load('stats/index'), load('competitions/index')]);
+    hub = new Hub({ meta, index, competitions, fetchBytes: loadBytes });
+  } catch (error) {
+    note(`The data of the statistics could not be loaded (${reasonOf(error)}).`);
+    return;
+  }
+
+  // The controls this statistic has, set from the address so that a link opens the same view.
+  const query = params();
+  const asked = new Map(query);
+  if (query.get('date')) asked.set('day', String(isoToDay(query.get('date'))));
+  if (query.get('type')) asked.set('kind', query.get('type'));
+  if (query.get('top')) asked.set('limit', query.get('top'));
+  const first = optionsOf(statistic, asked, hub);
+  const fields = [];              // [key of the option, id of its control]
+  const field = (key, label, html) => {
+    $('controls').insertAdjacentHTML('beforeend', `<div class="field"><label class="field-label" for="pick-${key}">${esc(label)}</label>${html}</div>`);
+    fields.push(key);
+    return $(`pick-${key}`);
+  };
+  const select = (key, label, options, value) => fillSelect(field(key, label, `<select id="pick-${key}"></select>`), options, String(value));
+  const has = (name) => (statistic.options || []).includes(name);
+  if (has('event')) {
+    const events = eventsOf(statistic, hub.events).map((event) => [event.id, event.name]);
+    select('event', 'Event', statistic.event && statistic.event.all ? [['all', statistic.event.all], ...events] : events, first.event);
+  }
+  if (has('kind')) select('kind', 'Result', KINDS, first.kind);
+  const offered = (choice, o) => valuesOf(choice, hub, o).map(([value, label]) => [String(value), label]);
+  for (const choice of statistic.choices || []) select(choice.key, choice.label, offered(choice, first), first[choice.key]);
+  if (has('region')) select('region', 'Region', regionOptions(meta), first.region);
+  dayField(field('day', 'Date', '<input id="pick-day" class="date-input" type="date" required>'), meta, first.day);
+  select('limit', 'Rows', LIMITS.map((limit) => [String(limit), number(limit)]), first.limit);
+
+  let token = 0;
+  async function run() {
+    const mine = ++token;
+    const picked = new Map(fields.map((key) => [key, key === 'day' ? String(readDay($('pick-day')) ?? '') : $(`pick-${key}`).value]));
+    const o = optionsOf(statistic, picked, hub);
+    // What a choice offers may depend on the day: the years end with the year of the day.
+    for (const choice of statistic.choices || []) {
+      if (typeof choice.values === 'function') fillSelect($(`pick-${choice.key}`), offered(choice, o), String(o[choice.key]));
+    }
+    const { day, limit, region, kind, ...rest } = o;
+    writeParams({ id: statistic.id, ...rest, type: kind, region: region === 'world' ? '' : region, date: day === hub.lastDay ? '' : dayToISO(day),
+      top: limit === LIMITS[0] ? '' : limit });
+    note('Loading…');
+    try {
+      const outcome = await runStatistic(hub, statistic, o);
+      if (mine !== token) return;
+      showRows(outcome, o);
+      note(`${formatLong(day)}${has('region') && region !== 'world' ? `, ${regionName(meta, region)}` : ''}`);
+    } catch (error) {
+      if (mine !== token) return;
+      showTable('', '');
+      $('more').textContent = '';
+      note(`This could not be worked out (${reasonOf(error)}).`);
+    }
+  }
+  for (const key of fields) $(`pick-${key}`).addEventListener('change', run);
+  run();
+}
+
+start(async (meta) => {
+  const statistic = findStatistic(params().get('id') || '');
+  if (statistic) await statisticPage(meta, statistic);
+  else catalogue();
+});

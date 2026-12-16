@@ -7,6 +7,7 @@
 (function () {
   var GROUPS = [
     ['Lists', [
+      ['stats.html', 'All statistics', 'Every statistic there is, each for any day'],
       ['index.html', 'Rankings', 'The top 100 of any day, with records and more'],
       ['sor.html', 'Sum of ranks', 'The all-round ranking of any day'],
       ['clubs.html', 'Sub-X clubs', 'Who had broken a barrier, and when'],

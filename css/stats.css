@@ -365,3 +365,43 @@
     display: none;
   }
 }
+
+/* ───────────── all statistics (stats.html) ───────────── */
+
+.catalogue .find-input {
+  width: min(100%, 26em);
+}
+
+.catalogue-group {
+  margin: 26px 0 8px;
+  font-size: 1rem;
+}
+
+.stat-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat-list li {
+  padding: 5px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.stat-list a {
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.stat-back {
+  margin: 0 0 14px;
+}
+
+.stat-list .quiet,
+.stat-more {
+  color: var(--ink-2);
+}
+
+.stat-more {
+  margin: 10px 0 0;
+}

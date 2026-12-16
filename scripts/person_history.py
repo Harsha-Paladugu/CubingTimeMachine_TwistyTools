@@ -12,7 +12,8 @@ scripts/build_data.py calls this, js/core/history.js reads what it writes.
        "files":...,"people":...,"results":...,"bytes":...}
       What the numbers of a text stand for: the events in the order of the site, the round types in the
       order in which they follow each other at a competition (round_types.rank; `final` is 1 for a
-      round that the medals are won in) and the markers of a record as the WCA spells them. "results"
+      round that the medals are won in), then a second entry for some of them (see dual rounds below),
+      and the markers of a record as the WCA spells them. "results"
       counts the rounds that all the texts list together.
 
 A text is a row of whole numbers, written with the 64 characters of ALPHABET: five bits to a character,
@@ -38,6 +39,13 @@ out, and so is a round of an event that the site does not have.
 Now and then the export has a round under the id of another one - the first round of an event as a second
 final, say - so that somebody has the same round of an event twice at a competition. Both are listed, in
 the order of the export, and the log of the build says so.
+
+Dual rounds (scripts/dual_rounds.py) are two rounds that are ranked together, by the better result of
+everybody. Both of somebody's rounds have the place of that ranking. Where the second of them is the final,
+the medal goes with the better result, which may be that of the first round: that round is then listed as
+a second entry of "rounds" with the same id and name, but as one that medals are won in - and the final,
+where it was the worse of the two, as one that they are not. So a medal is still a place from 1 to 3 with a
+successful result in a round that medals are won in, and nobody has two for one event.
 """
 from __future__ import annotations
 
@@ -99,7 +107,9 @@ class Rounds:
         self.best = array.array("q")        # the best single of the round: -1 DNF, -2 DNS, 0 none
         self.average = array.array("q")     # the average of the round, in the same way
         self.marked = {}                    # row -> (marker of the single, of the average): positions in markers
-        self.person_ids, self.event_ids, self.round_ids, self.markers = [], [], [], [""]
+        self.format = array.array("b")      # a position in format_ids: how the round was held (the statistics ask)
+        self.dual = None                    # the dual rounds among the rows, once build_data.py has looked for them
+        self.person_ids, self.event_ids, self.round_ids, self.markers, self.format_ids = [], [], [], [""], []
         self.add = self._adder(comp_index)
 
     def __len__(self) -> int:
@@ -107,7 +117,8 @@ class Rounds:
 
     def _adder(self, comp_index: dict):
         """The function that takes one row. It is called seven million times, so everything it needs is at hand."""
-        persons, events, rounds, markers = {}, {}, {}, {"": 0, "NULL": 0}
+        persons, events, rounds, markers, formats = {}, {}, {}, {"": 0, "NULL": 0}, {}
+        format_ids, add_format = self.format_ids, self.format.append
         person_ids, event_ids, round_ids, marker_list = self.person_ids, self.event_ids, self.round_ids, self.markers
         person_column, marked = self.person, self.marked
         add_person, add_comp, add_event = self.person.append, self.comp.append, self.event.append
@@ -117,7 +128,7 @@ class Rounds:
         comp = None             # ... and its number: None for one that cannot be dated
 
         def add(comp_id: str, event_id: str, person_id: str, round_id: str, pos: str, best: int, average: int,
-                single_marker: str, average_marker: str) -> None:
+                single_marker: str, average_marker: str, format_id: str = "") -> None:
             """One row of the results table: the two results as numbers, the other cells as the export has them."""
             nonlocal current, comp
             if comp_id != current:
@@ -158,6 +169,11 @@ class Rounds:
             add_place(place if 0 < place <= LIMIT else 0)
             add_best(best)
             add_average(average)
+            kind = formats.get(format_id)
+            if kind is None:
+                kind = formats[format_id] = len(format_ids)
+                format_ids.append(format_id)
+            add_format(kind)
 
         return add
 
@@ -195,12 +211,36 @@ class History:
         self.round_of = [known.get(round_id, -1) for round_id in rounds.round_ids]
         with_profile = {wca_id for ids in self.buckets.values() for wca_id in ids}
         self.listed = [wca_id in with_profile for wca_id in rounds.person_ids]
+        self.listed_as = self._medal_rounds()
         self._pack()
+
+    def _medal_rounds(self) -> dict:
+        """Row -> the entry of self.rounds it is listed with, for the rows of dual rounds that end with the
+        final whose own entry says the wrong thing about medals (see the top of this module)."""
+        rounds, dual = self.source, self.source.dual
+        listed_as, twins, crowded = {}, {}, 0
+        for row in sorted(dual.final) if dual else ():
+            number = self.round_of[rounds.round[row]]
+            won_here = row not in dual.spare
+            if number < 0 or bool(self.rounds[number][2]) == won_here:
+                continue
+            if number not in twins:
+                if len(self.rounds) >= ROUND_ROOM:
+                    crowded += 1
+                    continue
+                twins[number] = len(self.rounds)
+                self.rounds.append([self.rounds[number][0], self.rounds[number][1], int(won_here)])
+            listed_as[row] = twins[number]
+        if crowded:
+            self.notes.append(f"{crowded:,} row(s) of dual rounds are listed as the export has them: the files of the "
+                              f"competitors' rounds have room for {ROUND_ROOM} kinds of rounds. The medals of their "
+                              "owners may be counted for the wrong round")
+        return listed_as
 
     def _pack(self) -> None:
         """Put the rounds in order and write everybody's text."""
         rounds, position = self.source, self.position
-        listed, event_of, round_of = self.listed, self.event_of, self.round_of
+        listed, event_of, round_of, listed_as = self.listed, self.event_of, self.round_of, self.listed_as
         # Row -> what the rows are ordered by: person, competition (as its position in the index), event
         # and round in one number. -1 for a row that is not listed.
         keys = array.array("q", [-1]) * len(rounds)
@@ -259,7 +299,8 @@ class History:
                     doubled.append(row)
                 last = key
                 tags = marked.get(row)
-                parts.append(packed[(key >> 4 & 255) * 32 + (key & 15) * 2 + (tags is not None)])
+                number = listed_as.get(row, key & 15) if listed_as else key & 15
+                parts.append(packed[(key >> 4 & 255) * 32 + number * 2 + (tags is not None)])
                 place = places[row]
                 parts.append(packed[place] if place < table else pack(place))
                 for value in (bests[row], averages[row]):

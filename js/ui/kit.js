@@ -47,6 +47,17 @@ export function load(path, prepare = (raw) => raw) {
   }
   return kept.get(path);
 }
+/** A file of the statistics (data/stats/<name>.bin) as its bytes; js/core/columns.js reads them. */
+export async function loadBytes(name) {
+  const url = `data/stats/${name}.bin?v=${version}`;
+  const response = await fetch(url);
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status} for ${url}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.arrayBuffer();
+}
 export const loadEveryone = (event, kind) => load(`${event}/everyone.${kind}`, (raw) => ({ everyone: prepareEveryone(raw), members: new Map() }));
 export const loadRanking = (event, name) => load(`${event}/${name}`, prepareFile);
 export const loadFast = (event, kind) => load(`${event}/fast.${kind}`, prepareFast);
