@@ -105,6 +105,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(SCRIPT))
 import build_data  # noqa: E402  (the script under test)
 
+# The tests describe the script outside a run of GitHub Actions, where it prints nothing but its log.
+# The one test of what it adds there sets the variable itself.
+os.environ.pop("GITHUB_ACTIONS", None)
+
 TOP = 3
 NODE = shutil.which("node")
 
