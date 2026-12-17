@@ -7,6 +7,8 @@
 //                                                   //   championship: 'world', latitude: 52.5, longitude: 13.4, name: '...', city: '...',
 //                                                   //   dual: ['333'] }: the events whose first two rounds are dual ones
 //     people: [['2010ANNA01', 'Ann Alpha'], ...],   // may be left out: somebody without a name is called by their id
+//     organizations: ['Cube Club'],                 // may be left out: then every organizer is one whose name no competitor
+//                                                   // and no delegate has
 //     results: [
 //       // competition, event, round type, format, place, WCA id, country, best, average, attempts, markers
 //       ['Alpha2010', '333', 'f', 'a', 1, '2010ANNA01', 'USA', 900, 1000, [900, 1000, 1100, 1000, 1000], 'WR', 'NR'],
@@ -55,7 +57,7 @@ const position = (list, value, what) => {
   return at;
 };
 
-export function fixture({ competitions, results, people = [], lastDay = null }) {
+export function fixture({ competitions, results, people = [], organizations = null, lastDay = null }) {
   // The competitions as competitions/index.json lists them: by first day, last day and id.
   const comps = competitions.map(([id, country, start, end, more = {}]) => ({ id, country, start: isoToDay(start), end: isoToDay(end), ...more }))
     .sort((a, b) => a.start - b.start || a.end - b.end || (a.id < b.id ? -1 : 1));
@@ -79,12 +81,17 @@ export function fixture({ competitions, results, people = [], lastDay = null }) 
   for (const row of rows) if (!rosters[row.comp].has(personNumber.get(row.person))) rosters[row.comp].set(personNumber.get(row.person), countryIds.indexOf(row.country));
   const sorted = rosters.map((roster) => [...roster.keys()].sort((a, b) => a - b));
   // Who delegated or organized what: the names as they first come, each with the person who alone has that name.
+  // Of an organizer also the first competition that names them as a delegate, and whether they are an organization.
   const named = (part, column) => () => {
     const all = [...new Set(order.flatMap((comp) => comps[comp][part] || []))];
     const pairs = order.flatMap((comp) => (comps[comp][part] || []).map((name) => [comp, all.indexOf(name)]));
     const holders = all.map((name) => ids.filter((id) => names.get(id) === name));
-    return { names: all, person: Int32Array.from(holders, (found) => (found.length === 1 ? personNumber.get(found[0]) : -1)),
+    const file = { names: all, person: Int32Array.from(holders, (found) => (found.length === 1 ? personNumber.get(found[0]) : -1)),
       comp: Int32Array.from(pairs, (pair) => pair[0]), [column]: Uint16Array.from(pairs, (pair) => pair[1]) };
+    if (part !== 'organizers') return file;
+    const delegated = all.map((name) => order.find((comp) => (comps[comp].delegates || []).includes(name)) ?? -1);
+    const isOne = (name, at) => (organizations ? organizations.includes(name) : holders[at].length === 0 && delegated[at] < 0);
+    return { ...file, delegated: Int32Array.from(delegated), organization: Uint8Array.from(all, (name, at) => (isOne(name, at) ? 1 : 0)) };
   };
   const files = {
     people: () => ({ ids: [ids.join('')], names: ids.map((id) => names.get(id)) }),

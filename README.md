@@ -61,11 +61,12 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
 - **All statistics** (`stats.html`): the statistics of the
   [WCA's statistics site](https://statistics.worldcubeassociation.org/), of
   [Jonatan Kłosko's WCA statistics](https://jonatanklosko.github.io/wca_statistics/)
-  and of [cubing.com](https://cubing.com/results/statistics) in one place –
-  about 80 of them, from the most competitions and the best medal collection
-  to the longest path through competitions. Each of them for any day, most of
-  them for the world, a continent or a country, and each with a link to where
-  it is published for today.
+  and of [cubing.com](https://cubing.com/results/statistics) in one place, and
+  some that are only here – about 90 of them, from the most competitions and
+  the best medal collection to the longest streak of solves under a barrier.
+  Each of them for any day, most of them for the world, a continent or a
+  country, and those of the other sites with a link to where they are
+  published for today.
 - **Head-to-head** (`versus.html`): two competitors and one event – their
   personal bests on one chart, who was ahead on how many days, and every day
   the lead changed.
@@ -348,7 +349,7 @@ record, in the top 10 or in the top 100.
 | `persons/ids.json` | the WCA IDs of everybody, for the sum of ranks | 1 | 3 MB | 0.8 MB compressed |
 | `owners.single.json`, `owners.average.json` | whose every part of an everyone file is | 40 | 13 MB | 1.9 MB, 0.8 MB compressed |
 | `fast.single.json`, `fast.average.json` | the 100,000 fastest results of an event, one by one | 40 | 40 MB | 1.7 MB, 0.6 MB compressed |
-| `stats/<event>.<part>.bin`, and four lists | the rows of the results table as columns, for the statistics of `stats.html` | 110 | 74 MB | 11.9 MB (the attempts of 3x3x3; these files are stored compressed) |
+| `stats/<event>.<part>.bin`, and five lists | the rows of the results table as columns, for the statistics of `stats.html` | 111 | 74 MB | 11.9 MB (the attempts of 3x3x3; these files are stored compressed) |
 
 Together with `meta.json` and `manifest.json` that is about 36,300 files and
 830 MB (as of December 2026).
@@ -661,6 +662,13 @@ the single attempts; next to them who was at which competition and for which
 country (`visits.bin`), the names (`people.bin`), the delegates, the organizers
 and where the competitions were. A statistic asks for the parts it reads and
 nothing else.
+
+The export says of a delegate or an organizer the name and nothing else. A
+name is linked to a profile where exactly one competitor has it. Organizers
+can be organizations: one with the name of a competitor or of a delegate is
+a person, and the others are told apart by the words of their names
+(`organization()` of `scripts/stat_columns.py`), which is right for most and
+not for all. The build log says how many it took for organizations.
 A row has room for five attempts. The head-to-head finals that began in 2026
 have more: all of them are counted as solves and DNFs, and the first five
 are kept.

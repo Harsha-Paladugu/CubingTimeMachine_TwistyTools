@@ -3432,6 +3432,8 @@ def main(argv: list[str] | None = None) -> int:
             for name, content in stats.files():
                 add = files.add_text if isinstance(content, str) else files.add_bytes
                 count("stats", add(f"{stat_columns.FOLDER}/{name}", content))
+            for note in stats.notes:
+                log(f"  {note}")
             stats.release()
 
         # continent key -> name

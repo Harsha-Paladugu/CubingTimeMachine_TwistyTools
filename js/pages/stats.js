@@ -12,7 +12,7 @@ import {
 } from '../ui/kit.js';
 import { Hub } from '../stats/data.js';
 import { STATISTICS, GROUPS, PAGES, groupId, findStatistic, sourceLinks } from '../stats/index.js';
-import { optionsOf, runStatistic, cellText, resultText, eventsOf, valuesOf, LIMITS } from '../stats/run.js';
+import { optionsOf, runStatistic, cellText, resultText, eventsOf, valuesOf, isMarked, DELEGATE_MARK, LIMITS } from '../stats/run.js';
 import { isoToDay, dayToISO, formatLong, formatMedium } from '../core/dates.js';
 import { fold } from '../core/text.js';
 
@@ -66,16 +66,17 @@ const compLink = (d, comp, dated) => `<a href="psych.html?comp=${encodeURICompon
   + (dated ? ` <span class="quiet">${esc(formatMedium(d.comps.end[comp]))}</span>` : '');
 const who = (d, person) => personLink(d.personId(person), d.personName(person));
 /** A delegate or an organizer, by the position of the name in their list: a link where the name is one competitor's and nobody else's. */
-const named = (d, list, at) => (list.person[at] >= 0 ? who(d, list.person[at]) : esc(list.names[at]));
+const named = (d, list, at) => (list.person[at] >= 0 ? who(d, list.person[at]) : esc(list.names[at]))
+  + (isMarked(list, at) ? ` <span class="quiet" title="Has been the delegate of a competition">${DELEGATE_MARK}</span>` : '');
 
-/** What a cell shows: names and competitions as links, the rest as run.js words it. */
-function cell(d, column, row, o) {
+/** What a cell shows: names and competitions as links, the rest as run.js words it. `dated` adds its last day to a competition. */
+function cell(d, column, row, o, dated) {
   const value = row[column.key];
   if (value === null || value === undefined) return '';
   switch (column.type) {
     case 'person': return who(d, value);
     case 'people': return value.map((person) => who(d, person)).join(', ');
-    case 'comp': return compLink(d, value, true);
+    case 'comp': return compLink(d, value, dated);
     case 'comps': return value.map((comp) => compLink(d, comp, false)).join(', ');
     case 'result': return `<strong>${esc(cellText(d, column, row, o))}</strong>`;
     case 'delegate': case 'organizer': return named(d, d[`${column.type}s`], value);
@@ -90,10 +91,14 @@ function showRows({ d, rows, tied, columns }, o) {
   const shown = columns.flatMap((column) => (column.type === 'person' && column.country !== false
     ? [column, { key: column.key, label: 'Country', type: 'country of' }] : [column]));
   const ranked = rows.length > 0 && rows[0].rank !== undefined;
-  const css = (column) => (NUMERIC.includes(column.type) ? ' class="col-num"' : column.type === 'person' ? ' class="col-name"' : ['people', 'results', 'comps', 'list', 'delegates', 'organizers'].includes(column.type) ? ' class="wrap-cell"' : '');
+  const dated = !columns.some((column) => column.key === 'date');      // a list with a column for the date does not say it twice
+  const pair = columns.filter((column) => column.type === 'comp').length > 1;     // two competitions side by side are wider than the page
+  const css = (column) => (NUMERIC.includes(column.type) ? ' class="col-num"' : column.type === 'person' ? ' class="col-name"'
+    : column.type === 'comp' && pair ? ' class="wrap-comp"'
+    : ['people', 'results', 'comps', 'list', 'delegates', 'organizers'].includes(column.type) ? ' class="wrap-cell"' : '');
   const head = `<tr>${ranked ? '<th scope="col" class="col-rank">#</th>' : ''}${shown.map((column) => `<th scope="col"${css(column)}${column.title ? ` title="${esc(column.title)}"` : ''}>${esc(column.label)}</th>`).join('')}</tr>`;
   const body = rows.map((row) => `<tr>${ranked ? `<td class="col-rank">${number(row.rank)}</td>` : ''}${shown.map((column) => {
-    if (column.type !== 'country of') return `<td${css(column)}>${cell(d, column, row, o)}</td>`;
+    if (column.type !== 'country of') return `<td${css(column)}>${cell(d, column, row, o, dated)}</td>`;
     const country = d.countryOf[row[column.key]];
     return `<td>${country >= 0 ? esc(d.countries[country].name) : ''}</td>`;
   }).join('')}</tr>`).join('');
@@ -198,7 +203,13 @@ async function statisticPage(meta, statistic) {
       note(`Could not build this list (${reasonOf(error)}).`);
     }
   }
-  for (const key of fields) $(`pick-${key}`).addEventListener('change', run);
+  for (const key of fields) {
+    $(`pick-${key}`).addEventListener('change', () => {
+      // A choice that follows another option starts over when that one changes: a barrier belongs to its event.
+      for (const choice of statistic.choices || []) if (choice.follows === key) $(`pick-${choice.key}`).value = '';
+      run();
+    });
+  }
   run();
 }
 

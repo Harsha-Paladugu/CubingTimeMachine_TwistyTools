@@ -236,6 +236,9 @@ export function eachFinal(d, t, each) {
 /** True when row i of a final won a medal: one of the first three places, with a successful result. */
 export const medalled = (t, i) => t.pos[i] >= 1 && t.pos[i] <= 3 && (t.ok[i] & 1) === 1;
 
+/** What the notes of a statistic say that goes through somebody's attempts one after the other. */
+export const ATTEMPT_ORDER = 'Attempts are lined up by competition (by last day), round and attempt order, skipping unstarted attempts (DNS) and head-to-head finals.';
+
 /** What the notes of a statistic about medals or finals say about dual rounds. */
 export const DUAL_ROUNDS = 'Dual rounds are 2 rounds ranked together by each person’s better result, and places and medals follow that ranking.'
   + ' About 1 in 50 dual rounds is not detected.';

@@ -1,5 +1,6 @@
 // Cubing Time Machine – statistics about delegates and organizers: who delegated or organized how many
 // competitions, with whom, and how many records were set there. Every list is written once and made for both.
+// The organizers can be people or organizations, and their lists can be of either.
 // js/stats/index.js says what a statistic is, data.js what it is given and lib.js what helps.
 
 import { LIMIT, top, recordsByCompetition, yearSpan } from './lib.js';
@@ -10,10 +11,14 @@ const DAYS_PER_YEAR = 365.25;
 const HELD = 'The region is where the competition was held.';
 const UPCOMING = 'Jonatan Kłosko’s list also counts competitions not yet held.';
 
+// Whom a list of organizers is of: all of them, the people or the organizations (o.organizers).
+const AMONG = { key: 'organizers', label: 'Organizers', values: [['all', 'All'], ['people', 'People'], ['organizations', 'Organizations']] };
+
 /**
  * The two kinds of people a competition names. `part` is where the data has them (d.delegates, d.organizers)
  * and `type` the type of a column of them; `one`, `many` and `did` are the words of the texts, `notes` what
- * is said of them under every list. Each of the four lists is [id, title, Jonatan Kłosko's list where he has one].
+ * is said of them under every list and `choices` what every list lets the visitor choose. Each of the four
+ * lists is [id, title, Jonatan Kłosko's list where he has one].
  */
 const ROLES = [
   {
@@ -23,6 +28,7 @@ const ROLES = [
     pairs: ['most-frequent-delegate-pairs', 'Most frequent delegate pairs', 'most_frequent_delegate_pairs'],
     records: ['most-records-delegated', 'Most records delegated', 'most_records_delegated'],
     notes: ['Delegates are known only by name, so those who share a name are counted together.'],
+    choices: [],
   },
   {
     part: 'organizers', type: 'organizer', group: 'Organizers', one: 'organizer', many: 'organizers', did: 'organized',
@@ -30,8 +36,10 @@ const ROLES = [
     most: ['most-organized-competitions', 'Most organized competitions'],
     pairs: ['most-frequent-organizer-pairs', 'Most frequent organizer pairs'],
     records: ['most-records-organized', 'Most records organized'],
-    notes: ['An organizer can be a person or an organization.',
+    notes: ['People and organizations are told apart by their names, so a few may be wrong.',
+      'Organizers marked “delegate” have also been the delegate of a competition.',
       'Organizers are known only by name, so those who share a name are counted together.'],
+    choices: [AMONG],
   },
 ];
 
@@ -44,11 +52,23 @@ function byName(list) {
 }
 
 /**
+ * Per name of a list: 1 where the options ask for it, as the people or the organizations among the organizers.
+ * Nothing where they ask for everybody.
+ */
+function chosen(list, o) {
+  if (o.organizers !== 'people' && o.organizers !== 'organizations') return null;
+  const organizations = o.organizers === 'organizations' ? 1 : 0;
+  return list.organization.map((is) => (is === organizations ? 1 : 0));
+}
+
+/**
  * Per name of a list: how many competitions of the region - and of the year, where the options have one - are
- * theirs by the day (count), and the last days of the first and of the last of them (first, last).
+ * theirs by the day (count), and the last days of the first and of the last of them (first, last). Only the
+ * names the options ask for are counted.
  */
 function tally(d, list, o) {
   const { comp, who, rows, names } = list;
+  const only = chosen(list, o);
   const mask = d.compInRegion(o.region);
   const [from, to] = yearSpan(o.year);
   const { end } = d.comps;
@@ -57,7 +77,7 @@ function tally(d, list, o) {
   const last = new Int32Array(names.length);
   for (let i = 0; i < rows; i++) {
     const day = end[comp[i]];
-    if ((mask && !mask[comp[i]]) || day < from || day >= to) continue;
+    if ((mask && !mask[comp[i]]) || (only && !only[who[i]]) || day < from || day >= to) continue;
     if (count[who[i]]++ === 0) first[who[i]] = day;       // the pairs come by the last day of the competition
     last[who[i]] = day;
   }
@@ -66,7 +86,7 @@ function tally(d, list, o) {
 
 /** The four lists of one kind of people. */
 function listsOf(role) {
-  const { part, group, one, many, did } = role;
+  const { part, group, one, many, did, choices } = role;
   const Did = capital(did);
   const sources = (list) => (list[2] ? { sources: { klosko: list[2] } } : {});
   const upcoming = (list) => (list[2] ? [UPCOMING] : []);
@@ -80,7 +100,7 @@ function listsOf(role) {
       ...sources(role.perYear),
       needs: [part],
       options: ['region'],
-      choices: [{ key: 'min', label: `${Did} at least`, values: [5, 10, 25, 50, 100].map((count) => [count, `${count} competitions`]), default: 5 }],
+      choices: [{ key: 'min', label: `${Did} at least`, values: [5, 10, 25, 50, 100].map((count) => [count, `${count} competitions`]), default: 5 }, ...choices],
       columns: [
         NAME,
         { key: 'perYear', label: `${Did} per year`, type: 'decimal' },
@@ -109,7 +129,7 @@ function listsOf(role) {
       ...sources(role.most),
       needs: [part],
       options: ['region'],
-      choices: [{ key: 'year', label: 'Year', values: anyYearChoices }],
+      choices: [{ key: 'year', label: 'Year', values: anyYearChoices }, ...choices],
       columns: [NAME, { key: 'count', label: Did, type: 'number' }],
       notes: [`A competition counts for each of its ${many}.`,
         'A competition belongs to the year of its last day.',
@@ -130,6 +150,7 @@ function listsOf(role) {
       ...sources(role.pairs),
       needs: [part],
       options: ['region'],
+      choices,
       columns: [
         { key: 'pair', label: capital(many), type: `${role.type}s` },
         { key: 'count', label: 'Competitions', type: 'number', title: `Competitions they ${did} together` },
@@ -137,6 +158,7 @@ function listsOf(role) {
       notes: [`A competition counts for every pair of its ${many}.`, ...upcoming(role.pairs), HELD, ...role.notes],
       run(d, o) {
         const { comp, who, rows, names } = d[part];
+        const only = chosen(d[part], o);
         const mask = d.compInRegion(o.region);
         const size = names.length;
         const counts = new Map();             // per pair, as the smaller number times `size` plus the larger one
@@ -144,7 +166,9 @@ function listsOf(role) {
           while (to < rows && comp[to] === comp[from]) to++;
           if (mask && !mask[comp[from]]) continue;
           for (let i = from; i < to; i++) {
+            if (only && !only[who[i]]) continue;
             for (let j = i + 1; j < to; j++) {
+              if (only && !only[who[j]]) continue;
               const key = who[i] < who[j] ? who[i] * size + who[j] : who[j] * size + who[i];
               counts.set(key, (counts.get(key) || 0) + 1);
             }
@@ -171,6 +195,7 @@ function listsOf(role) {
       needs: [part, 'rounds'],
       options: ['region', 'event'],
       event: { all: 'All events', default: 'all' },
+      choices,
       columns: [
         NAME,
         { key: 'records', label: 'Records', type: 'number' },
@@ -184,12 +209,13 @@ function listsOf(role) {
       run(d, o) {
         const records = recordsByCompetition(d);
         const { comp, who, rows, names } = d[part];
+        const only = chosen(d[part], o);
         const mask = d.compInRegion(o.region);
         const world = new Int32Array(names.length);
         const continent = new Int32Array(names.length);
         const country = new Int32Array(names.length);
         for (let i = 0; i < rows; i++) {
-          if (mask && !mask[comp[i]]) continue;
+          if ((mask && !mask[comp[i]]) || (only && !only[who[i]])) continue;
           world[who[i]] += records.world[comp[i]];
           continent[who[i]] += records.continent[comp[i]];
           country[who[i]] += records.country[comp[i]];

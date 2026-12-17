@@ -116,7 +116,7 @@ jobs:
       # two agree. A check that fails is shown as an error on the page of the
       # run, where everybody can read it (the log is for signed-in people).
       # The data comes to about 36,300 files and 830 MB, the rows that the
-      # statistics of stats.html are worked out from included (110 files,
+      # statistics of stats.html are worked out from included (111 files,
       # 74 MB). A GitHub Pages site may be 1 GB at most; from 900 MB on the
       # log of this step warns that it is getting close (the options --deep,
       # --no-everyone, --no-stats, --no-competitions and --no-persons make

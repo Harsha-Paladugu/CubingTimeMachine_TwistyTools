@@ -60,8 +60,9 @@ export function optionsOf(statistic, given, hub) {
   if (has('kind')) o.kind = ['single', 'average'].includes(asked('kind')) ? asked('kind') : (statistic.kind && statistic.kind.default) || 'single';
   for (const choice of statistic.choices || []) {
     const values = valuesOf(choice, hub, o);
+    const first = typeof choice.default === 'function' ? choice.default(o) : choice.default;
     const found = values.find(([value]) => String(value) === asked(choice.key))
-      || values.find(([value]) => value === choice.default) || values[0];
+      || values.find(([value]) => value === first) || values[0];
     o[choice.key] = found[0];
   }
   return o;
@@ -103,10 +104,18 @@ export function resultText(d, column, row, o, value) {
  *   date        a day                            year      a year
  *   month       a month, as monthOf() of lib.js  week      a week, as weekOf() of lib.js
  *   delegate    a position in d.delegates.names  delegates a list of them
- *   organizer   a position in d.organizers.names organizers a list of them
+ *   organizer   a position in d.organizers.names organizers a list of them (one who was a delegate is marked)
  *   text        a text                           list      a list of texts
  * A column of numbers may name a `unit` ('km') that follows each of them, and `digits` for decimal and percent.
  */
+/** What marks an organizer who has been a delegate, after the name. */
+export const DELEGATE_MARK = 'delegate';
+
+/** Whether name `at` of d.delegates or d.organizers is marked as a delegate: an organizer who was one by the day. */
+export const isMarked = (list, at) => Boolean(list.delegate && list.delegate[at]);
+
+const namedText = (list, at) => (isMarked(list, at) ? `${list.names[at]} (${DELEGATE_MARK})` : list.names[at]);
+
 export function cellText(d, column, row, o) {
   const value = row[column.key];
   if (value === null || value === undefined) return '';
@@ -123,8 +132,8 @@ export function cellText(d, column, row, o) {
     case 'decimal': return column.unit ? `${value.toFixed(column.digits ?? 2)} ${column.unit}` : value.toFixed(column.digits ?? 2);
     case 'month': return formatMonth(addMonths(startOfYear(Math.floor(value / 12)), value % 12));
     case 'week': return `${formatMedium(mondayOf(value))} – ${formatMedium(mondayOf(value) + 6)}`;
-    case 'delegate': case 'organizer': return d[`${column.type}s`].names[value];
-    case 'delegates': case 'organizers': return value.map((who) => d[column.type].names[who]).join(', ');
+    case 'delegate': case 'organizer': return namedText(d[`${column.type}s`], value);
+    case 'delegates': case 'organizers': return value.map((who) => namedText(d[column.type], who)).join(', ');
     case 'percent': return `${(value * 100).toFixed(column.digits ?? 1)}%`;
     case 'days': return `${number(value)} ${value === 1 ? 'day' : 'days'}`;
     case 'date': return formatMedium(value);

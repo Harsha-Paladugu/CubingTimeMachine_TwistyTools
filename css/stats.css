@@ -233,8 +233,18 @@
   white-space: normal;
 }
 
+/* Two competitions side by side are wider than the page. On a wide screen they wrap, though not into a column
+   of single words; on a narrow one the table is scrolled sideways anyway, and its rows stay low. */
+@media (min-width: 761px) {
+  .stat-table .wrap-comp {
+    min-width: 170px;
+    white-space: normal;
+  }
+}
+
 .stat-table .quiet {
   color: var(--ink-3);
+  white-space: nowrap;
 }
 
 .stat-table input[type="text"] {

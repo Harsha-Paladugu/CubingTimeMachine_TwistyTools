@@ -67,14 +67,16 @@
 //   d.delegates           who delegated what (needs 'delegates'): .rows pairs by the day, pair i is
 //                         .comp[i] and .who[i], a position in .names; .person[n] is the person of that
 //                         name (-1 when the name is nobody's or not only one person's)
-//   d.organizers          who organized what (needs 'organizers'), in the same way. An organizer may be an
-//                         organization
+//   d.organizers          who organized what (needs 'organizers'), in the same way. Of each name it also says
+//                         .organization[n]: 1 when it is taken for an organization's and not a person's, and
+//                         .delegate[n]: 1 when they had delegated a competition by the day
 
 import { readColumns, countUpTo } from '../core/columns.js';
 import { yearOf } from '../core/dates.js';
 
 const EVENT_PARTS = ['rounds', 'person', 'best', 'average', 'attempts'];
-const NAMED = { delegates: 'delegate', organizers: 'organizer' };      // the parts that name who did something, and the column of their file that does
+// The parts that name who did something: the column of their file that does, and what else it says of each name.
+const NAMED = { delegates: { column: 'delegate', more: [] }, organizers: { column: 'organizer', more: ['organization', 'delegated'] } };
 export const PARTS = ['names', 'visits', ...Object.keys(NAMED), 'places', ...EVENT_PARTS];
 
 const mismatch = (what) => new Error(`The files of the statistics do not belong together (${what}). Reloading the page may help.`);
@@ -333,9 +335,10 @@ export class Hub {
   loadNamed(part) {
     return this.once(part, async () => {
       const found = await this.read(part);
-      const who = found[NAMED[part]];
-      if (!who || who.length !== found.comp.length || found.person.length !== found.names.length) throw mismatch(`the ${part}`);
-      this[part] = { rows: found.comp.length, comp: found.comp, who, names: found.names, person: found.person };
+      const who = found[NAMED[part].column];
+      const perName = ['person', ...NAMED[part].more];
+      if (!who || who.length !== found.comp.length || perName.some((key) => !found[key] || found[key].length !== found.names.length)) throw mismatch(`the ${part}`);
+      this[part] = { rows: found.comp.length, comp: found.comp, who, names: found.names, ...Object.fromEntries(perName.map((key) => [key, found[key]])) };
     });
   }
 
@@ -449,7 +452,10 @@ class View {
         if (turn[all.comp[middle]] < this.held) low = middle + 1;
         else high = middle;
       }
-      return { ...all, rows: low };
+      const view = { ...all, rows: low };
+      // An organizer was a delegate by the day when the first competition they delegated was over.
+      if (all.delegated) view.delegate = Uint8Array.from(all.delegated, (comp) => (comp >= 0 && turn[comp] < this.held ? 1 : 0));
+      return view;
     });
   }
 

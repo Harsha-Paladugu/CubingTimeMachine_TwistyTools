@@ -5928,9 +5928,12 @@ class StatisticsFiles(BuildCase):
                   delegates="[{Ann Alfa}{mailto:ann@example.org}] [{Zed Zulu (祖鲁)}{mailto:zed@example.org}]",
                   organizers="[{Cube Club}{mailto:club@example.org}] [{Bob Beta}{mailto:bob@example.org}]")
         set_cells(tables, "competitions", "BetaCup2010", delegates="[{Zed Zulu (祖鲁)}{mailto:other@example.org}]")
-        set_cells(tables, "competitions", "GammaOpen2010", organizers="[{Bob Beta}{mailto:bob@example.org}]")
+        set_cells(tables, "competitions", "GammaOpen2010",
+                  organizers="[{Bob Beta}{mailto:bob@example.org}] [{Zed Zulu (祖鲁)}{mailto:zed@example.org}] "
+                             "[{Pat Parent}{mailto:pat@example.org}] [{Ann Alfa}{mailto:ann@example.org}]")
         code, output = self.build(self.export(tables), WITH_STATS)
         self.assertEqual(code, 0, output)
+        self.assertIn("1 of the 5 organizers are taken for organizations, and 2 have been delegates", output)
         self.assertIn("statistics: 21 rows of 3 events, with their attempts (0 line(s) of the attempts table belong to no row)", output)
         return read_json(self.out, "stats", "index.json")
 
@@ -5998,14 +6001,59 @@ class StatisticsFiles(BuildCase):
         # The organizers in the same way: a club is nobody's name, Bob Beta is one competitor's. A cell without
         # the form of the export ("An Organiser") names nobody.
         organizers = self.columns("organizers")
-        self.assertEqual(organizers["names"], ["Cube Club", "Bob Beta"])
-        self.assertEqual(list(organizers["person"]), [-1, 1])
-        self.assertEqual([list(organizers["comp"]), list(organizers["organizer"])], [[0, 0, 2], [0, 1, 1]])
+        self.assertEqual(organizers["names"], ["Cube Club", "Bob Beta", "Zed Zulu (祖鲁)", "Pat Parent", "Ann Alfa"])
+        self.assertEqual(list(organizers["person"]), [-1, 1, -1, -1, 0])
+        self.assertEqual([list(organizers["comp"]), list(organizers["organizer"])], [[0, 0, 2, 2, 2, 2], [0, 1, 1, 2, 3, 4]])
+        # Only the club is an organization: the others have the name of a competitor or of a delegate, or one that
+        # reads like a person's. Two of them delegated, first the competition with the number 0.
+        self.assertEqual(list(organizers["organization"]), [1, 0, 0, 0, 0])
+        self.assertEqual(list(organizers["delegated"]), [-1, -1, 0, -1, 0])
         for name in ("delegates", "organizers"):
             with open(os.path.join(self.out, "stats", name + ".bin"), "rb") as handle:
                 self.assertNotIn(b"example.org", zlib.decompressobj().decompress(handle.read().split(b"\n", 1)[1]))
         places = self.columns("places")
         self.assertEqual([list(places["latitude"])[:2], list(places["longitude"])[:2]], [[-33865143, 52000000], [151209900, 21000000]])
+
+    def test_a_name_belongs_to_the_one_competitor_who_has_it_in_full(self) -> None:
+        columns = stat_columns.Columns.__new__(stat_columns.Columns)
+        columns.schema, columns.notes = 2, []
+        columns.full_names = ["Ann Alfa", "Wei Wang", "Wei Wang (王伟)", "Wei Wang (王薇)", "Zed Zulu (祖鲁)", "Li Na (李娜)", "Li Na (李娜)",
+                              "Jakub Kubica"]
+        columns.names = [stat_columns.latin(name) for name in columns.full_names]
+        columns.order = [1, 0, 2]               # the second competition was over first
+        columns.delegates = [["Zed Zulu"], ["Ann Alfa", "Dee Legate"], []]
+        columns.organizers = [["Zed Zulu (祖鲁)", "SveKub", "Wei Wang"], ["Wei Wang (王薇)", "Li Na (李娜)", "Li Na", "Pat Parent"],
+                              ["Dee Legate", "Jakub Parent", "NTNUI", "Ann Alfa"]]
+        holders = columns._holders({name for named in (columns.delegates, columns.organizers) for names in named for name in names})
+        # The full name goes first: one Wei Wang has no local spelling, and the cell that has none means them.
+        # Without a full name the name without the local spelling counts. Two people of one name are nobody.
+        self.assertEqual(holders, {"Ann Alfa": 0, "Wei Wang": 1, "Wei Wang (王薇)": 3, "Zed Zulu (祖鲁)": 4, "Zed Zulu": 4,
+                                   "Li Na (李娜)": -1, "Li Na": -1})
+        delegates = stat_columns.decode(columns._named("delegates", "delegate", columns.delegates, holders))
+        self.assertEqual((delegates["names"], list(delegates["person"])), (["Ann Alfa", "Dee Legate", "Zed Zulu"], [0, -1, 4]))
+        self.assertEqual([list(delegates["comp"]), list(delegates["delegate"])], [[1, 1, 0], [0, 1, 2]])
+        organizers = stat_columns.decode(columns._named("organizers", "organizer", columns.organizers, holders, columns._organizers))
+        self.assertEqual(organizers["names"], ["Wei Wang (王薇)", "Li Na (李娜)", "Li Na", "Pat Parent", "Zed Zulu (祖鲁)", "SveKub", "Wei Wang",
+                                               "Dee Legate", "Jakub Parent", "NTNUI", "Ann Alfa"])
+        self.assertEqual(list(organizers["person"]), [3, -1, -1, -1, 4, -1, 1, -1, -1, -1, 0])
+        # Zed Zulu delegated under the name without the local spelling: the same competitor. Dee Legate is a person
+        # for having delegated, and those who share a name with competitors for that.
+        self.assertEqual(list(organizers["delegated"]), [-1, -1, -1, -1, 0, -1, -1, 1, -1, -1, 1])
+        self.assertEqual(list(organizers["organization"]), [0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0])
+        self.assertEqual(columns.notes, ["2 of the 11 organizers are taken for organizations, and 3 have been delegates"])
+
+    def test_an_organization_is_told_from_a_person_by_the_name(self) -> None:
+        known = {"jakub", "kowalski", "ashok", "kumar", "john", "milburn", "iii", "adrian", "the", "sandra", "de"}
+        for name in ("Speedcubing Australia", "SveKub", "Swisscubing", "Cubo Mágico Bahia", "Cubo Ma\u0301gico Bahia", "Rubik Klub Slovenija",
+                     "JRCA関西支部", "美团魔方俱乐部", "Town of East Fremantle", "europe.cubing.net", "Tribox Inc.",
+                     "Bandung Open 2015 Organizer", "Cubers@Amrita", "NTNUI", "The LOFT", "FIGHT Peru", "Kids America",
+                     "Miri Rainbow Chorus Society", "Asociación Española de Speedcubing"):
+            self.assertTrue(stat_columns.organization(name, known), name)
+        # A word that is in a competitor's name tells nothing, and neither do capitals that could be a person's.
+        for name in ("Jakub Kowalski", "Sandra de Geeter", "Pat Parent", "ASHOK KUMAR JAKKULA", "John Milburn III", "Adrian The",
+                     "Joseph EGBOLUCHE", "Eisbell M. Joves M.", "Reuben Lang'at", "Dr. Kiran Saini", "杨畅", "Sundarakannan"):
+            self.assertFalse(stat_columns.organization(name, known), name)
+        self.assertTrue(stat_columns.organization("Jakub Kowalski", set()))         # were nobody called Jakub
 
     def test_the_files_are_counted_listed_and_left_out_on_request(self) -> None:
         self.build_story()

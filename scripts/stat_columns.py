@@ -48,10 +48,15 @@ and by `type` a number is u8, u16 or i32.
 The columns:
   visits      comp, count        one pair per competition: the competition and how many people it had
               person, country    one per visit: a position in people.bin and one in "countries" of the index
-  delegates   names, person      one per delegate: the name and - where exactly one competitor has that
-                                 name - the position in people.bin (else -1)
+  delegates   names, person      one per delegate, in the order of their first competition: the name and the
+                                 position in people.bin of the one competitor who has that name - in full,
+                                 or else without its local spelling - and -1 where nobody or several have it
               comp, delegate     one pair per competition and delegate
   organizers  names, person      the same for the organizers, who may be people or organizations
+              organization       one per organizer: 1 where the name is taken for an organization's
+                                 (organization() below says how), else 0
+              delegated          one per organizer: the first competition they delegated, as a position in
+                                 the index, or -1. They are the delegate of the same name or competitor
               comp, organizer    one pair per competition and organizer
   places      latitude,          one per competition of the index, in its order: millionths of a degree
               longitude          (0 and 0 where the export has none)
@@ -85,6 +90,7 @@ import json
 import operator
 import re
 import sys
+import unicodedata
 import zlib
 
 FOLDER = "stats"
@@ -97,6 +103,19 @@ ROUND_ROOM = 16             # the round types the order of the rows has room for
 HALF, WHOLE = 1 << 31, (1 << 32) - 1
 TYPECODE = {"u8": "B", "u16": "H", "i32": "i"}
 NAMED = re.compile(r"\[\{([^{}]*)\}\{[^{}]*\}\]")          # [{name}{mailto:...}]: the name is all that is taken
+WORD = re.compile(r"[^\W\d_]+")                             # a word of a name: letters of any script
+# What tells the name of an organization from a person's (organization() below). No competitor's name has a
+# digit, one of these signs, a dot inside a word (a web address) or a small "of", "the", "at", "for" or "and".
+NO_NAME = re.compile(r"\d|[@&/+\"“”«»]|[^\W\d_]\.[^\W\d_]{2}|(?<![^\W\d_])(?<!['’])(?:of|the|at|for|and)(?![^\W\d_]|['’])")
+# And these are in the words of clubs, teams, companies and public bodies, in the languages the export has them
+# in: found anywhere in a word without accents and capitals, but for the last five, which are whole words.
+GROUP_WORDS = re.compile("|".join((
+    "cub", "kub", "rubik", "魔方", "キュー",
+    "club", "klub", "team", "associa", "asocia", "societ", "federa", "union", "committ", "communit", "organi", "agrupa",
+    "persatuan", "stowarzysz", "协会", "支部",
+    "school", "colleg", "universi", "academ", "educa", "fundac", "foundat", "municip", "consul", "公司",
+    "event", "store", "studio", "kids", "mathsoc", "ludique", "cultur",
+    "^liga$", "^grupo$", "^ltd$", "^llc$", "^inc$")))
 
 
 # --------------------------------------------------------------------------
@@ -261,6 +280,35 @@ def names_in(cell: str) -> list:
     return list(dict.fromkeys(name.strip() for name in NAMED.findall(cell) if name.strip()))
 
 
+def words_of(name: str) -> list:
+    """The words of a name, as they are written."""
+    return WORD.findall(unicodedata.normalize("NFC", name))
+
+
+def plain(word: str) -> str:
+    """A word without its accents and capitals: what words are compared by."""
+    return "".join(char for char in unicodedata.normalize("NFKD", word) if not unicodedata.combining(char)).casefold()
+
+
+def organization(name: str, known) -> bool:
+    """Whether a name reads like an organization's and not like a person's.
+
+    The export says of an organizer the name and nothing else. Whoever has the name of a competitor or of a
+    delegate is a person, and this is asked of the others only: clubs and companies, and the parents and
+    teachers who never competed. It is a guess from the name, right for most and not for all. `known` holds
+    the words of the competitors' names (plain()). A word that is in somebody's name tells nothing: "Jakub"
+    is no cube. A word of three to six capitals that is in nobody's name ("NTNUI") is an organization's,
+    unless the whole name is in capitals and could be a person's.
+    """
+    if NO_NAME.search(name):
+        return True
+    words = words_of(name)
+    unknown = [word for word in words if plain(word) not in known]
+    capitals = len(unknown) == len(words) or any(char.islower() for char in name)
+    return any(GROUP_WORDS.search(plain(word)) or (capitals and 3 <= len(word) <= 6 and word.isascii() and word.isupper())
+               for word in unknown)
+
+
 class Columns:
     """The files of the statistics, made of the rows the loader set aside.
 
@@ -331,7 +379,8 @@ class Columns:
         self.delegates = [names_in(delegates[comp]) if comp < len(delegates) else [] for comp in competition]
         self.organizers = [names_in(organizers[comp]) if comp < len(organizers) else [] for comp in competition]
         self.places = [places[comp] if comp < len(places) else (0, 0) for comp in competition]
-        self.names = [latin(name_of(person_id)) for person_id in sheets.person_ids]
+        self.full_names = [name_of(person_id) for person_id in sheets.person_ids]
+        self.names = [latin(name) for name in self.full_names]
         self.count, self.bytes = 0, 0
 
     def release(self) -> None:
@@ -342,9 +391,11 @@ class Columns:
 
     def files(self):
         """(name below FOLDER, bytes) of every file; the index comes last and says what the others hold."""
+        holders = self._holders({name for named in (self.delegates, self.organizers) for names in named for name in names})
         made = [("people", self._people()), ("visits", self._visits()),
-                ("delegates", self._named("delegates", "delegate", self.delegates)),
-                ("organizers", self._named("organizers", "organizer", self.organizers)), ("places", self._places())]
+                ("delegates", self._named("delegates", "delegate", self.delegates, holders)),
+                ("organizers", self._named("organizers", "organizer", self.organizers, holders, self._organizers)),
+                ("places", self._places())]
         for name, data in made:
             yield self._counted(name + ENDING, data)
         listed = []
@@ -390,9 +441,23 @@ class Columns:
             ("comp", "i32", "delta", comp), ("count", "i32", "planes", count), ("person", "i32", "delta", person),
             ("country", "u8" if small else "u16", "plain" if small else "planes", country)])
 
-    def _named(self, part: str, column: str, named: list) -> bytes:
+    def _holders(self, wanted: set) -> dict:
+        """Who has each of the names `wanted`: the one competitor with that name in full, or else the one with
+        that name without its local spelling, and -1 where there are several. A name nobody has is left out.
+        """
+        holders = {}
+        for spelled in (self.full_names, self.names):
+            found = {}
+            for number, name in enumerate(spelled):
+                if name in wanted and name not in holders:
+                    found[name] = number if name not in found else -1
+            holders.update(found)
+        return holders
+
+    def _named(self, part: str, column: str, named: list, holders: dict, more=None) -> bytes:
         """Who delegated or organized which competition: `named` has the names of each competition of the
-        index, `part` is the name of the file and `column` that of its column of names.
+        index and `holders` who has those names (_holders); `part` is the name of the file and `column` that of
+        its column of names. `more` gives the columns that only this file has of its names.
         """
         numbers = {}                # name -> its position in `names`
         comp, who = array.array("i"), array.array("i")
@@ -400,15 +465,35 @@ class Columns:
             for name in named[at]:
                 comp.append(at)
                 who.append(numbers.setdefault(name, len(numbers)))
-        holders = {}                # name -> the people with that name; -1 once there are two
-        for number, name in enumerate(self.names):
-            if name in numbers:
-                holders[name] = number if name not in holders else -1
         if len(numbers) >= 1 << 16:
             raise SystemExit(f"The export names {len(numbers):,} {part}; the files of the statistics have room for {1 << 16:,}")
+        names = list(numbers)
         return encode(part, self.schema, [
-            ("names", "json", "plain", list(numbers)), ("person", "i32", "planes", [holders.get(name, -1) for name in numbers]),
+            ("names", "json", "plain", names), ("person", "i32", "planes", [holders.get(name, -1) for name in names]),
+            *(more(names, holders) if more else ()),
             ("comp", "i32", "delta", comp), (column, "u16", "planes", who)])
+
+    def _organizers(self, names: list, holders: dict) -> list:
+        """What the file of the organizers says of each of them beyond the name: whether they are taken for an
+        organization, and the first competition they delegated. An organizer is the delegate of the same name,
+        and the one who is the same competitor. Whoever has the name of a competitor or was a delegate is a
+        person; of the others organization() decides.
+        """
+        began = {}                  # a delegate's name, and the competitor who has it -> when they first delegated
+        for turn, at in enumerate(self.order):
+            for name in self.delegates[at]:
+                began.setdefault(name, turn)
+                if holders.get(name, -1) >= 0:
+                    began.setdefault(holders[name], turn)
+        known = {plain(word) for name in self.full_names for word in words_of(name)}
+        delegated, organizations = [], bytearray()
+        for name in names:
+            turns = [began[key] for key in (name, holders.get(name, -1)) if key in began]
+            delegated.append(self.order[min(turns)] if turns else -1)
+            organizations.append(not turns and name not in holders and organization(name, known))
+        self.notes.append(f"{sum(organizations):,} of the {len(names):,} organizers are taken for organizations, "
+                          f"and {sum(first >= 0 for first in delegated):,} have been delegates")
+        return [("organization", "u8", "plain", bytes(organizations)), ("delegated", "i32", "planes", delegated)]
 
     def _places(self) -> bytes:
         half = 1 << 31

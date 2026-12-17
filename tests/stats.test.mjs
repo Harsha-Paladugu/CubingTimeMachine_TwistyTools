@@ -159,6 +159,8 @@ test('the view of a day has what was over by then, and nothing else', async () =
   assert.deepEqual([...d.organizers.comp.subarray(0, 2)].map((comp) => d.comps.id[comp]), ['Alpha2010', 'Alpha2010']);
   assert.deepEqual(d.organizers.names.map((name, at) => [name, d.organizers.person[at] < 0 ? null : d.personName(d.organizers.person[at])]),
     [['Cube Club', null], ['Bob Beta', 'Bob Beta']]);
+  // The club is an organization, and neither of the two has delegated a competition.
+  assert.deepEqual([[...d.organizers.organization], [...d.organizers.delegate]], [[1, 0], [0, 0]]);
   assert.deepEqual(d.championships, [[2, 'world']]);
   // Without a part that was not asked for, a statistic is told so.
   const bare = world();

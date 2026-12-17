@@ -31,7 +31,7 @@ const CY = '2010CYCY01';
 //   Epsilon2011  Germany        x            x
 //   Zeta2011     USA                                 (the export names nobody)
 //   Eta2012      USA            x       x
-// Cube Club is an organization; Bob Beta and Cy Cyan are competitors.
+// Cube Club is an organization; Bob Beta and Cy Cyan are competitors, and Cy Cyan is a delegate from Beta2010 on.
 const world = () => fixture({
   competitions: [
     ['Alpha2010', 'USA', '2010-01-09', '2010-01-10', { delegates: ['Dee Legate', 'Ann Alpha'], organizers: ['Cube Club', 'Bob Beta'] }],
@@ -107,15 +107,17 @@ test('the organizers have the same four lists, with their own names', async () =
     ['Delegates', 'most-frequent-delegate-pairs'], ['Delegates', 'most-records-delegated'],
     ['Organizers', 'organized-competitions-per-year'], ['Organizers', 'most-organized-competitions'],
     ['Organizers', 'most-frequent-organizer-pairs'], ['Organizers', 'most-records-organized']]);
-  assert.deepEqual((await run(hub, find('most-organized-competitions'))).table, [[1, 'Cube Club', '5'], [2, 'Bob Beta', '3'], [3, 'Cy Cyan', '2']]);
-  assert.deepEqual((await run(hub, find('most-organized-competitions'), { region: 'DE' })).table, [[1, 'Cy Cyan', '2'], [2, 'Cube Club', '1']]);
-  assert.deepEqual((await run(hub, find('most-organized-competitions'), { date: '2010-07-10' })).table, [[1, 'Bob Beta', '1'], [1, 'Cube Club', '1'], [1, 'Cy Cyan', '1']]);
+  // An organizer who has been a delegate by the day is marked.
+  assert.deepEqual((await run(hub, find('most-organized-competitions'))).table, [[1, 'Cube Club', '5'], [2, 'Bob Beta', '3'], [3, 'Cy Cyan (delegate)', '2']]);
+  assert.deepEqual((await run(hub, find('most-organized-competitions'), { region: 'DE' })).table, [[1, 'Cy Cyan (delegate)', '2'], [2, 'Cube Club', '1']]);
+  assert.deepEqual((await run(hub, find('most-organized-competitions'), { date: '2010-07-10' })).table,
+    [[1, 'Bob Beta', '1'], [1, 'Cube Club', '1'], [1, 'Cy Cyan (delegate)', '1']]);
   // Cube Club from 10 January 2010 to 10 January 2012, as Dee Legate above; nobody else has five.
   assert.deepEqual((await run(hub, find('organized-competitions-per-year'))).table, [[1, 'Cube Club', '2.50', '5', '2.00']]);
   assert.deepEqual((await run(hub, find('organized-competitions-per-year'), { region: 'US' })).table, []);
-  assert.deepEqual((await run(hub, find('most-frequent-organizer-pairs'))).table, [[1, 'Bob Beta, Cube Club', '3'], [2, 'Cube Club, Cy Cyan', '1']]);
+  assert.deepEqual((await run(hub, find('most-frequent-organizer-pairs'))).table, [[1, 'Bob Beta, Cube Club', '3'], [2, 'Cube Club, Cy Cyan (delegate)', '1']]);
   assert.deepEqual((await run(hub, find('most-records-organized'))).table, [
-    [1, 'Cube Club', '11', '5', '3', '3'], [2, 'Bob Beta', '7', '5', '2', '0'], [3, 'Cy Cyan', '4', '0', '1', '3']]);
+    [1, 'Cube Club', '11', '5', '3', '3'], [2, 'Bob Beta', '7', '5', '2', '0'], [3, 'Cy Cyan (delegate)', '4', '0', '1', '3']]);
   assert.deepEqual((await run(hub, find('most-records-organized'), { event: '222' })).table, [[1, 'Bob Beta', '3', '1', '2', '0'], [1, 'Cube Club', '3', '1', '2', '0']]);
   // A name that one competitor has, and only one, is theirs: the page links it. An organization is nobody's.
   const { d } = await run(hub, find('most-organized-competitions'));
@@ -133,8 +135,8 @@ test('most delegated and most organized competitions of one year: those whose la
   assert.deepEqual((await run(hub, delegated, { year: '2011' })).table, [[1, 'Ann Alpha', '1'], [1, 'Cy Cyan', '1'], [1, 'Dee Legate', '1'], [1, 'Zed Zulu', '1']]);
   assert.deepEqual((await run(hub, delegated, { year: '2012' })).table, [[1, 'Ann Alpha', '1'], [1, 'Dee Legate', '1']]);
   assert.deepEqual((await run(hub, delegated, { year: '2010', region: 'DE' })).table, [[1, 'Cy Cyan', '1'], [1, 'Dee Legate', '1']]);
-  assert.deepEqual((await run(hub, organized, { year: '2010' })).table, [[1, 'Cube Club', '3'], [2, 'Bob Beta', '2'], [3, 'Cy Cyan', '1']]);
-  assert.deepEqual((await run(hub, organized, { year: '2011' })).table, [[1, 'Cube Club', '1'], [1, 'Cy Cyan', '1']]);
+  assert.deepEqual((await run(hub, organized, { year: '2010' })).table, [[1, 'Cube Club', '3'], [2, 'Bob Beta', '2'], [3, 'Cy Cyan (delegate)', '1']]);
+  assert.deepEqual((await run(hub, organized, { year: '2011' })).table, [[1, 'Cube Club', '1'], [1, 'Cy Cyan (delegate)', '1']]);
   // The year so far, for a day in it: Zeta2011 is not over on 9 January 2011.
   assert.deepEqual((await run(hub, delegated, { year: '2011', date: '2011-01-09' })).table, [[1, 'Cy Cyan', '1'], [1, 'Dee Legate', '1']]);
   // All years unless one is asked for, and for a year that the day has not reached.
@@ -165,4 +167,53 @@ test('a competition over New Year belongs to the year of its last day', async ()
   assert.deepEqual((await run(hub, find('most-delegated-competitions'), { year: '2011' })).table, [[1, 'Ann Alpha', '2'], [2, 'Dee Legate', '1']]);
   assert.deepEqual((await run(hub, find('most-organized-competitions'), { year: '2010' })).table, [[1, 'Cube Club', '1']]);
   assert.deepEqual((await run(hub, find('most-organized-competitions'), { year: '2011' })).table, [[1, 'Bob Beta', '2'], [2, 'Cube Club', '1']]);
+});
+
+test('the organizers as people or as organizations, and who of them has been a delegate', async () => {
+  // Who organized what:     Cube Club  Speed Team  Bob  Pat  Dee     the delegate    records there
+  //   Alpha2010   USA           x                   x    x            Dee Legate      2 world
+  //   Beta2010    Germany       x          x                  x       Bob Beta        1 national
+  //   Gamma2011   USA           x          x        x    x            Dee Legate      1 world
+  // Bob Beta is a competitor. Pat Parent and Dee Legate never competed, and the two others are organizations.
+  const hub = fixture({
+    competitions: [
+      ['Alpha2010', 'USA', '2010-01-09', '2010-01-10', { delegates: ['Dee Legate'], organizers: ['Cube Club', 'Bob Beta', 'Pat Parent'] }],
+      ['Beta2010', 'Germany', '2010-04-10', '2010-04-10', { delegates: ['Bob Beta'], organizers: ['Cube Club', 'Speed Team', 'Dee Legate'] }],
+      ['Gamma2011', 'USA', '2011-07-09', '2011-07-10', { delegates: ['Dee Legate'], organizers: ['Bob Beta', 'Pat Parent', 'Speed Team', 'Cube Club'] }],
+    ],
+    people: [[ANN, 'Ann Alpha'], [BOB, 'Bob Beta']],
+    organizations: ['Cube Club', 'Speed Team'],
+    results: [
+      ['Alpha2010', '333', 'f', 'a', 1, ANN, 'USA', 900, 1000, [], 'WR', 'WR'],
+      ['Beta2010', '333', 'f', 'a', 1, BOB, 'USA', 950, 1100, [], 'NR', ''],
+      ['Gamma2011', '333', 'f', 'a', 1, ANN, 'USA', 880, 1010, [], 'WR', ''],
+    ],
+  });
+  const most = find('most-organized-competitions');
+  const all = await run(hub, most);
+  assert.deepEqual(all.table, [[1, 'Cube Club', '3'], [2, 'Bob Beta (delegate)', '2'], [2, 'Pat Parent', '2'], [2, 'Speed Team', '2'], [5, 'Dee Legate (delegate)', '1']]);
+  assert.deepEqual(all.d.organizers.names, ['Cube Club', 'Bob Beta', 'Pat Parent', 'Speed Team', 'Dee Legate']);
+  assert.deepEqual([[...all.d.organizers.organization], [...all.d.organizers.delegate]], [[1, 0, 0, 1, 0], [0, 1, 0, 0, 1]]);
+  assert.deepEqual((await run(hub, most, { organizers: 'people' })).table, [[1, 'Bob Beta (delegate)', '2'], [1, 'Pat Parent', '2'], [3, 'Dee Legate (delegate)', '1']]);
+  assert.deepEqual((await run(hub, most, { organizers: 'organizations' })).table, [[1, 'Cube Club', '3'], [2, 'Speed Team', '2']]);
+  assert.deepEqual((await run(hub, most, { organizers: 'people', region: 'DE' })).table, [[1, 'Dee Legate (delegate)', '1']]);
+  assert.deepEqual((await run(hub, most, { organizers: 'organizations', year: '2010' })).table, [[1, 'Cube Club', '2'], [2, 'Speed Team', '1']]);
+  // By 1 February 2010 Bob Beta had not delegated yet, and Dee Legate, who had, had organized nothing.
+  const early = await run(hub, most, { organizers: 'people', date: '2010-02-01' });
+  assert.deepEqual(early.table, [[1, 'Bob Beta', '1'], [1, 'Pat Parent', '1']]);
+  assert.deepEqual([...early.d.organizers.delegate], [0, 0, 0, 0, 1]);
+  // Everybody unless the people or the organizations are asked for.
+  for (const given of [{}, { organizers: 'all' }, { organizers: 'clubs' }]) assert.equal((await run(hub, most, given)).o.organizers, 'all');
+  // A pair is of two people or of two organizations.
+  const pairs = find('most-frequent-organizer-pairs');
+  assert.deepEqual((await run(hub, pairs, { organizers: 'people' })).table, [[1, 'Bob Beta (delegate), Pat Parent', '2']]);
+  assert.deepEqual((await run(hub, pairs, { organizers: 'organizations' })).table, [[1, 'Cube Club, Speed Team', '2']]);
+  assert.equal((await run(hub, pairs)).table.length, 8);
+  const records = find('most-records-organized');
+  assert.deepEqual((await run(hub, records, { organizers: 'people' })).table,
+    [[1, 'Bob Beta (delegate)', '3', '3', '0', '0'], [1, 'Pat Parent', '3', '3', '0', '0'], [3, 'Dee Legate (delegate)', '1', '0', '0', '1']]);
+  assert.deepEqual((await run(hub, records, { organizers: 'organizations' })).table, [[1, 'Cube Club', '4', '3', '0', '1'], [2, 'Speed Team', '2', '1', '0', '1']]);
+  // Every list of the organizers has the choice, and none of the delegates.
+  assert.deepEqual(family.map((statistic) => (statistic.choices || []).map((choice) => choice.key)),
+    [['min'], ['year'], [], [], ['min', 'organizers'], ['year', 'organizers'], ['organizers'], ['organizers']]);
 });

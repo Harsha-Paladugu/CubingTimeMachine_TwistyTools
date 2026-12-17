@@ -18,7 +18,9 @@
 //   choices   further choices: [{ key, label, values: [[value, label], ...], default }]; `values` may be a
 //             function of the data and the options so far (yearChoices of run.js gives the years up to the
 //             chosen day, anyYearChoices the same after 'all' for all of them). The statistic begins with
-//             `default`, and with the first value where there is none or it is not offered
+//             `default` - a value, or a function of the options so far that gives one - and with the first
+//             value where there is none or it is not offered. A choice that names the option it `follows`
+//             ('event') starts over on the page when that option changes
 //   tables    (o, events) => the ids of the events whose rows it reads, of the events of the site (d.events);
 //             without it those of the chosen event, or all
 //   columns   the columns of its table: [{ key, label, type }], or a function of the options that gives them;

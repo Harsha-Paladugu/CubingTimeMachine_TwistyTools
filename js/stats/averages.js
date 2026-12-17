@@ -3,7 +3,7 @@
 // it is given and lib.js what helps.
 
 import { formatResult } from '../core/format.js';
-import { top, topPeople, smallestRows, groupRows, personalBests } from './lib.js';
+import { top, topPeople, smallestRows, groupRows, personalBests, ATTEMPT_ORDER } from './lib.js';
 
 const GROUP = 'Averages of many solves';
 const SIZES = [5, 12, 25, 50, 100];
@@ -89,7 +89,7 @@ export default [
       { key: 'value', label: `Ao${o.n || ''}`, title: `Average of ${o.n || 'so many'} consecutive attempts`, type: 'result', kind: 'average' },
       { key: 'times', label: 'Attempts', type: 'list' },
     ],
-    notes: ['Attempts are lined up by competition (by last day), round and attempt order, skipping unstarted attempts (DNS) and head-to-head finals.',
+    notes: [ATTEMPT_ORDER,
       'The best and worst attempts are dropped: 1 each of 5 or 12, 2 of 25, 3 of 50, 5 of 100.',
       'A DNF is the worst attempt, and a run with more DNFs than are dropped has no average.',
       'Jonatan Kłosko’s lists order competitions by first day and check only the top 500 people by single, so a few entries differ.'],
