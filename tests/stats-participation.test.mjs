@@ -49,6 +49,15 @@ function world() {
 test('most competitions, countries, continents and competitions abroad', async () => {
   const hub = world();
   assert.deepEqual(await table(hub, 'most-competitions'), [[1, 'Ann Alpha', '7'], [2, 'Bob Beta', '5'], [3, 'Cy Cyan Castro', '3'], [3, 'Dee Delta', '3'], [5, 'Eve', '2']]);
+  // Of one year: the competitions whose last day is in it. Delta2010 ends in February and is still one of 2010.
+  assert.deepEqual(await table(hub, 'most-competitions', { year: '2010' }), [[1, 'Ann Alpha', '6'], [2, 'Bob Beta', '3'], [2, 'Cy Cyan Castro', '3'], [4, 'Dee Delta', '2'], [4, 'Eve', '2']]);
+  assert.deepEqual(await table(hub, 'most-competitions', { year: '2011' }), [[1, 'Bob Beta', '2'], [2, 'Ann Alpha', '1'], [2, 'Dee Delta', '1']]);
+  // The region is where somebody is from on the chosen day: Dee stands for the USA now, with all her competitions.
+  assert.deepEqual(await table(hub, 'most-competitions', { year: '2010', region: 'CA' }), []);
+  assert.deepEqual(await table(hub, 'most-competitions', { year: '2010', region: 'US' }), [[1, 'Ann Alpha', '6'], [2, 'Bob Beta', '3'], [3, 'Dee Delta', '2']]);
+  assert.deepEqual(await table(hub, 'most-competitions', { year: '2010', region: 'CA', date: '2010-12-31' }), [[1, 'Dee Delta', '2']]);
+  assert.deepEqual(await table(hub, 'most-competitions', { year: '2010', date: '2010-01-17' }), [[1, 'Ann Alpha', '3'], [2, 'Bob Beta', '2'], [2, 'Cy Cyan Castro', '2'], [4, 'Dee Delta', '1'], [4, 'Eve', '1']]);
+  assert.deepEqual(await table(hub, 'most-competitions', { year: '2011', date: '2010-12-31' }), await table(hub, 'most-competitions', { date: '2010-12-31' }));       // a year not reached yet: all years
   // Euro adds no country and no continent; the USA and Canada are one continent.
   assert.deepEqual(await table(hub, 'most-countries'), [[1, 'Ann Alpha', '3'], [2, 'Cy Cyan Castro', '2'], [2, 'Dee Delta', '2'], [4, 'Bob Beta', '1'], [4, 'Eve', '1']]);
   assert.deepEqual(await table(hub, 'most-countries', { region: 'DE', date: '2010-01-31' }), [[1, 'Cy Cyan Castro', '2'], [2, 'Eve', '1']]);

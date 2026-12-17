@@ -595,7 +595,8 @@ class Export:
         # Where a competition took place: only the competition files say so, and only a build that
         # has them needs the two columns.
         c_city, c_country = columns(index, "competitions", "city_name", "country_id") if with_places else (0, 0)
-        c_delegates = index.get("delegates") if with_places else None       # only the statistics name them
+        c_delegates = index.get("delegates") if with_places else None       # only the statistics name them,
+        c_organizers = index.get("organizers") if with_places else None     # and the organizers
         c_latitude = index.get("latitude_microdegrees") if with_places else None
         c_longitude = index.get("longitude_microdegrees") if with_places else None
         c_ey = index.get("end_year")
@@ -610,6 +611,7 @@ class Export:
         self.comp_cancelled = []
         self.comp_cities, self.comp_countries = [], []      # city_name and country_id; empty unless with_places
         self.comp_delegates = []                            # the cell that names the delegates, in the same way
+        self.comp_organizers = []                           # and the one that names the organizers
         self.comp_places = []                               # (latitude, longitude) in millionths of a degree
         self.comp_undated = {}      # id -> the date that cannot be used; these competitions are left out
         with text:
@@ -649,6 +651,7 @@ class Export:
                     self.comp_cities.append(unescape_tsv(f[c_city]))
                     self.comp_countries.append(f[c_country])
                     self.comp_delegates.append(f[c_delegates] if c_delegates is not None and c_delegates < len(f) else "")
+                    self.comp_organizers.append(f[c_organizers] if c_organizers is not None and c_organizers < len(f) else "")
                     self.comp_places.append(tuple(
                         to_int(f[c]) if c is not None and c < len(f) else 0 for c in (c_latitude, c_longitude)))
                 # Cancelled means a number other than 0 in that column; NULL or an empty cell do not.
@@ -3291,7 +3294,8 @@ def main(argv: list[str] | None = None) -> int:
             stats = stat_columns.Columns(export.round_rows, export.result_ids, sheets, sheets.events, export.round_types,
                                          export.comp_end, lambda wca_id: export.current_name.get(wca_id)
                                          or sheets.result_names.get(wca_id) or wca_id,
-                                         tried, championships, export.comp_delegates, export.comp_places, SCHEMA_VERSION)
+                                         tried, championships, export.comp_delegates, export.comp_organizers,
+                                         export.comp_places, SCHEMA_VERSION)
             log(f"statistics: {stats.rows:,} rows of {len(sheets.events)} events"
                 + ("" if tried is None else f", with their attempts ({tried.skipped:,} line(s) of the attempts table "
                                             "belong to no row)"))

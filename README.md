@@ -658,8 +658,9 @@ writes that table to `data/stats/` column by column: per event one file with
 the competitions, rounds and places of its rows (`333.rounds.bin`), one with
 whose row each is, one with the singles, one with the averages and one with
 the single attempts; next to them who was at which competition and for which
-country (`visits.bin`), the names (`people.bin`), the delegates and where the
-competitions were. A statistic asks for the parts it reads and nothing else.
+country (`visits.bin`), the names (`people.bin`), the delegates, the organizers
+and where the competitions were. A statistic asks for the parts it reads and
+nothing else.
 A row has room for five attempts. The head-to-head finals that began in 2026
 have more: all of them are counted as solves and DNFs, and the first five
 are kept.

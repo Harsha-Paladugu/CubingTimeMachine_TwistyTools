@@ -3,8 +3,8 @@
 //
 //   const hub = fixture({
 //     competitions: [['Alpha2010', 'USA', '2010-01-09', '2010-01-10'], ...],   // id, country, first day, last day
-//                                                   // and, if need be, { delegates: ['Dee Legate'], championship: 'world',
-//                                                   //   latitude: 52.5, longitude: 13.4, name: '...', city: '...',
+//                                                   // and, if need be, { delegates: ['Dee Legate'], organizers: ['Cube Club'],
+//                                                   //   championship: 'world', latitude: 52.5, longitude: 13.4, name: '...', city: '...',
 //                                                   //   dual: ['333'] }: the events whose first two rounds are dual ones
 //     people: [['2010ANNA01', 'Ann Alpha'], ...],   // may be left out: somebody without a name is called by their id
 //     results: [
@@ -78,6 +78,14 @@ export function fixture({ competitions, results, people = [], lastDay = null }) 
   const rosters = comps.map(() => new Map());
   for (const row of rows) if (!rosters[row.comp].has(personNumber.get(row.person))) rosters[row.comp].set(personNumber.get(row.person), countryIds.indexOf(row.country));
   const sorted = rosters.map((roster) => [...roster.keys()].sort((a, b) => a - b));
+  // Who delegated or organized what: the names as they first come, each with the person who alone has that name.
+  const named = (part, column) => () => {
+    const all = [...new Set(order.flatMap((comp) => comps[comp][part] || []))];
+    const pairs = order.flatMap((comp) => (comps[comp][part] || []).map((name) => [comp, all.indexOf(name)]));
+    const holders = all.map((name) => ids.filter((id) => names.get(id) === name));
+    return { names: all, person: Int32Array.from(holders, (found) => (found.length === 1 ? personNumber.get(found[0]) : -1)),
+      comp: Int32Array.from(pairs, (pair) => pair[0]), [column]: Uint16Array.from(pairs, (pair) => pair[1]) };
+  };
   const files = {
     people: () => ({ ids: [ids.join('')], names: ids.map((id) => names.get(id)) }),
     visits: () => ({
@@ -88,13 +96,8 @@ export function fixture({ competitions, results, people = [], lastDay = null }) 
     }),
     places: () => ({ latitude: Int32Array.from(comps, (comp) => Math.round((comp.latitude || 0) * 1e6)),
       longitude: Int32Array.from(comps, (comp) => Math.round((comp.longitude || 0) * 1e6)) }),
-    delegates: () => {
-      const all = [...new Set(comps.flatMap((comp) => comp.delegates || []))];
-      const pairs = order.flatMap((comp) => (comps[comp].delegates || []).map((name) => [comp, all.indexOf(name)]));
-      const holders = all.map((name) => ids.filter((id) => names.get(id) === name));
-      return { names: all, person: Int32Array.from(holders, (found) => (found.length === 1 ? personNumber.get(found[0]) : -1)),
-        comp: Int32Array.from(pairs, (pair) => pair[0]), delegate: Uint16Array.from(pairs, (pair) => pair[1]) };
-    },
+    delegates: named('delegates', 'delegate'),
+    organizers: named('organizers', 'organizer'),
   };
   const events = EVENTS.filter(([id]) => rows.some((row) => row.event === id));
   for (const row of rows) if (!events.some(([id]) => id === row.event)) throw new Error(`The fixture knows no event "${row.event}"`);

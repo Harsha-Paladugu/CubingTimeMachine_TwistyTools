@@ -7,7 +7,7 @@ import { formatMedium, formatMonth, startOfYear, addMonths, yearOf } from '../co
 import { number } from '../core/text.js';
 import { LIMIT, mondayOf } from './lib.js';
 
-const PERSONAL = ['person', 'people', 'results', 'delegate', 'delegates'];       // the types of columns that name people
+const PERSONAL = ['person', 'people', 'results', 'delegate', 'delegates', 'organizer', 'organizers'];       // the types of columns that name people
 export const LIMITS = [100, 250, 1000];
 
 /**
@@ -22,6 +22,9 @@ export function yearChoices(hub, o) {
   for (let year = yearOf(o ? o.day : hub.lastDay); year >= yearOf(hub.firstDay); year--) years.push([year, String(year)]);
   return years;
 }
+
+/** The same with all years together first: for a statistic that counts every year unless one is chosen (o.year is 'all' then). */
+export const anyYearChoices = (hub, o) => [['all', 'All years'], ...yearChoices(hub, o)];
 
 /** The events a statistic lets one choose from. */
 export function eventsOf(statistic, events) {
@@ -100,6 +103,7 @@ export function resultText(d, column, row, o, value) {
  *   date        a day                            year      a year
  *   month       a month, as monthOf() of lib.js  week      a week, as weekOf() of lib.js
  *   delegate    a position in d.delegates.names  delegates a list of them
+ *   organizer   a position in d.organizers.names organizers a list of them
  *   text        a text                           list      a list of texts
  * A column of numbers may name a `unit` ('km') that follows each of them, and `digits` for decimal and percent.
  */
@@ -119,8 +123,8 @@ export function cellText(d, column, row, o) {
     case 'decimal': return column.unit ? `${value.toFixed(column.digits ?? 2)} ${column.unit}` : value.toFixed(column.digits ?? 2);
     case 'month': return formatMonth(addMonths(startOfYear(Math.floor(value / 12)), value % 12));
     case 'week': return `${formatMedium(mondayOf(value))} – ${formatMedium(mondayOf(value) + 6)}`;
-    case 'delegate': return d.delegates.names[value];
-    case 'delegates': return value.map((delegate) => d.delegates.names[delegate]).join(', ');
+    case 'delegate': case 'organizer': return d[`${column.type}s`].names[value];
+    case 'delegates': case 'organizers': return value.map((who) => d[column.type].names[who]).join(', ');
     case 'percent': return `${(value * 100).toFixed(column.digits ?? 1)}%`;
     case 'days': return `${number(value)} ${value === 1 ? 'day' : 'days'}`;
     case 'date': return formatMedium(value);

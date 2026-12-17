@@ -1,7 +1,7 @@
 // Cubing Time Machine – what the statistics do over and over: lists with places, rows by person, weeks,
 // records. js/stats/data.js says what the view `d` of a day holds. No DOM access.
 
-import { MS_PER_DAY } from '../core/dates.js';
+import { MS_PER_DAY, startOfYear } from '../core/dates.js';
 
 export const LIMIT = 100;         // how many rows a list has unless it is asked for more
 
@@ -113,6 +113,13 @@ export function groupRows(owner, rows, owners) {
   for (let i = 0; i < rows; i++) order[next[owner[i]]++] = i;
   return { order, from };
 }
+
+/**
+ * The days a choice of a year stands for, as [the first, the one after the last]: every day unless a year is
+ * chosen ('all' of anyYearChoices of run.js, or a statistic without the choice). A competition belongs to the
+ * year of its last day.
+ */
+export const yearSpan = (year) => (typeof year === 'number' ? [startOfYear(year), startOfYear(year + 1)] : [-Infinity, Infinity]);
 
 /** The week a day is in, Monday to Sunday: a number that grows by one from week to week. */
 export const weekOf = (day) => Math.floor((day + 3) / 7);

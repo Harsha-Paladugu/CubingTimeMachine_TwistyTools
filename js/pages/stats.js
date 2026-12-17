@@ -65,8 +65,8 @@ function catalogue() {
 const compLink = (d, comp, dated) => `<a href="psych.html?comp=${encodeURIComponent(d.comps.id[comp])}">${esc(d.comps.name[comp])}</a>`
   + (dated ? ` <span class="quiet">${esc(formatMedium(d.comps.end[comp]))}</span>` : '');
 const who = (d, person) => personLink(d.personId(person), d.personName(person));
-/** A delegate, by the position of the name: a link where the name is one competitor's and nobody else's. */
-const named = (d, delegate) => (d.delegates.person[delegate] >= 0 ? who(d, d.delegates.person[delegate]) : esc(d.delegates.names[delegate]));
+/** A delegate or an organizer, by the position of the name in their list: a link where the name is one competitor's and nobody else's. */
+const named = (d, list, at) => (list.person[at] >= 0 ? who(d, list.person[at]) : esc(list.names[at]));
 
 /** What a cell shows: names and competitions as links, the rest as run.js words it. */
 function cell(d, column, row, o) {
@@ -78,8 +78,8 @@ function cell(d, column, row, o) {
     case 'comp': return compLink(d, value, true);
     case 'comps': return value.map((comp) => compLink(d, comp, false)).join(', ');
     case 'result': return `<strong>${esc(cellText(d, column, row, o))}</strong>`;
-    case 'delegate': return named(d, value);
-    case 'delegates': return value.map((delegate) => named(d, delegate)).join(', ');
+    case 'delegate': case 'organizer': return named(d, d[`${column.type}s`], value);
+    case 'delegates': case 'organizers': return value.map((at) => named(d, d[column.type], at)).join(', ');
     case 'results': return value.map((item) => `${who(d, item.person)} <span class="quiet">${esc(resultText(d, column, row, o, item.value))}</span>`).join(', ');
     default: return esc(cellText(d, column, row, o));
   }
@@ -90,7 +90,7 @@ function showRows({ d, rows, tied, columns }, o) {
   const shown = columns.flatMap((column) => (column.type === 'person' && column.country !== false
     ? [column, { key: column.key, label: 'Country', type: 'country of' }] : [column]));
   const ranked = rows.length > 0 && rows[0].rank !== undefined;
-  const css = (column) => (NUMERIC.includes(column.type) ? ' class="col-num"' : column.type === 'person' ? ' class="col-name"' : ['people', 'results', 'comps', 'list', 'delegates'].includes(column.type) ? ' class="wrap-cell"' : '');
+  const css = (column) => (NUMERIC.includes(column.type) ? ' class="col-num"' : column.type === 'person' ? ' class="col-name"' : ['people', 'results', 'comps', 'list', 'delegates', 'organizers'].includes(column.type) ? ' class="wrap-cell"' : '');
   const head = `<tr>${ranked ? '<th scope="col" class="col-rank">#</th>' : ''}${shown.map((column) => `<th scope="col"${css(column)}${column.title ? ` title="${esc(column.title)}"` : ''}>${esc(column.label)}</th>`).join('')}</tr>`;
   const body = rows.map((row) => `<tr>${ranked ? `<td class="col-rank">${number(row.rank)}</td>` : ''}${shown.map((column) => {
     if (column.type !== 'country of') return `<td${css(column)}>${cell(d, column, row, o)}</td>`;

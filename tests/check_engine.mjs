@@ -198,7 +198,7 @@ if (meta.stats) {
     const index = readJson(join(folder, 'index.json'));
     const names = readdirSync(folder);
     if (names.length !== meta.stats.files) fail(`meta.json announces ${meta.stats.files} files of the statistics, stats/ has ${names.length}`);
-    const expected = new Set(['index.json', 'people.bin', 'visits.bin', 'delegates.bin', 'places.bin']);
+    const expected = new Set(['index.json', 'people.bin', 'visits.bin', 'delegates.bin', 'organizers.bin', 'places.bin']);
     for (const [id] of index.events) {
       for (const part of ['rounds', 'person', 'best', 'average', ...(index.attempts ? ['attempts'] : [])]) expected.add(`${id}.${part}.bin`);
     }

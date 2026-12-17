@@ -9,6 +9,7 @@ beginning of every list:
   stats/people.bin            everybody with a row: `ids` and `names`, ascending by WCA id
   stats/visits.bin            who was at which competition, and for which country
   stats/delegates.bin         who delegated which competition (names: the export has nothing else)
+  stats/organizers.bin        who organized which competition, in the same way
   stats/places.bin            where on the globe each competition was held
   stats/<event>.rounds.bin    the rows of one event: their competitions, rounds and places, whether the
                               single and the average count, how many attempts were solved, the records
@@ -50,6 +51,8 @@ The columns:
   delegates   names, person      one per delegate: the name and - where exactly one competitor has that
                                  name - the position in people.bin (else -1)
               comp, delegate     one pair per competition and delegate
+  organizers  names, person      the same for the organizers, who may be people or organizations
+              comp, organizer    one pair per competition and organizer
   places      latitude,          one per competition of the index, in its order: millionths of a degree
               longitude          (0 and 0 where the export has none)
   rounds      comp, compRows     one pair per competition that held the event: how many rows it has
@@ -93,7 +96,7 @@ PLACE_ROOM = 1 << 16        # a place has to fit into 16 bits (the largest compe
 ROUND_ROOM = 16             # the round types the order of the rows has room for (the export knows eleven)
 HALF, WHOLE = 1 << 31, (1 << 32) - 1
 TYPECODE = {"u8": "B", "u16": "H", "i32": "i"}
-DELEGATE = re.compile(r"\[\{([^{}]*)\}\{[^{}]*\}\]")       # [{name}{mailto:...}]: the name is all that is taken
+NAMED = re.compile(r"\[\{([^{}]*)\}\{[^{}]*\}\]")          # [{name}{mailto:...}]: the name is all that is taken
 
 
 # --------------------------------------------------------------------------
@@ -253,9 +256,9 @@ def latin(name: str) -> str:
     return match.group(1) if match and match.group(1) else name
 
 
-def delegate_names(cell: str) -> list:
-    """The names in a cell of competitions.delegates, each one once and in its order."""
-    return list(dict.fromkeys(name.strip() for name in DELEGATE.findall(cell) if name.strip()))
+def names_in(cell: str) -> list:
+    """The names in a cell of competitions.delegates or competitions.organizers, each one once and in its order."""
+    return list(dict.fromkeys(name.strip() for name in NAMED.findall(cell) if name.strip()))
 
 
 class Columns:
@@ -265,13 +268,14 @@ class Columns:
     """
 
     def __init__(self, rounds, result_ids, sheets, events: list, round_types: dict, comp_end: list, name_of,
-                 attempts: Attempts | None, championships: dict, delegates: list, places: list, schema: int) -> None:
+                 attempts: Attempts | None, championships: dict, delegates: list, organizers: list, places: list,
+                 schema: int) -> None:
         """`rounds` holds every row with its results (person_history.Rounds) and `result_ids` results.id of
         the same rows; `sheets` knows the competitions of the index and who was at each of them
         (psych_sheets.Sheets); `events` are the events of the site in its order; `round_types` says of
         a round type (rank, name, final); `comp_end` has the last day of a competition by its number in
-        the lists of the export, `championships` its championship types and `delegates` the cell of the
-        export that names its delegates and `places` its (latitude, longitude) in millionths of a degree;
+        the lists of the export, `championships` its championship types, `delegates` and `organizers` the
+        cells of the export that name them and `places` its (latitude, longitude) in millionths of a degree;
         `name_of` gives the name of a WCA id.
         """
         self.schema = schema
@@ -324,7 +328,8 @@ class Columns:
         self.rows = sum(len(bucket) for bucket in buckets)
         self.solved, self.failed = attempts.counts() if attempts is not None else (None, None)
         self.championships = sorted([at, kind] for at, comp in enumerate(competition) for kind in championships.get(comp, ()))
-        self.delegates = [delegate_names(delegates[comp]) if comp < len(delegates) else [] for comp in competition]
+        self.delegates = [names_in(delegates[comp]) if comp < len(delegates) else [] for comp in competition]
+        self.organizers = [names_in(organizers[comp]) if comp < len(organizers) else [] for comp in competition]
         self.places = [places[comp] if comp < len(places) else (0, 0) for comp in competition]
         self.names = [latin(name_of(person_id)) for person_id in sheets.person_ids]
         self.count, self.bytes = 0, 0
@@ -337,8 +342,9 @@ class Columns:
 
     def files(self):
         """(name below FOLDER, bytes) of every file; the index comes last and says what the others hold."""
-        made = [("people", self._people()), ("visits", self._visits()), ("delegates", self._delegates()),
-                ("places", self._places())]
+        made = [("people", self._people()), ("visits", self._visits()),
+                ("delegates", self._named("delegates", "delegate", self.delegates)),
+                ("organizers", self._named("organizers", "organizer", self.organizers)), ("places", self._places())]
         for name, data in made:
             yield self._counted(name + ENDING, data)
         listed = []
@@ -384,22 +390,25 @@ class Columns:
             ("comp", "i32", "delta", comp), ("count", "i32", "planes", count), ("person", "i32", "delta", person),
             ("country", "u8" if small else "u16", "plain" if small else "planes", country)])
 
-    def _delegates(self) -> bytes:
+    def _named(self, part: str, column: str, named: list) -> bytes:
+        """Who delegated or organized which competition: `named` has the names of each competition of the
+        index, `part` is the name of the file and `column` that of its column of names.
+        """
         numbers = {}                # name -> its position in `names`
-        comp, delegate = array.array("i"), array.array("i")
+        comp, who = array.array("i"), array.array("i")
         for at in self.order:
-            for name in self.delegates[at]:
+            for name in named[at]:
                 comp.append(at)
-                delegate.append(numbers.setdefault(name, len(numbers)))
+                who.append(numbers.setdefault(name, len(numbers)))
         holders = {}                # name -> the people with that name; -1 once there are two
         for number, name in enumerate(self.names):
             if name in numbers:
                 holders[name] = number if name not in holders else -1
         if len(numbers) >= 1 << 16:
-            raise SystemExit(f"The export names {len(numbers):,} delegates; the files of the statistics have room for {1 << 16:,}")
-        return encode("delegates", self.schema, [
+            raise SystemExit(f"The export names {len(numbers):,} {part}; the files of the statistics have room for {1 << 16:,}")
+        return encode(part, self.schema, [
             ("names", "json", "plain", list(numbers)), ("person", "i32", "planes", [holders.get(name, -1) for name in numbers]),
-            ("comp", "i32", "delta", comp), ("delegate", "u16", "planes", delegate)])
+            ("comp", "i32", "delta", comp), (column, "u16", "planes", who)])
 
     def _places(self) -> bytes:
         half = 1 << 31

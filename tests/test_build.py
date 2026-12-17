@@ -5925,8 +5925,10 @@ class StatisticsFiles(BuildCase):
         tables["championships"] = [["id", "competition_id", "championship_type"], [1, "EpsilonOpen2011", "world"],
                                    [2, "EpsilonOpen2011", "PL"], [3, "NuOpen2011", "world"]]
         set_cells(tables, "competitions", "AlphaOpen2010", latitude_microdegrees=-33865143, longitude_microdegrees=151209900,
-                  delegates="[{Ann Alfa}{mailto:ann@example.org}] [{Zed Zulu (祖鲁)}{mailto:zed@example.org}]")
+                  delegates="[{Ann Alfa}{mailto:ann@example.org}] [{Zed Zulu (祖鲁)}{mailto:zed@example.org}]",
+                  organizers="[{Cube Club}{mailto:club@example.org}] [{Bob Beta}{mailto:bob@example.org}]")
         set_cells(tables, "competitions", "BetaCup2010", delegates="[{Zed Zulu (祖鲁)}{mailto:other@example.org}]")
+        set_cells(tables, "competitions", "GammaOpen2010", organizers="[{Bob Beta}{mailto:bob@example.org}]")
         code, output = self.build(self.export(tables), WITH_STATS)
         self.assertEqual(code, 0, output)
         self.assertIn("statistics: 21 rows of 3 events, with their attempts (0 line(s) of the attempts table belong to no row)", output)
@@ -5976,7 +5978,7 @@ class StatisticsFiles(BuildCase):
         self.assertEqual([[self.columns("222.attempts")[f"a{slot}"][row] for slot in range(1, 6)] for row in (0, 1)],
                          [[3, 1, 0, 0, 0], [3, 43, 0, 0, 0]])       # Ann's 3.50 and a DNF, Gus's 3.00 and 3.20
 
-    def test_who_was_where_and_who_delegated(self) -> None:
+    def test_who_was_where_who_delegated_and_who_organized(self) -> None:
         index = self.build_story()
         people = self.columns("people")
         self.assertEqual(people["ids"], ["".join((ANN, BOB, CY, DEE, EVE, FAY, GUS))])
@@ -5993,8 +5995,15 @@ class StatisticsFiles(BuildCase):
         self.assertEqual(delegates["names"], ["Ann Alfa", "Zed Zulu (祖鲁)"])
         self.assertEqual(list(delegates["person"]), [0, -1])
         self.assertEqual([list(delegates["comp"]), list(delegates["delegate"])], [[0, 0, 1], [0, 1, 1]])
-        with open(os.path.join(self.out, "stats", "delegates.bin"), "rb") as handle:
-            self.assertNotIn(b"example.org", zlib.decompressobj().decompress(handle.read().split(b"\n", 1)[1]))
+        # The organizers in the same way: a club is nobody's name, Bob Beta is one competitor's. A cell without
+        # the form of the export ("An Organiser") names nobody.
+        organizers = self.columns("organizers")
+        self.assertEqual(organizers["names"], ["Cube Club", "Bob Beta"])
+        self.assertEqual(list(organizers["person"]), [-1, 1])
+        self.assertEqual([list(organizers["comp"]), list(organizers["organizer"])], [[0, 0, 2], [0, 1, 1]])
+        for name in ("delegates", "organizers"):
+            with open(os.path.join(self.out, "stats", name + ".bin"), "rb") as handle:
+                self.assertNotIn(b"example.org", zlib.decompressobj().decompress(handle.read().split(b"\n", 1)[1]))
         places = self.columns("places")
         self.assertEqual([list(places["latitude"])[:2], list(places["longitude"])[:2]], [[-33865143, 52000000], [151209900, 21000000]])
 
@@ -6002,7 +6011,7 @@ class StatisticsFiles(BuildCase):
         self.build_story()
         names = [name for name in listing(self.out) if name.startswith("stats/")]
         self.assertEqual(names, sorted(
-            ["stats/index.json", "stats/people.bin", "stats/visits.bin", "stats/delegates.bin", "stats/places.bin"]
+            ["stats/index.json", "stats/people.bin", "stats/visits.bin", "stats/delegates.bin", "stats/organizers.bin", "stats/places.bin"]
             + [f"stats/{event}.{part}.bin" for event in ("222", "333", "magic") for part in ("rounds", "person", "best", "average", "attempts")]))
         meta = read_json(self.out, "meta.json")
         self.assertEqual((meta["stats"]["files"], meta["stats"]["rows"]), (len(names), 21))

@@ -65,14 +65,17 @@
 //   from 1 to 3 and a successful result - but do not stop at the first row beyond the third place.
 //
 //   d.delegates           who delegated what (needs 'delegates'): .rows pairs by the day, pair i is
-//                         .comp[i] and .delegate[i], a position in .names; .person[n] is the person of that
+//                         .comp[i] and .who[i], a position in .names; .person[n] is the person of that
 //                         name (-1 when the name is nobody's or not only one person's)
+//   d.organizers          who organized what (needs 'organizers'), in the same way. An organizer may be an
+//                         organization
 
 import { readColumns, countUpTo } from '../core/columns.js';
 import { yearOf } from '../core/dates.js';
 
 const EVENT_PARTS = ['rounds', 'person', 'best', 'average', 'attempts'];
-export const PARTS = ['names', 'visits', 'delegates', 'places', ...EVENT_PARTS];
+const NAMED = { delegates: 'delegate', organizers: 'organizer' };      // the parts that name who did something, and the column of their file that does
+export const PARTS = ['names', 'visits', ...Object.keys(NAMED), 'places', ...EVENT_PARTS];
 
 const mismatch = (what) => new Error(`The files of the statistics do not belong together (${what}). Reloading the page may help.`);
 
@@ -287,6 +290,7 @@ export class Hub {
     this.loading = new Map();
     this.visits = null;
     this.delegates = null;
+    this.organizers = null;
     this.places = null;
     this.names = null;
     this.ids = null;
@@ -325,10 +329,13 @@ export class Hub {
     });
   }
 
-  loadDelegates() {
-    return this.once('delegates', async () => {
-      const found = await this.read('delegates');
-      this.delegates = { rows: found.comp.length, comp: found.comp, delegate: found.delegate, names: found.names, person: found.person };
+  /** Who delegated or organized what: `part` is 'delegates' or 'organizers'. */
+  loadNamed(part) {
+    return this.once(part, async () => {
+      const found = await this.read(part);
+      const who = found[NAMED[part]];
+      if (!who || who.length !== found.comp.length || found.person.length !== found.names.length) throw mismatch(`the ${part}`);
+      this[part] = { rows: found.comp.length, comp: found.comp, who, names: found.names, person: found.person };
     });
   }
 
@@ -350,7 +357,7 @@ export class Hub {
     const jobs = [];
     if (parts.includes('names')) jobs.push(this.loadNames());
     if (parts.includes('visits') || parts.includes('person')) jobs.push(this.loadVisits());
-    if (parts.includes('delegates')) jobs.push(this.loadDelegates());
+    for (const part of Object.keys(NAMED)) if (parts.includes(part)) jobs.push(this.loadNamed(part));
     if (parts.includes('places')) jobs.push(this.loadPlaces());
     const perEvent = parts.filter((part) => EVENT_PARTS.includes(part));
     for (const id of events) {
@@ -424,10 +431,15 @@ class View {
     });
   }
 
-  get delegates() {
-    return this.once('delegates', () => {
-      const all = this.hub.delegates;
-      if (!all) throw new Error("The statistic did not ask for the delegates ('delegates')");
+  get delegates() { return this.named('delegates'); }
+
+  get organizers() { return this.named('organizers'); }
+
+  /** Who delegated or organized what by the day: `part` is 'delegates' or 'organizers'. */
+  named(part) {
+    return this.once(part, () => {
+      const all = this.hub[part];
+      if (!all) throw new Error(`The statistic did not ask for the ${part} ('${part}')`);
       // The pairs come by the last day of their competition: count those of the competitions that were over.
       const { turn } = this.hub;
       let low = 0;

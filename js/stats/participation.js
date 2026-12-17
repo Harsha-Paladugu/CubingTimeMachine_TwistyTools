@@ -2,7 +2,8 @@
 // js/stats/index.js says what a statistic is, data.js what it is given and lib.js what helps.
 
 import { MS_PER_DAY } from '../core/dates.js';
-import { LIMIT, top, topPeople, groupRows, weekOf, monthOf, firstVisits } from './lib.js';
+import { LIMIT, top, topPeople, groupRows, weekOf, monthOf, firstVisits, yearSpan } from './lib.js';
+import { anyYearChoices } from './run.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MILESTONES = [400, 350, 300, 250, 200, 150, 100, 50, 25, 10, 5];
@@ -89,15 +90,22 @@ export default [
     sources: { wca: 'most-competitions', cubing: 'most-competitions' },
     needs: ['visits'],
     options: ['region'],
+    choices: [{ key: 'year', label: 'Year', values: anyYearChoices }],
     columns: [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Competitions', type: 'number' },
     ],
-    notes: ['A competition counts for everyone with a result there, successful or not.'],
+    notes: ['A competition counts for everyone with a result there, successful or not.',
+      'A competition belongs to the year of its last day.'],
     run(d, o) {
       const counts = new Int32Array(d.people);
-      const { person, rows } = d.visits;
-      for (let i = 0; i < rows; i++) counts[person[i]]++;
+      const { person, comps } = d.visits;
+      const [from, to] = yearSpan(o.year);
+      for (let j = 0; j < comps.count; j++) {
+        const end = d.comps.end[comps.comp[j]];
+        if (end < from || end >= to) continue;
+        for (let i = comps.from[j]; i < comps.from[j + 1]; i++) counts[person[i]]++;
+      }
       return topPeople(d, counts, o);
     },
   },

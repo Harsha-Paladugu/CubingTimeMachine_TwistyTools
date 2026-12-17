@@ -25,9 +25,9 @@ const DEE = '2010DEED01';
 // Three competitions. Ann wins the first with two world records, Cy wins at home, Bob wins the world championship.
 const world = () => fixture({
   competitions: [
-    ['Alpha2010', 'USA', '2010-01-09', '2010-01-10', { delegates: ['Dee Legate'], latitude: 40.5, longitude: -74.25 }],
+    ['Alpha2010', 'USA', '2010-01-09', '2010-01-10', { delegates: ['Dee Legate'], organizers: ['Cube Club', 'Bob Beta'], latitude: 40.5, longitude: -74.25 }],
     ['Beta2010', 'Germany', '2010-03-06', '2010-03-06', { delegates: ['Dee Legate', 'Cy Cyan'] }],
-    ['Gamma2011', 'USA', '2011-05-01', '2011-05-02', { championship: 'world', delegates: ['Cy Cyan'] }],
+    ['Gamma2011', 'USA', '2011-05-01', '2011-05-02', { championship: 'world', delegates: ['Cy Cyan'], organizers: ['Cube Club'] }],
   ],
   people: [[ANN, 'Ann Alpha'], [BOB, 'Bob Beta'], [CY, 'Cy Cyan'], [DEE, 'Dee Delta']],
   results: [
@@ -153,12 +153,20 @@ test('the view of a day has what was over by then, and nothing else', async () =
   assert.deepEqual([...d.compInRegion('europe')], [0, 1, 0]);
   assert.equal(d.delegates.rows, 3);
   assert.deepEqual([...d.delegates.person].map((person) => (person < 0 ? null : d.personName(person))), [null, 'Cy Cyan']);
+  assert.deepEqual([...d.delegates.who.subarray(0, 3)].map((who) => d.delegates.names[who]), ['Dee Legate', 'Dee Legate', 'Cy Cyan']);
+  // The organizers in the same way: Gamma is not over, Beta names none, and a club is nobody's name.
+  assert.deepEqual([d.organizers.rows, hub.at(hub.lastDay, []).organizers.rows, before.organizers.rows], [2, 3, 0]);
+  assert.deepEqual([...d.organizers.comp.subarray(0, 2)].map((comp) => d.comps.id[comp]), ['Alpha2010', 'Alpha2010']);
+  assert.deepEqual(d.organizers.names.map((name, at) => [name, d.organizers.person[at] < 0 ? null : d.personName(d.organizers.person[at])]),
+    [['Cube Club', null], ['Bob Beta', 'Bob Beta']]);
   assert.deepEqual(d.championships, [[2, 'world']]);
   // Without a part that was not asked for, a statistic is told so.
   const bare = world();
   await bare.need(['rounds'], ['333']);
   assert.throws(() => bare.at(bare.lastDay, ['333']).table('333').person, /did not ask for the people of 333/);
   assert.throws(() => bare.at(bare.lastDay, ['333']).visits, /did not ask for who was where/);
+  assert.throws(() => bare.at(bare.lastDay, ['333']).delegates, /did not ask for the delegates \('delegates'\)/);
+  assert.throws(() => bare.at(bare.lastDay, ['333']).organizers, /did not ask for the organizers \('organizers'\)/);
   await assert.rejects(bare.need(['everything'], []), /asks for everything/);
 });
 
@@ -193,6 +201,7 @@ test('what the statistics share: records, championships, personal bests, ranks a
   assert.equal(says('month', monthOf(isoToDay('2019-07-20'))), 'Jul 2019');
   assert.equal(says('week', weekOf(isoToDay('2026-12-16'))), 'Dec 14, 2026 – Dec 20, 2026');
   assert.equal(says('delegates', [0, 1]), 'Dee Legate, Cy Cyan');
+  assert.deepEqual([says('delegate', 1), says('organizer', 0), says('organizers', [1, 0])], ['Cy Cyan', 'Cube Club', 'Bob Beta, Cube Club']);
   assert.equal(says('result', 1234, { kind: 'average' }), '12.34');
   assert.equal(says('country', d.countryOf[hub.person(CY)]), 'Germany');
   assert.equal(says('comps', [0, 2]), 'Alpha2010, Gamma2011');

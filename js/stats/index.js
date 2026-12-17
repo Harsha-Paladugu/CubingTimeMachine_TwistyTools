@@ -9,7 +9,7 @@
 //             there, or a list of them. A part that begins with a slash is a page outside the list of that
 //             site: '/results/sum-of-ranks'
 //   needs     the parts of the data it reads (PARTS of data.js): 'visits', 'person', 'best', 'average',
-//             'attempts', 'rounds', 'names', 'delegates', 'places'
+//             'attempts', 'rounds', 'names', 'delegates', 'organizers', 'places'
 //   also      (o) => further parts it reads for some options only, so that the others need not fetch them
 //   options   the choices the page offers: 'region', 'event', 'kind', and further ones under `choices`
 //   event     for the choice of an event: { all: 'All events' } offers all of them together (o.event is 'all'
@@ -17,16 +17,16 @@
 //   kind      { default: 'average' }: which of 'single' and 'average' to begin with
 //   choices   further choices: [{ key, label, values: [[value, label], ...], default }]; `values` may be a
 //             function of the data and the options so far (yearChoices of run.js gives the years up to the
-//             chosen day). The statistic begins with `default`, and with the first value where there is none
-//             or it is not offered
+//             chosen day, anyYearChoices the same after 'all' for all of them). The statistic begins with
+//             `default`, and with the first value where there is none or it is not offered
 //   tables    (o, events) => the ids of the events whose rows it reads, of the events of the site (d.events);
 //             without it those of the chosen event, or all
 //   columns   the columns of its table: [{ key, label, type }], or a function of the options that gives them;
 //             run() may also return { rows, columns } where they depend on the data. A column may have a
 //             `title` that explains a short label.
 //             Types: person, people, comp, comps, country, event, result, results, number, decimal, percent,
-//             days, date, year, month, week, delegate, delegates, text, list (cellText() of run.js says what
-//             each expects)
+//             days, date, year, month, week, delegate, delegates, organizer, organizers, text, list (cellText()
+//             of run.js says what each expects)
 //   notes     sentences for "How this is counted"
 //   run(d, o) the rows of its table for the view `d` of a day (data.js) and the options `o`: { day, region,
 //             event, kind, limit } and the further choices. A row is an object with the keys of the columns and
@@ -46,7 +46,7 @@ import delegates from './delegates.js';
 
 /** The subjects, in the order the front page and the catalogue list them: what was achieved, the places it earned, who came. */
 export const GROUPS = ['Records', 'Results', 'Medals and places', 'Podiums and near misses', 'Solves and milestones', 'Averages of many solves',
-  'Participation', 'Competitions and countries', 'Delegates'];
+  'Participation', 'Competitions and countries', 'Delegates', 'Organizers'];
 
 /** The name a subject has in an address: stats.html#group-medals-and-places. */
 export const groupId = (group) => `group-${group.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
