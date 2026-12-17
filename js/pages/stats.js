@@ -119,11 +119,18 @@ async function statisticPage(meta, statistic) {
   for (const [name, href] of sourceLinks(statistic.sources)) sites.set(name, [...(sites.get(name) || []), href]);
   const link = (href, label) => `<a href="${esc(href)}" rel="noopener">${esc(label)}</a>`;
   const pageName = (href) => href.slice(href.lastIndexOf('/') + 1).split('?')[0].replace(/[_-]+/g, ' ');
+  const distinct = (names) => new Set(names).size === names.length;
+  // Pages of one name are told apart by what differs in their addresses: "?type=single" and "?type=average".
+  const queryNames = (hrefs) => {
+    const queries = hrefs.map((href) => new URLSearchParams(href.split('?')[1] || ''));
+    const key = [...queries[0].keys()].find((name) => queries.every((query) => query.get(name)) && distinct(queries.map((query) => query.get(name))));
+    return key ? queries.map((query) => query.get(key)) : null;
+  };
   const named = [...sites].map(([name, hrefs]) => {
     if (hrefs.length === 1) return link(hrefs[0], name);
     const names = hrefs.map(pageName);
-    const distinct = new Set(names).size === names.length;
-    const pages = hrefs.map((href, at) => link(href, distinct ? names[at] : String(at + 1))).join(' / ');
+    const labels = distinct(names) ? names : queryNames(hrefs) || hrefs.map((href, at) => String(at + 1));
+    const pages = hrefs.map((href, at) => link(href, labels[at])).join(' / ');
     // A name that ends in brackets takes the pages into them: "cubing.com (for China: a / b)", not two pairs in a row.
     return name.endsWith(')') ? `${esc(name.slice(0, -1))}: ${pages})` : `${esc(name)} (${pages})`;
   });
