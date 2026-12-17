@@ -6,9 +6,11 @@
 //   title     its heading, `about` one sentence that says what it lists
 //   group     where the catalogue puts it: one of GROUPS
 //   sources   where else the statistic is found: { wca, klosko, cubing }, each the last part of the address
-//             there, or a list of them
+//             there, or a list of them. A part that begins with a slash is a page outside the list of that
+//             site: '/results/sum-of-ranks'
 //   needs     the parts of the data it reads (PARTS of data.js): 'visits', 'person', 'best', 'average',
 //             'attempts', 'rounds', 'names', 'delegates', 'places'
+//   also      (o) => further parts it reads for some options only, so that the others need not fetch them
 //   options   the choices the page offers: 'region', 'event', 'kind', and further ones under `choices`
 //   event     for the choice of an event: { all: 'All events' } offers all of them together (o.event is 'all'
 //             then), default: the id to begin with, only(event): which events are offered
@@ -61,13 +63,14 @@ export const findStatistic = (id) => byId.get(id) || null;
  */
 export const PAGES = [
   { page: 'rankings.html', title: 'Rankings', group: 'Results', about: 'The top 100 on any date, with record history.' },
-  { page: 'sor.html', title: 'Sum of ranks', group: 'Results', about: 'Ranks in all events, added up.', sources: { wca: 'sum-of-all-ranks' } },
+  { page: 'sor.html', title: 'Sum of ranks', group: 'Results', about: 'Ranks in all events, added up.', sources: { wca: 'sum-of-all-ranks', cubing: '/results/sum-of-ranks' } },
   { page: 'clubs.html', title: 'Sub-X clubs', group: 'Results', about: 'Who broke a barrier such as sub-10, and when.' },
-  { page: 'person.html', title: 'Competitors', group: 'Participation', about: 'Any competitor’s profile on any date.' },
+  { page: 'person.html', title: 'Competitors', group: 'Participation', about: 'Any competitor’s profile on any date.', sources: { wca: '/best-ever-ranks' } },
   { page: 'versus.html', title: 'Head-to-head', group: 'Results', about: 'Two competitors compared over time.' },
   { page: 'whatif.html', title: 'Your times', group: 'Results', about: 'How your results would have ranked in the past.' },
   { page: 'psych.html', title: 'Psych sheets', group: 'Competitions and countries', about: 'The psych sheet of any past competition.' },
   { page: 'records.html', title: 'Oldest records', group: 'Records', about: 'The longest-standing records.', sources: { wca: 'oldest-standing-records', cubing: 'oldest-records' } },
+  { page: 'evolution.html', title: 'Record evolution', group: 'Records', about: 'The results in places 1, 10 and 100 over time.', sources: { wca: '/record-evolution' } },
   { page: 'today.html', title: 'On this day', group: 'Records', about: 'Records set on this day in past years.' },
   { page: 'countries.html', title: 'Country race', group: 'Competitions and countries', about: 'Each country’s share of the world’s top 100.' },
   { page: 'map.html', title: 'World map', group: 'Competitions and countries', about: 'National records and top-ranked people on a map.' },
@@ -81,5 +84,5 @@ export function sourceLinks(sources = {}) {
     cubing: ['cubing.com (for China)', 'https://cubing.com/results/statistics/'],
   };
   return Object.entries(sources).filter(([site]) => sites[site])
-    .flatMap(([site, paths]) => [paths].flat().filter(Boolean).map((path) => [sites[site][0], sites[site][1] + path]));
+    .flatMap(([site, paths]) => [paths].flat().filter(Boolean).map((path) => [sites[site][0], new URL(path, sites[site][1]).href]));
 }

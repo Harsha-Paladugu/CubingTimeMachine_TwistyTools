@@ -83,6 +83,28 @@ test('competitors by event: everybody once, whatever became of their attempts', 
   assert.deepEqual(await table(hub, 'competitors-by-event', { region: 'US', date: '2010-12-31' }), [[1, '3x3x3 Cube', '2'], [2, '2x2x2 Cube', '1']]);
 });
 
+test('competitors by country: everybody once for each country they stood for', async () => {
+  const hub = world();
+  assert.deepEqual(await table(hub, 'competitors-by-country'), [[1, 'United States', '2'], [2, 'Canada', '1'], [2, 'France', '1'], [2, 'Germany', '1']]);
+  // Delta, the one competition of Eve of France, is not over yet.
+  assert.deepEqual(await table(hub, 'competitors-by-country', { region: 'europe', date: '2011-12-31' }), [[1, 'Germany', '1']]);
+  // Ann stands for the USA, then for Canada, then for the USA again: she counts once for each of the two.
+  const moved = fixture({
+    competitions: [['Alpha2010', 'USA', '2010-01-09', '2010-01-10'], ['Beta2010', 'Germany', '2010-06-05', '2010-06-06'],
+      ['Gamma2011', 'USA', '2011-03-12', '2011-03-13']],
+    results: [
+      ['Alpha2010', '333', 'f', 'a', 1, ANN, 'USA', 900, 1000],
+      ['Alpha2010', '333', 'f', 'a', 2, BOB, 'USA', 950, 1050],
+      ['Beta2010', '333', 'f', 'a', 1, ANN, 'Canada', 900, 1000],
+      ['Gamma2011', '333', 'f', 'a', 1, ANN, 'USA', 900, 1000],
+      ['Gamma2011', '333', 'f', 'a', 2, BOB, 'USA', 950, 1050],
+    ],
+  });
+  assert.deepEqual(await table(moved, 'competitors-by-country'), [[1, 'United States', '2'], [2, 'Canada', '1']]);
+  assert.deepEqual(await table(moved, 'competitors-by-country', { date: '2010-03-01' }), [[1, 'United States', '2']]);
+  assert.deepEqual(await table(moved, 'competitors-by-country', { region: 'CA' }), [[1, 'Canada', '1']]);
+});
+
 test('competitions by week: a competition belongs to the week of its last day', async () => {
   const hub = world();
   assert.deepEqual(await table(hub, 'competitions-by-week'), [

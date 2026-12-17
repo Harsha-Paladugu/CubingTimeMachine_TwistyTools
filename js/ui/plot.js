@@ -1,6 +1,7 @@
 // Cubing Time Machine – a small line chart for the further statistics: up to eight series over the days, drawn
 // as SVG at the width of its box, with a line and a note that follow the pointer. The colours are the eight
-// slots of css/stats.css, always in the same order; the legend and the table of the page say the same in words.
+// slots of css/stats.css, always in the same order - a series keeps the colour of its position when another has
+// nothing to show; the legend and the table of the page say the same in words.
 
 import { esc } from './site.js';
 import { yearOf, startOfYear, formatMedium } from '../core/dates.js';
@@ -44,11 +45,14 @@ export function valueAt(points, day) {
  *   yLog      a logarithmic axis (for values that span several powers of ten)
  *   yFlip     small values on top (places: the first is the highest)
  *   yWhole    the axis only has whole numbers
+ *   yTicks    (lowest, highest) => the values the axis names, for a page that knows rounder ones than 1, 2 and 5
+ *   yPad      room above the largest and below the smallest value, as a share of what lies between them (0.04),
+ *             so that a line that stays at the smallest value does not lie on the axis
  *   step      a series keeps its value until its next point (bests, counts) rather than sloping towards it
  *   until     the day the lines of a step chart are drawn up to (the last day of the data)
  */
 export function drawChart(box, options) {
-  const series = options.series.slice(0, MAX_SERIES).filter((item) => item.points.length > 0);
+  const series = options.series.slice(0, MAX_SERIES).map((item, slot) => ({ ...item, slot: slot + 1 })).filter((item) => item.points.length > 0);
   const yFormat = options.yFormat || String;
   const render = () => {
     if (series.length === 0) {
@@ -69,6 +73,15 @@ export function drawChart(box, options) {
       lo = options.yLog ? lo / 2 : lo - 1;
       hi += 1;
     }
+    if (options.yPad && options.yLog) {
+      const factor = (hi / lo) ** options.yPad;
+      lo /= factor;
+      hi *= factor;
+    } else if (options.yPad) {
+      const room = (hi - lo) * options.yPad;
+      lo -= room;
+      hi += room;
+    }
     const scale = options.yLog ? Math.log10 : (value) => value;
     const x = (day) => frame.left + ((day - firstDay) / Math.max(1, lastDay - firstDay)) * (width - frame.left - frame.right);
     const y = (value) => {
@@ -77,12 +90,18 @@ export function drawChart(box, options) {
     };
 
     let svg = `<svg class="plot-svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(options.label || 'Chart')}">`;
-    for (const tick of yTicks(lo, hi, options.yLog, options.yWhole)) {
+    // A span too short for two round values of its kind gets the plain steps between its ends.
+    let ticks = options.yTicks ? options.yTicks(lo, hi) : yTicks(lo, hi, options.yLog, options.yWhole);
+    if (ticks.length < 2) ticks = yTicks(lo, hi, false, options.yWhole);
+    for (const tick of ticks) {
       svg += `<line class="plot-grid" x1="${frame.left}" x2="${width - frame.right}" y1="${y(tick).toFixed(1)}" y2="${y(tick).toFixed(1)}"/>`
         + `<text class="plot-tick" x="${frame.left - 8}" y="${(y(tick) + 4).toFixed(1)}" text-anchor="end">${esc(yFormat(tick))}</text>`;
     }
+    // Every year, second or fifth one is named, or fewer where the chart is too narrow for their names side by side.
     const years = yearOf(lastDay) - yearOf(firstDay);
-    const everyYear = years > 24 ? 5 : years > 10 ? 2 : 1;
+    const wanted = years > 24 ? 5 : years > 10 ? 2 : 1;
+    const room = Math.max(2, Math.floor((width - frame.left - frame.right) / 36));
+    const everyYear = [1, 2, 5, 10, 20, 50].find((every) => every >= wanted && years / every <= room) || 100;
     for (let year = yearOf(firstDay) + 1; year <= yearOf(lastDay); year++) {
       if (year % everyYear !== 0) continue;
       const at = x(startOfYear(year));
@@ -92,7 +111,7 @@ export function drawChart(box, options) {
     svg += `<line class="plot-axis" x1="${frame.left}" x2="${width - frame.right}" y1="${height - frame.bottom}" y2="${height - frame.bottom}"/>`;
 
     const ends = [];
-    series.forEach((item, index) => {
+    series.forEach((item) => {
       let path = '';
       item.points.forEach(([day, value], i) => {
         if (i === 0) path += `M${x(day).toFixed(1)} ${y(value).toFixed(1)}`;
@@ -101,8 +120,8 @@ export function drawChart(box, options) {
       const last = item.points[item.points.length - 1];
       const endDay = options.step ? lastDay : last[0];
       if (options.step) path += `H${x(endDay).toFixed(1)}`;
-      svg += `<path class="plot-line s${index + 1}" d="${path}"/><circle class="plot-dot s${index + 1}" cx="${x(endDay).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="3.5"/>`;
-      ends.push({ index, name: item.name, at: y(last[1]) });
+      svg += `<path class="plot-line s${item.slot}" d="${path}"/><circle class="plot-dot s${item.slot}" cx="${x(endDay).toFixed(1)}" cy="${y(last[1]).toFixed(1)}" r="3.5"/>`;
+      ends.push({ name: item.name, at: y(last[1]) });
     });
     if (labelled) {
       // The names stand at the ends of their lines, pushed apart where two ends are close.
@@ -133,9 +152,9 @@ export function drawChart(box, options) {
       cross.setAttribute('x1', at);
       cross.setAttribute('x2', at);
       cross.setAttribute('visibility', 'visible');
-      tip.innerHTML = `<strong>${esc(formatMedium(day))}</strong>` + series.map((item, index) => {
+      tip.innerHTML = `<strong>${esc(formatMedium(day))}</strong>` + series.map((item) => {
         const value = valueAt(item.points, day);
-        return value === null ? '' : `<span><i class="swatch s${index + 1}"></i>${esc(item.name)}: ${esc(yFormat(value))}</span>`;
+        return value === null ? '' : `<span><i class="swatch s${item.slot}"></i>${esc(item.name)}: ${esc(yFormat(value))}</span>`;
       }).join('');
       tip.hidden = false;
       tip.style.left = `${Math.min(at + 12, width - 190)}px`;
@@ -155,7 +174,7 @@ export function drawChart(box, options) {
   render();
 }
 
-/** The legend of a chart: the same colours in the same order, with the names. */
+/** The legend of a chart: the same colours in the same order, with the names. A series without a name is left out. */
 export function legendHtml(names) {
-  return names.slice(0, MAX_SERIES).map((name, index) => `<span class="legend-item"><i class="swatch s${index + 1}"></i>${esc(name)}</span>`).join('');
+  return names.slice(0, MAX_SERIES).map((name, index) => (name ? `<span class="legend-item"><i class="swatch s${index + 1}"></i>${esc(name)}</span>` : '')).join('');
 }

@@ -2,7 +2,8 @@
 // "Table" is a table of a ranking or records file as js/core/engine.js prepares it (columns p, v, k, c, m, d; the rows
 // in the order of their days), "everyone" an everyone file as js/core/lookup.js prepares it.
 
-import { countThrough, lowerBound } from './engine.js';
+import { countThrough, lowerBound, timelineOf } from './engine.js';
+import { countryAt } from './person.js';
 
 // ───────────────────────── head-to-head ─────────────────────────
 
@@ -380,4 +381,61 @@ export function numberOf(ids, wcaId) {
     else hi = mid - 1;
   }
   return -1;
+}
+
+// ───────────────────────── best ranks ─────────────────────────
+
+/**
+ * The days on which the place of somebody's best in an event can be the best they ever had, up to the end of `day`.
+ * While a best stands its place only gets worse, so these are the days a best was set - and, for the place in a
+ * country and its continent, the days the person first stood for another country.
+ *   person   a profile (js/core/person.js), for the countries they stood for
+ *   list     their bests of one event and kind: day, value, day, value, ...
+ * Returns [{ day, value, country }] in the order of the days: the best of that day and the country of that day.
+ */
+export function rankPoints(person, list, day) {
+  const points = [];
+  for (let i = 0; i + 1 < list.length && list[i] <= day; i += 2) points.push({ day: list[i], value: list[i + 1], country: countryAt(person, list[i]) });
+  if (points.length === 0) return points;
+  const moves = [];
+  for (let i = 1; i + 1 < person.countries.length; i += 2) {
+    const moved = person.countries[i];
+    if (moved > points[0].day && moved <= day && !points.some((point) => point.day === moved)) {
+      const standing = points.filter((point) => point.day < moved).pop();
+      moves.push({ day: moved, value: standing.value, country: person.countries[i + 1] });
+    }
+  }
+  return moves.length ? points.concat(moves).sort((a, b) => a.day - b.day) : points;
+}
+
+/**
+ * The best place of each kind among the days of rankPoints. `places` says where the points stood: what placesAt
+ * of js/core/lookup.js returns for them.
+ * Returns { world, continent, country }, each { rank, day, value, country } - the best place, the first day it was
+ * held, the best of that day and the country the person stood for then - or null where no point has such a place.
+ */
+export function bestRanks(points, places) {
+  const best = (ahead) => {
+    let found = -1;
+    for (let e = 0; e < points.length; e++) if (ahead[e] >= 0 && (found < 0 || ahead[e] < ahead[found])) found = e;
+    return found < 0 ? null : { rank: ahead[found] + 1, ...points[found] };
+  };
+  return { world: best(places.world), continent: best(places.continent), country: best(places.country) };
+}
+
+// ───────────────────────── record evolution ─────────────────────────
+
+/**
+ * How the result in one place of a ranking moved: [[day, value], ...] with an entry for every day up to the end of
+ * `day` on which the place got another value. A place has no value until that many people are ranked.
+ */
+export function placeHistory(table, place, day) {
+  const timeline = timelineOf(table, place);
+  const points = [];
+  for (let i = 0; i < timeline.days.length && timeline.days[i] <= day; i++) {
+    if (timeline.size[i] < place) continue;
+    const value = timeline.cutoff[i];
+    if (points.length === 0 || points[points.length - 1][1] !== value) points.push([timeline.days[i], value]);
+  }
+  return points;
 }

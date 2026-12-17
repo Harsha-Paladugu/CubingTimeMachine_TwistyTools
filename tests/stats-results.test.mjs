@@ -82,6 +82,24 @@ test('best first result: the first round of somebody in the event, by its averag
     [[1, 'Cy Cyan', '44.00', 'Gamma2011'], [2, 'Bob Beta', '45.00', 'Alpha2010'], [3, 'Ann Alpha', '46.00', 'Alpha2010']]);
 });
 
+test('best first solve: attempt 1 of the first round, whatever came after it', async () => {
+  const hub = fixture({
+    competitions: [['Alpha2010', 'USA', '2010-01-09', '2010-01-10'], ['Beta2010', 'Germany', '2010-06-05', '2010-06-06']],
+    people: [[ANN, 'Ann Alpha'], [BOB, 'Bob Beta'], [CY, 'Cy Cyan'], [DEE, 'Dee Delta']],
+    results: [
+      ['Alpha2010', '333', '1', 'a', 1, ANN, 'USA', 900, 1000, [1100, 900, 1000, 1000, 1000]],
+      ['Alpha2010', '333', '1', 'a', 2, BOB, 'USA', 950, 1050, [-1, 950, 1000, 1100, 1100]],        // a DNF first: not listed
+      ['Alpha2010', '333', '1', 'a', 3, CY, 'Germany', 1000, 1100, [1050, 1000, 1200, 1100, 1150]],
+      ['Alpha2010', '333', 'f', 'a', 1, BOB, 'USA', 800, 900, [800, 900, 900, 900, 900]],           // not his first round
+      ['Beta2010', '333', 'f', 'a', 1, CY, 'Germany', 700, 800, [700, 800, 800, 800, 800]],         // nor this one Cy’s
+      ['Beta2010', '333', 'f', 'a', 2, DEE, 'Canada', 990, 1090, [990, 1090, 1090, 1090, 1090]],
+    ],
+  });
+  assert.deepEqual(await table(hub, 'best-first-solve'), [[1, 'Dee Delta', '9.90', 'Beta2010'], [2, 'Cy Cyan', '10.50', 'Alpha2010'], [3, 'Ann Alpha', '11.00', 'Alpha2010']]);
+  assert.deepEqual(await table(hub, 'best-first-solve', { date: '2010-03-01' }), [[1, 'Cy Cyan', '10.50', 'Alpha2010'], [2, 'Ann Alpha', '11.00', 'Alpha2010']]);
+  assert.deepEqual(await table(hub, 'best-first-solve', { region: 'US' }), [[1, 'Ann Alpha', '11.00', 'Alpha2010']]);
+});
+
 test('best result off the podium and worst result on it: finals alone, by what their places went by', async () => {
   const hub = world();
   // Equal averages come by the single; the DNF averages of Eve and Dee are no results.
@@ -136,6 +154,13 @@ test('yearly rankings: the best result of everybody in one year', async () => {
   // On an earlier day the year is that of the day, and one that had not begun is not offered.
   assert.deepEqual(await table(hub, 'yearly-rankings', { date: '2010-03-01' }), early);
   assert.deepEqual(await table(hub, 'yearly-rankings', { year: '2011', date: '2010-03-01' }), early);
+  // The solves of the round each result is from are a column of their own, and are fetched only when it is asked for.
+  assert.deepEqual(await table(hub, 'yearly-rankings', { date: '2010-03-01', solves: 'show' }), early.map((row) => [...row,
+    row[1] === 'Cy Cyan' ? '10.00, 11.00, 12.00, DNF, DNS' : '']));              // Cy’s first round; the fixture gave the others no solves
+  assert.deepEqual((await table(hub, 'yearly-rankings', { solves: 'show' }))[0], [1, 'Ann Alpha', '8.00', 'Gamma2011', '8.00, 10.00, 9.00, 10.00, 9.00']);
+  assert.deepEqual((await table(hub, 'yearly-rankings', { kind: 'average', date: '2010-03-01', solves: 'show' }))[1],
+    [2, 'Ann Alpha', '10.00', 'Alpha2010', '9.00, 10.00, 11.00, 10.00, 10.00']);
+  assert.deepEqual([find('yearly-rankings').also({ solves: 'hide' }), find('yearly-rankings').also({ solves: 'show' })], [[], ['attempts']]);
 });
 
 test('smallest difference between a single and an average', async () => {

@@ -53,7 +53,8 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   their profile as it stood on any day – the best single and average they had
   in every event, the day each of them counts from, and its place in the
   country, the continent and the world at the time. Every place links to the
-  ranking of that day. Below that: the records they had set and held, their
+  ranking of that day. Below that: the records they had set and held, the
+  best rank they ever had in each event and when they first had it, their
   world rank through time with the barriers they broke, their sum of ranks,
   and every competition they had been to, round by round - place, single and
   average, with personal bests and records marked.
@@ -81,6 +82,9 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   continent or a country on any day.
 - **Oldest records** (`records.html`): the national, continental or world
   records that had stood the longest on any day, and when each finally fell.
+- **Record evolution** (`evolution.html`): the results in places 1, 10 and
+  100 of an event through time, singles and averages on one chart, for the
+  world, a continent or a country.
 - **On this day** (`today.html`): the world and continental records set on a
   day of the year, year by year.
 - **World map** (`map.html`): the countries shaded by their national record,
@@ -841,14 +845,14 @@ folders, and each folder only uses the ones above it in this list:
 
 | Path | What it is |
 | --- | --- |
-| `*.html` | The pages. `index.html` the front page · `about.html` about the site · `rankings.html` rankings · `stats.html` all statistics, and any one of them · `psych.html` psych sheets · `person.html` competitors · `versus.html` head-to-head · `whatif.html` your times · `clubs.html` sub-X clubs · `countries.html` country race · `sor.html` sum of ranks · `records.html` oldest records · `today.html` on this day · `map.html` world map. |
+| `*.html` | The pages. `index.html` the front page · `about.html` about the site · `rankings.html` rankings · `stats.html` all statistics, and any one of them · `psych.html` psych sheets · `person.html` competitors · `versus.html` head-to-head · `whatif.html` your times · `clubs.html` sub-X clubs · `countries.html` country race · `sor.html` sum of ranks · `records.html` oldest records · `evolution.html` record evolution · `today.html` on this day · `map.html` world map. |
 | `js/core/engine.js` | Rebuilds a ranking for a date from a data file. |
 | `js/core/stats.js` | Record histories, days at No. 1 and in the top 100, countries. |
 | `js/core/lookup.js` | Reads an everyone file: the place of any result on any day. |
 | `js/core/psych.js`, `js/core/psych-view.js` | Read the competition files (the psych sheet of any event at any competition), and the rules and sentences of the psych sheet page. |
 | `js/core/person.js` | Reads the files of the competitor profiles and the lists a name is looked up in. |
 | `js/core/history.js` | Reads what somebody did at their competitions round by round: their career, its personal bests and podiums. |
-| `js/core/statlib.js` | The arithmetic of the further statistics: head-to-head, clubs, sum of ranks, records, the recap of a competition. |
+| `js/core/statlib.js` | The arithmetic of the further statistics: head-to-head, clubs, sum of ranks, records, the recap of a competition, best ranks, record evolution. |
 | `js/core/columns.js` | Reads a file of `data/stats/`: the columns of the results table. |
 | `js/stats/` | The statistics of `stats.html`. `index.js` lists them, `data.js` is the results table up to a day as a statistic sees it, `lib.js` what statistics share, `run.js` runs one; every other file holds the statistics of one subject, each a small object with a `run` function. |
 | `js/core/lists.js`, `js/core/input.js`, `js/core/format.js`, `js/core/dates.js`, `js/core/text.js`, `js/core/url.js`, `js/core/axis.js` | Small helpers: the sizes a list can have, what may be typed into a field, how results, dates and numbers are written, the address of the rankings page, the ticks of an axis. |

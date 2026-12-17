@@ -335,6 +335,78 @@ export function crossingDays(everyone, members, value) {
   return days.slice(0, count).sort();
 }
 
+/**
+ * Where several results of one person stand, each on a day of its own: what placeOf says of them, in one pass
+ * over the file instead of three per result.
+ * `points` are [{ day, value, country }, ...] in ascending order of their days: a result, the day it is placed
+ * on and the WCA id of the country the person stood for then. `meta` is the parsed data/meta.json.
+ * Returns { world, continent, country }, each with one number per point: how many people had a smaller best at
+ * the end of that day in the world, in the continent of that country and in that country (one less than the
+ * place). The number is -1 where meta.json knows no such region for the country of the point.
+ */
+export function placesAt(everyone, meta, points) {
+  const { countries, first, start, d, v, shared, same } = everyone;
+  // The continent and the region key of a country, as regionKeysOfCountry has them ('' for none).
+  const regionsOf = (id) => {
+    const info = meta && meta.countries ? meta.countries[id] : null;
+    return info ? [info[2] || '', info[1] || ''] : ['', ''];
+  };
+  const size = points.length;
+  const days = Int32Array.from(points, (point) => point.day);
+  const values = Int32Array.from(points, (point) => point.value);
+  const asked = points.map((point) => regionsOf(point.country));
+  const world = new Int32Array(size);
+  const continent = Int32Array.from(asked, (regions) => (regions[0] ? 0 : -1));
+  const country = Int32Array.from(asked, (regions) => (regions[1] ? 0 : -1));
+  let worst = 0;                        // the largest of the results: whoever never gets below it is never ahead
+  for (let e = 0; e < size; e++) if (values[e] > worst) worst = values[e];
+
+  const inContinent = new Uint8Array(size);       // per point: 1 when the country at hand is in its continent
+  const inCountry = new Uint8Array(size);
+  for (let c = 0; c < countries.length; c++) {
+    const [continentKey, countryKey] = regionsOf(countries[c]);
+    for (let e = 0; e < size; e++) {
+      inContinent[e] = +(continentKey !== '' && asked[e][0] === continentKey);
+      inCountry[e] = +(countryKey !== '' && asked[e][1] === countryKey);
+    }
+    let from = 0;                       // the first point that a segment has a result by: they are ordered by first day
+    for (let s = first[c]; s < first[c + 1] && from < size; s++) {
+      const begin = start[s];
+      const end = start[s + 1];
+      while (from < size && days[from] < d[begin]) from++;
+      if (shared[s] === 1 || !(v[end - 1] < worst)) continue;     // (the people with several segments follow below)
+      let entry = begin;
+      for (let e = from; e < size; e++) {
+        while (entry + 1 < end && d[entry + 1] <= days[e]) entry++;
+        if (v[entry] < values[e]) {
+          world[e]++;
+          continent[e] += inContinent[e];
+          country[e] += inCountry[e];
+        }
+      }
+    }
+  }
+  for (const list of same) {
+    const regions = list.map((s) => regionsOf(countries[countThrough(first, s) - 1]));
+    for (let e = 0; e < size; e++) {
+      let all = 0;
+      let near = 0;
+      let home = 0;
+      list.forEach((s, at) => {
+        const here = bestOfSegment(start, d, v, s, days[e]);
+        if (here === 0) return;
+        if (all === 0 || here < all) all = here;
+        if (asked[e][0] !== '' && regions[at][0] === asked[e][0] && (near === 0 || here < near)) near = here;
+        if (asked[e][1] !== '' && regions[at][1] === asked[e][1] && (home === 0 || here < home)) home = here;
+      });
+      world[e] += +(all !== 0 && all < values[e]);
+      continent[e] += +(near !== 0 && near < values[e]);
+      country[e] += +(home !== 0 && home < values[e]);
+    }
+  }
+  return { world, continent, country };
+}
+
 // What follows turns a result as somebody types it into the raw value that the functions above take.
 
 const MAX_TYPED = 40;                       // no result is that long; whatever is longer is not looked at

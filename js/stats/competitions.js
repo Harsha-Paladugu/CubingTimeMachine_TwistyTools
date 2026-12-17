@@ -153,6 +153,42 @@ export default [
     },
   },
   {
+    id: 'competitors-by-country',
+    title: 'Competitors by country',
+    group: GROUP,
+    about: 'How many people have competed for each country.',
+    sources: { wca: 'most-competitors' },
+    needs: ['visits'],
+    options: ['region'],
+    columns: [
+      { key: 'country', label: 'Country', type: 'country' },
+      { key: 'count', label: 'Competitors', type: 'number' },
+    ],
+    notes: ['A person who has competed for several countries counts for each.'],
+    run(d, o) {
+      const listed = d.countriesIn(o.region);
+      const { person, country, rows: visits } = d.visits;
+      const size = d.countries.length;
+      const counts = new Int32Array(size);
+      // Nearly everybody stands for one country: only those who changed are kept in a set, with the countries they had.
+      const last = new Int16Array(d.people).fill(-1);
+      const had = new Set();
+      for (let i = 0; i < visits; i++) {
+        const who = person[i];
+        const where = country[i];
+        if (last[who] === where) continue;
+        if (last[who] >= 0) had.add(who * size + last[who]);
+        last[who] = where;
+        if (!had.has(who * size + where)) counts[where]++;
+      }
+      const rows = [];
+      counts.forEach((count, country) => {
+        if (count && listed[country]) rows.push({ country, count });
+      });
+      return top(rows, { by: ['-count'], then: byCountryName(d), limit: o.limit });
+    },
+  },
+  {
     id: 'competitions-by-week',
     title: 'Competitions by week',
     group: GROUP,

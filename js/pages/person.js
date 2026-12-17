@@ -9,7 +9,8 @@
 import { number, plural, splitName } from '../core/text.js';
 import { formatResult } from '../core/format.js';
 import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from '../core/dates.js';
-import { prepareEveryone, membersOf, placeOf, crossingDays } from '../core/lookup.js';
+import { prepareEveryone, membersOf, placeOf, placesAt, crossingDays } from '../core/lookup.js';
+import { rankPoints, bestRanks } from '../core/statlib.js';
 import { countThrough } from '../core/engine.js';
 import { drawChart } from '../ui/plot.js';
 import { prepareIndex } from '../core/psych.js';
@@ -63,6 +64,9 @@ const dom = {
   careerJumps: $('career-jumps'),
   careerBarriers: $('career-barriers'),
   links: $('results-links'),
+  peaks: $('peaks'),
+  peaksHead: $('peaks-head'),
+  peaksBody: $('peaks-body'),
   honours: $('honours'),
   honoursBody: $('honours-body'),
   allround: $('allround'),
@@ -305,6 +309,7 @@ function draw(token) {
     dom.status.textContent = `${name} had not competed yet on ${formatLong(day)}.`;
     dom.career.hidden = true;
     dom.honours.hidden = true;
+    dom.peaks.hidden = true;
     dom.allround.hidden = true;
     dom.past.hidden = true;
     return;
@@ -341,10 +346,59 @@ function draw(token) {
 
   dom.results.setAttribute('aria-busy', String(jobs.length > 0));
   for (const job of jobs) for (const level of ['nr', 'cr', 'wr']) cells.get(`${job.event} ${job.kind} ${level}`).textContent = '…';
-  fillRanks(jobs, token, day, [['nr', countryKey], ['cr', continentKey], ['wr', 'world']]);
+  drawPeaks(jobs);
+  fillRanks(jobs, token, day, [['nr', countryKey], ['cr', continentKey], ['wr', 'world']]).then(() => fillPeaks(person, jobs, token, day));
   showCareer(person);
   showHonours(person, day, token, ['world', continentKey, countryKey]);
   showPast(person, token);
+}
+
+// ───────────────────────── best ranks ─────────────────────────
+
+const LEVELS = [['wr', 'world rank'], ['cr', 'continental rank'], ['nr', 'national rank']];
+let peakCells = new Map();    // "event kind level" -> the cell of that best rank
+
+/** The table of the best ranks, without its figures: they arrive event by event (fillPeaks). */
+function drawPeaks(jobs) {
+  dom.peaks.hidden = jobs.length === 0;
+  const asked = new Set(jobs.map((job) => `${job.event} ${job.kind}`));
+  const kinds = [['single', 'Single'], ['average', 'Average']];
+  const gap = (kind, level) => (kind === 'average' && level === 'wr' ? ' col-gap' : '');
+  dom.peaksHead.innerHTML = `<tr><th scope="col" class="col-name">Event</th>${kinds.map(([kind, label]) => LEVELS.map(([level, words]) => `<th scope="col" `
+    + `class="col-num col-wr${gap(kind, level)}">${label} <abbr title="${label} ${words}">${level.toUpperCase()}</abbr></th>`).join('')).join('')}</tr>`;
+  dom.peaksBody.innerHTML = [...new Set(jobs.map((job) => job.event))].map((event) => `<tr><td class="col-name profile-event">${eventHtml(event)}</td>`
+    + `${kinds.map(([kind]) => LEVELS.map(([level]) => `<td class="col-num col-wr${gap(kind, level)}"`
+      + `${asked.has(`${event} ${kind}`) ? ` data-peak="${event} ${kind} ${level}">…` : '>'}</td>`).join('')).join('')}</tr>`).join('');
+  peakCells = new Map(Array.from(dom.peaksBody.querySelectorAll('[data-peak]'), (cell) => [cell.dataset.peak, cell]));
+}
+
+/** Work out the best ranks. Each event takes a pass over everybody’s bests, so the page gets a breath before each. */
+async function fillPeaks(person, jobs, token, day) {
+  for (const job of jobs) {
+    let file = null;
+    try {
+      file = await getEveryone(job.event, job.kind);
+    } catch { /* this event stays without them */ }
+    await new Promise((resolve) => { setTimeout(resolve); });
+    if (token !== renderToken) return;
+    const points = file ? rankPoints(person, person.bests[job.event][job.kind === 'single' ? 0 : 1], day) : [];
+    const ranks = bestRanks(points, file ? placesAt(file.everyone, meta, points) : { world: [], continent: [], country: [] });
+    for (const [level, found] of [['wr', ranks.world], ['cr', ranks.continent], ['nr', ranks.country]]) {
+      const cell = peakCells.get(`${job.event} ${job.kind} ${level}`);
+      if (!cell) continue;
+      cell.classList.toggle('is-first', Boolean(found) && found.rank === 1);
+      if (!found) {
+        cell.replaceChildren();
+        continue;
+      }
+      // The place leads to the ranking it was a place in: that of the day, and of the region of that day.
+      const [countryName, countryKey, continentKey] = countryOf(found.country);
+      const region = level === 'wr' ? 'world' : level === 'cr' ? continentKey : countryKey;
+      const where = level === 'wr' ? '' : ` in ${level === 'cr' ? (meta.continents && meta.continents[continentKey]) || continentKey : countryName}`;
+      cell.title = `With ${formatResult(found.value, eventsById.get(job.event).format, job.kind)}${where}`;
+      cell.innerHTML = `${rankHtml(found.rank, job, region, found.day)}<div class="since">${esc(formatMedium(found.day))}</div>`;
+    }
+  }
 }
 
 // ───────────────────────── records and sum of ranks ─────────────────────────
@@ -528,6 +582,7 @@ async function render() {
   dom.panel.hidden = true;
   dom.career.hidden = true;
   dom.honours.hidden = true;
+  dom.peaks.hidden = true;
   dom.allround.hidden = true;
   dom.past.hidden = true;
   dom.links.hidden = true;

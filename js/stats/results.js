@@ -3,6 +3,7 @@
 // and lib.js what helps.
 
 import { startOfYear } from '../core/dates.js';
+import { formatResult } from '../core/format.js';
 import { top, topPeople, smallestRows, eachFinal, medalled, personalBests, ranks, DUAL_ROUNDS } from './lib.js';
 import { yearChoices } from './run.js';
 
@@ -141,7 +142,7 @@ export default [
     title: 'Best first result',
     group: GROUP,
     about: 'People with the best result in their first round of an event.',
-    sources: { wca: 'best-first-average', klosko: ['best_first_average', 'best_first_single'],
+    sources: { wca: 'best-first-average', klosko: 'best_first_average',
       cubing: ['best-first?type=single&eventId=333', 'best-first?type=average&eventId=333'] },
     needs: ['person', 'best', 'average'],
     options: ['event', 'kind', 'region'],
@@ -149,7 +150,7 @@ export default [
     columns: (o) => [PERSON, { key: 'value', label: o.kind === 'single' ? 'First single' : 'First average', type: 'result' }, COMPETITION],
     notes: ['People whose first round had no average, or no successful solve, are not listed.',
       'The single is the best single of that round, as on cubing.com.',
-      'Jonatan Kłosko’s list of singles uses the very first solve instead.',
+      'The very first solve has its own list: Best first solve.',
       'Unlike the WCA’s list of averages, this always uses the round held first.'],
     run(d, o) {
       const t = d.table(o.event);
@@ -157,6 +158,26 @@ export default [
       const first = firstRows(d, t);
       const results = new Int32Array(d.people);
       for (let person = 0; person < d.people; person++) if (first[person] >= 0 && values[first[person]] > 0) results[person] = values[first[person]];
+      return topPeople(d, results, o, { key: 'value', smallest: true, more: (person) => ({ comp: t.comp[first[person]] }) });
+    },
+  },
+  {
+    id: 'best-first-solve',
+    title: 'Best first solve',
+    group: GROUP,
+    about: 'People with the best very first solve of an event.',
+    sources: { klosko: 'best_first_single' },
+    needs: ['person', 'attempts'],
+    options: ['event', 'region'],
+    columns: [PERSON, { key: 'value', label: 'First solve', type: 'result', kind: 'single' }, COMPETITION],
+    notes: ['The first solve is attempt 1 of a person’s first round of the event.',
+      'People whose first attempt was a DNF or a DNS are not listed.'],
+    run(d, o) {
+      const t = d.table(o.event);
+      const solve = t.attempts[0];
+      const first = firstRows(d, t);
+      const results = new Int32Array(d.people);
+      for (let person = 0; person < d.people; person++) if (first[person] >= 0 && solve[first[person]] > 0) results[person] = solve[first[person]];
       return topPeople(d, results, o, { key: 'value', smallest: true, more: (person) => ({ comp: t.comp[first[person]] }) });
     },
   },
@@ -242,9 +263,12 @@ export default [
     sources: { klosko: 'yearly_rankings' },
     needs: ['person', 'best', 'average'],
     options: ['event', 'kind', 'region'],
-    choices: [{ key: 'year', label: 'Year', values: yearChoices }],
-    columns: [PERSON, { key: 'value', label: 'Result', type: 'result' }, COMPETITION],
-    notes: ['A competition belongs to the year of its last day.'],
+    also: (o) => (o.solves === 'show' ? ['attempts'] : []),
+    choices: [{ key: 'year', label: 'Year', values: yearChoices }, { key: 'solves', label: 'Solves', values: [['hide', 'Hide'], ['show', 'Show']] }],
+    columns: (o) => [PERSON, { key: 'value', label: 'Result', type: 'result' }, COMPETITION,
+      ...(o.solves === 'show' ? [{ key: 'solves', label: 'Solves', type: 'list' }] : [])],
+    notes: ['A competition belongs to the year of its last day.',
+      'The solves are the attempts of the round the result is from.'],
     run(d, o) {
       const t = d.table(o.event);
       const values = o.kind === 'average' ? t.average : t.best;
@@ -252,18 +276,21 @@ export default [
       const from = startOfYear(o.year);
       const to = startOfYear(o.year + 1);
       const bests = new Int32Array(d.people);
-      const where = new Int32Array(d.people);
+      const where = new Int32Array(d.people);         // the row a person’s best of the year is from
       for (let j = 0; j < comps.count; j++) {
         if (comps.end[j] < from || comps.end[j] >= to) continue;
         for (let i = comps.from[j]; i < comps.from[j + 1]; i++) {
           const value = values[i];
           if (value > 0 && (bests[person[i]] === 0 || value < bests[person[i]])) {
             bests[person[i]] = value;
-            where[person[i]] = comps.comp[j];
+            where[person[i]] = i;
           }
         }
       }
-      return topPeople(d, bests, o, { key: 'value', smallest: true, more: (p) => ({ comp: where[p] }) });
+      const solves = o.solves === 'show' ? (i) => t.attempts.map((slot) => slot[i]).filter((value) => value !== 0)
+        .map((value) => formatResult(value, t.info.format, 'single')) : null;
+      return topPeople(d, bests, o, { key: 'value', smallest: true,
+        more: (p) => ({ comp: t.comp[where[p]], ...(solves ? { solves: solves(where[p]) } : {}) }) });
     },
   },
   {
@@ -364,7 +391,7 @@ export default [
     title: 'Sum of ranks of chosen events',
     group: GROUP,
     about: 'Ranks in a chosen set of events, added up.',
-    sources: { wca: 'sum-of-3x34x45x5-ranks' },
+    sources: { wca: 'sum-of-3x34x45x5-ranks', cubing: '/results/sum-of-ranks' },
     needs: ['person', 'best', 'average'],
     options: ['kind', 'region'],
     choices: [{ key: 'set', label: 'Events', values: RANK_SETS.map(([key, label]) => [key, label]) }],

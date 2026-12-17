@@ -62,6 +62,7 @@
 
 /* The further sections of a profile stand apart from each other. */
 #honours,
+#peaks,
 #career,
 #allround,
 #past {
@@ -148,6 +149,11 @@
 
 .profile-table .col-wr a {
   color: inherit;
+}
+
+/* Best ranks: the three of the single, then the three of the average, a little apart. */
+.peaks-table .col-gap {
+  padding-left: 26px;
 }
 
 @media print {

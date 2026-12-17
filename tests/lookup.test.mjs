@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { prepareEveryone, membersOf, placeOf, crossingDays, parseResult, resultHint } from '../js/core/lookup.js';
+import { prepareEveryone, membersOf, placeOf, placesAt, crossingDays, parseResult, resultHint } from '../js/core/lookup.js';
 import { countThrough } from '../js/core/engine.js';
 import { formatResult, decodeMulti } from '../js/core/format.js';
 
@@ -385,6 +385,36 @@ test('somebody who has competed for three countries is still one person', () => 
   assert.deepEqual(crossings(europe, 901), [10, 20, 60]);
   assert.deepEqual(crossings(europe, 850), [50, 60]);         // in Europe T only gets below 850 for Z
   assert.deepEqual(crossings(asia, 801), [30]);
+});
+
+test('the places of several results at once are those of placeOf, one by one', () => {
+  const everyone = prepareEveryone(tinyFile());
+  const lists = (places) => [Array.from(places.world), Array.from(places.continent), Array.from(places.country)];
+  // Day 120, 1000 for Germany: Z, M and F are ahead in the world, M (for Poland) in Europe, nobody in Germany.
+  assert.deepEqual(lists(placesAt(everyone, tinyMeta, [{ day: 120, value: 1000, country: 'Germany' }])), [[3], [1], [0]]);
+  // A country that meta.json does not know has a place in the world only.
+  assert.deepEqual(lists(placesAt(everyone, tinyMeta, [{ day: 100, value: 901, country: 'Atlantis' }, { day: 200, value: 700, country: 'Poland' }])),
+    [[2, 1], [-1, 1], [-1, 1]]);
+  assert.deepEqual(lists(placesAt(everyone, tinyMeta, [])), [[], [], []]);
+
+  const members = new Map(['world', 'europe', 'north-america', 'CA', 'DE', 'PL', 'US'].map((key) => [key, membersOf(everyone, tinyMeta, key)]));
+  const random = seeded(7);
+  for (let round = 0; round < 300; round++) {
+    // A handful of results on days that do not go back, for one country or another.
+    const points = [];
+    let day = random.int(85, 120);
+    for (let left = random.int(1, 6); left > 0; left--) {
+      points.push({ day, value: random.int(600, 1600), country: random.pick(['Atlantis', 'Canada', 'Germany', 'Poland', 'USA']) });
+      day += random.int(0, 40);
+    }
+    const places = placesAt(everyone, tinyMeta, points);
+    points.forEach((point, e) => {
+      const info = tinyMeta.countries[point.country] || ['', '', ''];
+      const ahead = (key) => (key ? placeOf(everyone, members.get(key), point.day, point.value).better : -1);
+      assert.deepEqual([places.world[e], places.continent[e], places.country[e]], [ahead('world'), ahead(info[2]), ahead(info[1])],
+        `round ${round}: ${JSON.stringify(point)}`);
+    });
+  }
 });
 
 test('members only fit the file they were worked out for', () => {

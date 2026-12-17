@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   compareBests, clubMembers, clubGrowth, activeEvents, bestsOf, sumOfRanks, beatenAfter, recordsBeaten, recordsSet, barrierBroken,
   podiumOf, climbsOf, recordsSetAt, prepareFast, fastCovers, timesUnder, firstOf, collectionOf, daysHeld, barriersOf, numberOf,
+  rankPoints, bestRanks, placeHistory,
 } from '../js/core/statlib.js';
 
 const table = (rows) => ({ n: rows.length, d: Int32Array.from(rows.map((r) => r[0])), p: rows.map((r) => r[1]), v: rows.map((r) => r[2]),
@@ -138,4 +139,36 @@ test("one person's records, barriers and number", () => {
   assert.deepEqual(barriersOf([10, 700]), []);
   assert.equal(numberOf('AAAAAAAAAABBBBBBBBBBCCCCCCCCCC', 'BBBBBBBBBB'), 1);
   assert.equal(numberOf('AAAAAAAAAABBBBBBBBBBCCCCCCCCCC', 'ABBBBBBBBB'), -1);
+});
+
+test('best ranks: the days a place can be the best one, and the best of them', () => {
+  const person = { countries: ['Poland', 30, 'Germany'] };
+  // Bests on days 10, 20 and 40. The move to Germany on day 30 is a day of its own, with the best that stood then.
+  const list = [10, 900, 20, 800, 40, 700];
+  assert.deepEqual(rankPoints(person, list, 99), [{ day: 10, value: 900, country: 'Poland' }, { day: 20, value: 800, country: 'Poland' },
+    { day: 30, value: 800, country: 'Germany' }, { day: 40, value: 700, country: 'Germany' }]);
+  assert.deepEqual(rankPoints(person, list, 29).map((point) => point.day), [10, 20]);
+  // A best on the day of the move is one day, and an event that was begun after the move has no day for it.
+  assert.deepEqual(rankPoints(person, [10, 900, 30, 800], 99).map((point) => [point.day, point.country]), [[10, 'Poland'], [30, 'Germany']]);
+  assert.deepEqual(rankPoints(person, [35, 900], 99), [{ day: 35, value: 900, country: 'Germany' }]);
+  assert.deepEqual(rankPoints(person, [35, 900], 34), []);
+  assert.deepEqual(rankPoints({ countries: ['Poland'] }, [], 99), []);
+
+  // Ahead of each point: so many people (-1: the country of that day has no such region).
+  const ranks = bestRanks(rankPoints(person, list, 99), { world: [4, 2, 2, 5], continent: [1, 1, 0, 0], country: [-1, -1, 3, 3] });
+  assert.deepEqual(ranks.world, { rank: 3, day: 20, value: 800, country: 'Poland' });         // the first day of the best place
+  assert.deepEqual(ranks.continent, { rank: 1, day: 30, value: 800, country: 'Germany' });
+  assert.deepEqual(ranks.country, { rank: 4, day: 30, value: 800, country: 'Germany' });
+  assert.deepEqual(bestRanks([], { world: [], continent: [], country: [] }), { world: null, continent: null, country: null });
+});
+
+test('record evolution: the result in a place of the ranking, day by day', () => {
+  // Persons 0, 1 and 2 start on days 10 to 12. On day 13 person 1 gets ahead of person 0, on day 14 person 3 leads.
+  const rows = table([[10, 0, 900], [11, 1, 1000], [12, 2, 1100], [13, 1, 850], [14, 3, 800]]);
+  assert.deepEqual(placeHistory(rows, 1, 99), [[10, 900], [13, 850], [14, 800]]);
+  assert.deepEqual(placeHistory(rows, 2, 99), [[11, 1000], [13, 900], [14, 850]]);
+  assert.deepEqual(placeHistory(rows, 3, 99), [[12, 1100], [14, 900]]);         // day 13 changes nothing in third place
+  assert.deepEqual(placeHistory(rows, 2, 13), [[11, 1000], [13, 900]]);
+  assert.deepEqual(placeHistory(rows, 5, 99), []);                                // there never were five people
+  assert.deepEqual(placeHistory(null, 1, 99), []);                                // an event without averages has no such table
 });

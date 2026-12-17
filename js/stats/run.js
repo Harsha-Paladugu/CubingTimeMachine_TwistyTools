@@ -72,7 +72,7 @@ export async function runStatistic(hub, statistic, o) {
   const events = tablesOf(statistic, o, hub.events);
   const declared = typeof statistic.columns === 'function' ? statistic.columns(o) : statistic.columns;
   const personal = declared.some((column) => PERSONAL.includes(column.type));
-  await hub.need([...statistic.needs, ...(personal ? ['names', 'visits'] : [])], events);
+  await hub.need([...statistic.needs, ...(statistic.also ? statistic.also(o) : []), ...(personal ? ['names', 'visits'] : [])], events);
   const d = hub.at(o.day, events);
   const found = statistic.run(d, o);
   const rows = Array.isArray(found) ? found : found.rows;

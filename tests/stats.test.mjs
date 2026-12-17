@@ -10,7 +10,7 @@ import {
   top, topPeople, smallestRows, groupRows, weekOf, mondayOf, monthOf, recordLevel, eachRecord, recordsByCompetition, championshipsOf,
   personalBests, ranks, firstVisits, eachFinal,
 } from '../js/stats/lib.js';
-import { STATISTICS, GROUPS, PAGES, groupId, findStatistic } from '../js/stats/index.js';
+import { STATISTICS, GROUPS, PAGES, groupId, findStatistic, sourceLinks } from '../js/stats/index.js';
 import { withIndex, counts, WRITTEN } from '../scripts/front_index.mjs';
 import { optionsOf, valuesOf, cellText } from '../js/stats/run.js';
 import { PARTS } from '../js/stats/data.js';
@@ -286,9 +286,21 @@ test('every statistic says what the page needs to know about it', () => {
     assert.ok(GROUPS.includes(statistic.group), `${statistic.id}: no group "${statistic.group}"`);
     assert.ok(statistic.title && statistic.about && typeof statistic.run === 'function', statistic.id);
     assert.ok(Array.isArray(statistic.needs) && statistic.needs.every((part) => PARTS.includes(part)), `${statistic.id}: needs`);
+    assert.ok(!statistic.also || statistic.also({}).every((part) => PARTS.includes(part)), `${statistic.id}: also`);
     const columns = typeof statistic.columns === 'function' ? statistic.columns({}) : statistic.columns;
     assert.ok(columns.length > 0 && columns.every((column) => column.key && column.label && column.type), `${statistic.id}: columns`);
   }
+});
+
+test('where a statistic is found elsewhere: a page of the list of a site, or one outside it', () => {
+  assert.deepEqual(sourceLinks({ wca: 'most-competitors', klosko: ['best_first_average', 'yearly_rankings'],
+    cubing: ['best-first?type=single&eventId=333', '/results/sum-of-ranks'], elsewhere: 'nothing' }), [
+    ['WCA Statistics', 'https://statistics.worldcubeassociation.org/statistics-list/most-competitors'],
+    ['Jonatan Kłosko’s WCA statistics', 'https://jonatanklosko.github.io/wca_statistics/best_first_average'],
+    ['Jonatan Kłosko’s WCA statistics', 'https://jonatanklosko.github.io/wca_statistics/yearly_rankings'],
+    ['cubing.com (for China)', 'https://cubing.com/results/statistics/best-first?type=single&eventId=333'],
+    ['cubing.com (for China)', 'https://cubing.com/results/sum-of-ranks']]);
+  assert.deepEqual(sourceLinks(), []);
 });
 
 test('most competitions, medals, records, solves and podiums of the small world', async () => {
