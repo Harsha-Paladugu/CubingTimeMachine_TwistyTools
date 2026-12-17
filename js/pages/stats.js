@@ -119,12 +119,16 @@ async function statisticPage(meta, statistic) {
   for (const [name, href] of sourceLinks(statistic.sources)) sites.set(name, [...(sites.get(name) || []), href]);
   const link = (href, label) => `<a href="${esc(href)}" rel="noopener">${esc(label)}</a>`;
   const pageName = (href) => href.slice(href.lastIndexOf('/') + 1).split('?')[0].replace(/[_-]+/g, ' ');
-  $('sources').innerHTML = sites.size === 0 ? '' : `Also on ${[...sites].map(([name, hrefs]) => {
+  const named = [...sites].map(([name, hrefs]) => {
     if (hrefs.length === 1) return link(hrefs[0], name);
     const names = hrefs.map(pageName);
     const distinct = new Set(names).size === names.length;
-    return `${esc(name)} (${hrefs.map((href, at) => link(href, distinct ? names[at] : String(at + 1))).join(' / ')})`;
-  }).join(', ')}, for today’s results.`;
+    const pages = hrefs.map((href, at) => link(href, distinct ? names[at] : String(at + 1))).join(' / ');
+    // A name that ends in brackets takes the pages into them: "cubing.com (for China: a / b)", not two pairs in a row.
+    return name.endsWith(')') ? `${esc(name.slice(0, -1))}: ${pages})` : `${esc(name)} (${pages})`;
+  });
+  const list = named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0];
+  $('sources').innerHTML = sites.size === 0 ? '' : `Also on ${list}, for today’s results.`;
   $('statistic').hidden = false;
 
   let hub;
