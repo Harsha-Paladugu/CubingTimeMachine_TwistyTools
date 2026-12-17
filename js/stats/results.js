@@ -59,14 +59,13 @@ function podiumEdge(d, o, onPodium) {
   return top(list, { by: [onPodium ? '-value' : 'value'], then: (a, b) => sign * (a[other] - b[other]) || a.row - b.row, limit: o.limit });
 }
 
-const HEAD_TO_HEAD = 'A head-to-head final has no average and its places go by the matches: it is listed by the best single,'
-  + ' with the finals that went by that.';
+const HEAD_TO_HEAD = 'A head-to-head final has no average, so it is listed with the finals ranked by best single.';
 const PODIUM_EDGE = {
   group: GROUP,
   needs: ['person', 'best', 'average'],
   options: ['event', 'region'],
-  choices: [{ key: 'by', label: 'Finals that went by',
-    values: [['usual', 'What the event usually goes by'], ['average', 'The average'], ['single', 'The best single']] }],
+  choices: [{ key: 'by', label: 'Finals ranked by',
+    values: [['usual', 'Usual for the event'], ['average', 'Average'], ['single', 'Best single']] }],
   columns: [PERSON, SINGLE, AVERAGE, COMPETITION, { key: 'place', label: 'Place', type: 'number' }],
 };
 
@@ -104,7 +103,7 @@ export default [
     id: 'best-podiums',
     title: 'Best podiums',
     group: 'Results',
-    about: 'The finals whose three medallists were the best together: the sum of their results.',
+    about: 'Finals with the best combined result of the three medalists.',
     sources: { wca: 'best-podiums', cubing: 'best-podiums' },
     needs: ['person', 'best', 'average'],
     options: ['event', 'region'],
@@ -112,10 +111,11 @@ export default [
     columns: [
       { key: 'comp', label: 'Competition', type: 'comp' },
       { key: 'sum', label: 'Sum', type: 'result' },
-      { key: 'podium', label: 'First, second and third', type: 'results' },
+      { key: 'podium', label: 'Podium', type: 'results' },
     ],
-    notes: ['Counted is the result the places of the final went by: the average where one was held, else the best single.',
-      'A final counts when its first three places all have such a result. The region is where the competition was held.', DUAL_ROUNDS],
+    notes: ['Uses the result the final was ranked by: the average, or else the best single.',
+      'A final counts only if its first 3 places all have such a result.',
+      'The region is where the competition was held.', DUAL_ROUNDS],
     run(d, o) {
       const t = d.table(o.event);
       const mask = d.compInRegion(o.region);
@@ -140,18 +140,17 @@ export default [
     id: 'best-first-result',
     title: 'Best first result',
     group: GROUP,
-    about: 'Who had the best result in the first round they ever took part in of an event.',
+    about: 'People with the best result in their first round of an event.',
     sources: { wca: 'best-first-average', klosko: ['best_first_average', 'best_first_single'],
       cubing: ['best-first?type=single&eventId=333', 'best-first?type=average&eventId=333'] },
     needs: ['person', 'best', 'average'],
     options: ['event', 'kind', 'region'],
     kind: { default: 'average' },
     columns: (o) => [PERSON, { key: 'value', label: o.kind === 'single' ? 'First single' : 'First average', type: 'result' }, COMPETITION],
-    notes: ['The first result of somebody is that of the first round of the event at their first competition with it.'
-      + ' Who had no average there, or no successful solve, is not listed.',
-      'The single is the best single of that round, as on cubing.com. Jonatan Kłosko’s list of singles takes the very first solve instead,'
-      + ' so it has other numbers.',
-      'The WCA’s list of averages has another round for some people; here it is always the round that was held first.'],
+    notes: ['People whose first round had no average, or no successful solve, are not listed.',
+      'The single is the best single of that round, as on cubing.com.',
+      'Jonatan Kłosko’s list of singles uses the very first solve instead.',
+      'Unlike the WCA’s list of averages, this always uses the round held first.'],
     run(d, o) {
       const t = d.table(o.event);
       const values = o.kind === 'average' ? t.average : t.best;
@@ -165,38 +164,34 @@ export default [
     ...PODIUM_EDGE,
     id: 'best-result-off-podium',
     title: 'Best result not providing a podium',
-    about: 'The best results of finals that were not enough for one of the first three places.',
+    about: 'The best results that missed the podium in a final.',
     sources: { wca: 'best-result-not-providing-a-podium', klosko: 'best_result_off_podium' },
-    notes: ['Only finals count, and of a final the result its places went by: the average where one was held, else the best single.',
-      'Listed are the finals that went by what most finals of the event go by, unless the other ones are chosen.'
-      + ' Results that are equal come in the order of the other result.',
-      HEAD_TO_HEAD,
-      'The region is the one of the person, wherever the competition was.', DUAL_ROUNDS],
+    notes: ['Uses the result the final was ranked by: the average, or else the best single.',
+      'Lists only finals ranked the event’s usual way, unless you choose otherwise.',
+      HEAD_TO_HEAD, DUAL_ROUNDS],
     run: (d, o) => podiumEdge(d, o, false),
   },
   {
     ...PODIUM_EDGE,
     id: 'worst-result-on-podium',
     title: 'Worst result providing a podium',
-    about: 'The worst results of finals that still were one of the first three places.',
+    about: 'The worst results that still made the podium in a final.',
     sources: { klosko: 'worst_result_on_podium' },
-    notes: ['Only finals count, and of a final the result its places went by: the average where one was held, else the best single.'
-      + ' A result that is a DNF is left out.',
-      'Listed are the finals that went by what most finals of the event go by, unless the other ones are chosen.',
-      HEAD_TO_HEAD,
-      'The region is the one of the person, wherever the competition was.', DUAL_ROUNDS],
+    notes: ['Uses the result the final was ranked by, the average or else the best single, leaving out DNFs.',
+      'Lists only finals ranked the event’s usual way, unless you choose otherwise.',
+      HEAD_TO_HEAD, DUAL_ROUNDS],
     run: (d, o) => podiumEdge(d, o, true),
   },
   {
     ...BLD,
     id: '5bld-faster-than-4bld',
     title: '5BLD became faster than 4BLD',
-    about: 'Who solved the 5x5x5 blindfolded faster than their first 4x4x4 blindfolded the soonest after it.',
+    about: 'People whose 5x5x5 blindfolded time beat their first 4x4x4 blindfolded time the soonest.',
     sources: { wca: '5bld-became-faster-than-4bld' },
     columns: bldColumns('444bf', '555bf', 'First 4BLD', 'First faster 5BLD'),
-    notes: ['The first 4x4x4 blindfolded result is the best single of the first round somebody had a success in.',
-      'The 5x5x5 blindfolded result is the first one that was faster than it. Listed is who had it at a later competition.',
-      'The days run from the last day of the one competition to the last day of the other; the WCA counts from first day to first day.'],
+    notes: ['The first 4BLD is the best single of a person’s first round with a success.',
+      'Only people whose first faster 5BLD came at a later competition are listed.',
+      'Days run between the last days of the 2 competitions (the WCA uses their first days).'],
     run(d, o) {
       const four = d.table('444bf');
       const five = d.table('555bf');
@@ -219,12 +214,12 @@ export default [
     ...BLD,
     id: '5bld-before-4bld',
     title: '5BLD before 4BLD',
-    about: 'Who solved the 5x5x5 blindfolded in competition before the 4x4x4, and how long before.',
+    about: 'People who solved 5x5x5 blindfolded before 4x4x4 blindfolded, and how long before.',
     sources: { wca: 'competitors-who-got-5bld-before-4bld' },
     columns: bldColumns('555bf', '444bf', 'First 5BLD', 'First 4BLD'),
-    notes: ['Listed is who has a successful result in both events and had the one of the 5x5x5 at an earlier competition.',
-      'The first result is the best single of the first round somebody had a success in.',
-      'The days run from the last day of the one competition to the last day of the other; the WCA counts from first day to first day.'],
+    notes: ['Lists people with a success in both events whose first 5BLD came at an earlier competition.',
+      'A first result is the best single of a person’s first round with a success.',
+      'Days run between the last days of the 2 competitions (the WCA uses their first days).'],
     run(d, o) {
       const four = d.table('444bf');
       const five = d.table('555bf');
@@ -243,16 +238,13 @@ export default [
     id: 'yearly-rankings',
     title: 'Yearly rankings',
     group: GROUP,
-    about: 'The best people of one year: everybody with their best result of that year alone.',
+    about: 'Rankings by each person’s best result within one year.',
     sources: { klosko: 'yearly_rankings' },
     needs: ['person', 'best', 'average'],
     options: ['event', 'kind', 'region'],
     choices: [{ key: 'year', label: 'Year', values: yearChoices }],
     columns: [PERSON, { key: 'value', label: 'Result', type: 'result' }, COMPETITION],
-    notes: ['A competition belongs to the year of its last day. Of the year the chosen day is in, only what was over by that day is counted,'
-      + ' and later years are not offered.',
-      'The competition is the first of the year where the result was achieved.',
-      'Jonatan Kłosko’s list also shows the solves of the round; they are left out here.'],
+    notes: ['A competition belongs to the year of its last day.'],
     run(d, o) {
       const t = d.table(o.event);
       const values = o.kind === 'average' ? t.average : t.best;
@@ -278,16 +270,14 @@ export default [
     id: 'smallest-single-average-difference',
     title: 'Smallest difference between a single and an average',
     group: GROUP,
-    about: 'The rounds in which somebody’s average was the closest to their best single.',
+    about: 'Rounds where a person’s average was closest to their best single.',
     sources: { klosko: 'smallest_diff_between_single_and_average' },
     needs: ['person', 'best', 'average'],
     options: ['event', 'region'],
     event: { only: (event) => event.format === 'time' },
-    columns: [{ key: 'diff', label: 'Difference', type: 'decimal', title: 'The average less the best single, in seconds' },
+    columns: [{ key: 'diff', label: 'Difference', type: 'decimal', title: 'Average minus best single, in seconds' },
       PERSON, SINGLE, AVERAGE, COMPETITION],
-    notes: ['Compared are the best single and the average of one round. A round without an average does not count.',
-      'Fewest moves is left out: its results are whole numbers, so a single and a mean are easily the same. Multi-blind has no averages.',
-      'Results with the same difference come by the single, the faster first.'],
+    notes: ['Fewest Moves is left out: its results are whole numbers, so single and mean often match.'],
     run(d, o) {
       const t = d.table(o.event);
       const { person, best, average, comp } = t;
@@ -301,13 +291,13 @@ export default [
     id: 'most-frequent-results',
     title: 'Most frequent results',
     group: GROUP,
-    about: 'The results of single solves that have occurred the most often.',
+    about: 'The most common results of single solves.',
     sources: { klosko: 'most_frequent_results' },
     needs: ['attempts'],
     options: ['event'],
     columns: [{ key: 'count', label: 'Count', type: 'number' }, { key: 'value', label: 'Result', type: 'result', kind: 'single' }],
-    notes: ['Counted is every solved attempt of every round, by everybody.',
-      'A row of the results has room for five attempts here: of a head-to-head final, which has more, the first five are counted.'],
+    notes: ['Counts every solved attempt in every round.',
+      'Only the first 5 attempts of a head-to-head final are counted.'],
     run(d, o) {
       const t = d.table(o.event);
       const { rows } = t;
@@ -343,16 +333,16 @@ export default [
     id: 'top-100-appearances',
     title: 'Appearances in the top 100 results',
     group: GROUP,
-    about: 'Whose results are among the best 100 that were ever achieved, and how many of them.',
+    about: 'People with the most results in the all-time top 100.',
     sources: { cubing: ['top-100?type=single&eventId=333', 'top-100?type=average&eventId=333'] },
     needs: ['person', 'best', 'average'],
     options: ['event', 'kind', 'region'],
     choices: [{ key: 'size', label: 'Best results', values: [[100, '100'], [1000, '1,000']] }],
     columns: [PERSON, { key: 'count', label: 'Appearances', type: 'number' }, { key: 'value', label: 'Best', type: 'result' }],
-    notes: ['The best results are those of rounds, not of people: somebody can have many of them.'
-      + ' A single is the best single of a round, so a round counts once.',
-      'Results that are equal to the last of the best 100 (or 1,000) count as well.',
-      'With a region the best results are those of its people.'],
+    notes: ['Results are per round, not per person, so one person can have many.',
+      'For singles, a round counts once, by its best single.',
+      'Results tied with the 100th (or 1,000th) also count.',
+      'With a region, the top results are those of its people.'],
     run(d, o) {
       const t = d.table(o.event);
       const values = o.kind === 'average' ? t.average : t.best;
@@ -373,16 +363,17 @@ export default [
     id: 'sum-of-ranks',
     title: 'Sum of ranks of chosen events',
     group: GROUP,
-    about: 'The best all-rounders of a few events: the places somebody has in each of them, added up.',
+    about: 'Ranks in a chosen set of events, added up.',
     sources: { wca: 'sum-of-3x34x45x5-ranks' },
     needs: ['person', 'best', 'average'],
     options: ['kind', 'region'],
     choices: [{ key: 'set', label: 'Events', values: RANK_SETS.map(([key, label]) => [key, label]) }],
     tables: (o) => rankSet(o),
     columns: (o) => [PERSON, { key: 'sum', label: 'Sum', type: 'number' },
-      ...rankSet(o).map((event) => ({ key: event, label: SHORT_NAMES[event], type: 'number', title: `The place in ${SHORT_NAMES[event]}` }))],
-    notes: ['The places are those among the people of the chosen region, by their personal bests.',
-      'Somebody without a result in an event has the place after the last one there. Listed is who has a result in at least one of the events.'],
+      ...rankSet(o).map((event) => ({ key: event, label: SHORT_NAMES[event], type: 'number', title: `Rank in ${SHORT_NAMES[event]}` }))],
+    notes: ['Ranks are among the people of the chosen region, by personal best.',
+      'A person with no result in an event gets the rank after the last one there.',
+      'People need a result in at least one of the events to be listed.'],
     run(d, o) {
       const events = rankSet(o);
       const mask = d.inRegion(o.region);

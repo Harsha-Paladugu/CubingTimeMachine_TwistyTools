@@ -286,7 +286,7 @@ test('a cell of the event strip: icon, short name, and the full name for those w
 test('the sentence about results the WCA had not published yet', () => {
   const first = isoToDay('2026-11-29');
   const last = isoToDay('2026-12-06');
-  const START = 'When this data was built, the WCA had not yet published the results of ';
+  const START = 'The WCA has not yet published the results of ';
   const on = (day) => `that ended on ${formatMedium(day)}`;
   const between = (from, to) => `that ended between ${formatMedium(from)} and ${formatMedium(to)}`;
 
@@ -301,7 +301,7 @@ test('the sentence about results the WCA had not published yet', () => {
   // One competition or several; one day or several.
   const one = pendingCompetitions({ competitions: 1, fromDay: first, toDay: first });
   assert.equal(one, `${START}1 competition ${on(first)}.`);
-  assert.match(tidy(one), /^When this data was built, the WCA had not yet published the results of 1 competition that ended on (Nov 29, 2026|29 Nov 2026)\.$/);
+  assert.match(tidy(one), /^The WCA has not yet published the results of 1 competition that ended on (Nov 29, 2026|29 Nov 2026)\.$/);
   const week = { competitions: 49, fromDay: first, toDay: last };
   assert.equal(pendingCompetitions(week), `${START}49 competitions ${between(first, last)}.`);
   // (Some kinds of English write a day of one digit with a zero in front: "06 Dec 2026" in South Africa.)
@@ -450,20 +450,20 @@ test('the sentence for data that could not be loaded', async () => {
   const untouched = nodeHas('location');
   for (const protocol of ['https:', 'http:']) {
     await withGlobals({ location: { protocol } }, () => {
-      assert.equal(loadErrorMessage(new Error('HTTP 503 for data/333/world.json?v=1')), 'The data could not be loaded (HTTP 503 for data/333/world.json?v=1).');
-      assert.equal(loadErrorMessage(new Error('HTTP 404 for data/meta.json')), 'The data could not be loaded (HTTP 404 for data/meta.json).');
-      assert.equal(loadErrorMessage(new TypeError('Failed to fetch')), 'The data could not be loaded (Failed to fetch).');
-      assert.equal(loadErrorMessage(new Error('unexpected data format')), 'The data could not be loaded (unexpected data format).');
+      assert.equal(loadErrorMessage(new Error('HTTP 503 for data/333/world.json?v=1')), 'Could not load the data (HTTP 503 for data/333/world.json?v=1).');
+      assert.equal(loadErrorMessage(new Error('HTTP 404 for data/meta.json')), 'Could not load the data (HTTP 404 for data/meta.json).');
+      assert.equal(loadErrorMessage(new TypeError('Failed to fetch')), 'Could not load the data (Failed to fetch).');
+      assert.equal(loadErrorMessage(new Error('unexpected data format')), 'Could not load the data (unexpected data format).');
       // An error that says nothing, or no error at all.
       for (const silent of [undefined, null, new Error(''), {}, 'offline']) {
-        assert.equal(loadErrorMessage(silent), 'The data could not be loaded (network error).');
+        assert.equal(loadErrorMessage(silent), 'Could not load the data (network error).');
       }
     });
   }
   // A page opened straight from disk: what went wrong is always the same, so the way out is said instead.
   await withGlobals({ location: { protocol: 'file:' } }, () => {
-    const advice = 'This page loads its data with fetch(), which browsers block for pages opened straight from disk. '
-      + `Serve the folder instead: run ${ch(0x201c)}python -m http.server${ch(0x201d)} inside it and open http://localhost:8000.`;
+    const advice = 'Browsers block the data of a page opened straight from disk. '
+      + `Run ${ch(0x201c)}python -m http.server${ch(0x201d)} in the folder and open http://localhost:8000.`;
     assert.equal(loadErrorMessage(new TypeError('Failed to fetch')), advice);
     assert.equal(loadErrorMessage(new Error('HTTP 404 for data/meta.json')), advice);
     assert.equal(loadErrorMessage(), advice);
@@ -787,10 +787,10 @@ test('an alert box is filled with a message, and with a way to try again', async
   box.appendChild(element('p'));                       // what an earlier message left behind
 
   await withGlobals({ document: { createElement: element } }, () => {
-    showAlert(box, 'The data could not be loaded (HTTP 503 for data/meta.json).');
+    showAlert(box, 'Could not load the data (HTTP 503 for data/meta.json).');
     assert.equal(box.hidden, false);
     assert.deepEqual(box.children.map((child) => [child.tagName, child.textContent]),
-      [['span', 'The data could not be loaded (HTTP 503 for data/meta.json).']]);
+      [['span', 'Could not load the data (HTTP 503 for data/meta.json).']]);
 
     // With something to try: a button after the message. The message is text, whatever it says.
     let tried = 0;

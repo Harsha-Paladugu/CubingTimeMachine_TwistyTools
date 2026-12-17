@@ -217,10 +217,10 @@ export const dataVersion = (meta) => encodeURIComponent(meta.generatedAt || meta
 /** What the alert of a page says when data could not be loaded; `error` is what fetchJson or a check of the data threw. */
 export function loadErrorMessage(error) {
   if (location.protocol === 'file:') {
-    return 'This page loads its data with fetch(), which browsers block for pages opened straight from disk. '
-      + 'Serve the folder instead: run “python -m http.server” inside it and open http://localhost:8000.';
+    return 'Browsers block the data of a page opened straight from disk. '
+      + 'Run “python -m http.server” in the folder and open http://localhost:8000.';
   }
-  return `The data could not be loaded (${error?.message || 'network error'}).`;
+  return `Could not load the data (${error?.message || 'network error'}).`;
 }
 
 /** `box` is an element with role="alert"; what it held before is replaced. With `retry` a "Try again" button follows the message. */
@@ -281,5 +281,5 @@ export function pendingCompetitions(pending, day = null, ending = '') {
   }
   if (!(count > 0)) return null;
   const when = toDay === fromDay ? `on ${formatMedium(fromDay)}` : `between ${formatMedium(fromDay)} and ${formatMedium(toDay)}`;
-  return `When this data was built, the WCA had not yet published the results of ${plural(count, 'competition')} that ended ${when}${ending}.`;
+  return `The WCA has not yet published the results of ${plural(count, 'competition')} that ended ${when}${ending}.`;
 }

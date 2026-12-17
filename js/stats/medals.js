@@ -11,11 +11,10 @@ const MEDAL_COLUMNS = [
   { key: 'bronze', label: 'Bronze', type: 'number' },
   { key: 'total', label: 'Medals', type: 'number' },
 ];
-const MEDAL_NOTES = ['A medal is one of the first three places of a final, with a successful result.',
-  'The list goes by gold medals, then by silver and by bronze ones.', DUAL_ROUNDS];
+const MEDAL_NOTES = ['A medal is a top 3 place in a final, with a successful result.',
+  'Sorted by gold, then silver, then bronze.', DUAL_ROUNDS];
 const ABROAD_NOTES = [MEDAL_NOTES[0],
-  'It was won abroad when the competition was held in another country than the one its winner stood for there.'
-  + ' A competition that was held in several countries at once is abroad for everybody.',
+  'Abroad means outside the country the winner represented, or at a competition held in several countries.',
   MEDAL_NOTES[1], DUAL_ROUNDS];
 
 /**
@@ -84,7 +83,7 @@ const placeStatistic = ({ id, title, place, word, rounds, sources, notes = [] })
   id,
   title,
   group: GROUP,
-  about: `Who has finished ${word} the most often.`,
+  about: `People who finished ${word} the most often.`,
   sources,
   needs: ['person'],
   options: ['region', 'event'],
@@ -94,9 +93,8 @@ const placeStatistic = ({ id, title, place, word, rounds, sources, notes = [] })
     { key: 'person', label: 'Person', type: 'person' },
     { key: 'count', label: `${word[0].toUpperCase()}${word.slice(1)} places`, type: 'number' },
   ],
-  notes: [`Counted are the rounds somebody finished in ${word} place with a successful result: every round, or the finals only.`,
-    'People who share a place all have it.', ...notes,
-    'Two dual rounds - ranked together, by the better result of everybody - count as one round, with the place of that ranking.'],
+  notes: [`Counts rounds finished in ${word} place with a successful result.`, ...notes,
+    'Dual rounds, ranked together by each person’s better result, count as one round.'],
   run: (d, o) => topPeople(d, placesOf(d, place, o.rounds === 'all'), o),
 });
 
@@ -107,7 +105,7 @@ export default [
     id: 'medal-collection',
     title: 'Best medal collection',
     group: GROUP,
-    about: 'Who has won the most gold, silver and bronze medals.',
+    about: 'People with the most gold, silver and bronze medals.',
     sources: { wca: 'best-medal-collection', cubing: ['medal-collection', 'medal-collection-event?eventId=333'] },
     needs: ['person'],
     options: ['region', 'event'],
@@ -126,20 +124,20 @@ export default [
     id: 'medals-from-abroad-by-country',
     title: 'Best medal collection from abroad by country',
     group: GROUP,
-    about: 'Which countries’ people have won the most medals at competitions in other countries.',
+    about: 'Countries whose people won the most medals abroad.',
     sources: { klosko: 'best_medal_collection_from_abroad_by_country' },
     needs: ['person', 'visits'],
     options: ['region', 'event'],
     event: ALL_EVENTS,
     columns: [{ key: 'country', label: 'Country', type: 'country' }, ...MEDAL_COLUMNS],
-    notes: [...ABROAD_NOTES, 'A medal counts for the country its winner stood for at that competition, whatever country they stood for later.'],
+    notes: ABROAD_NOTES,
     run: (d, o) => medalList(countMedals(d, d.countries.length, abroad(d, true)), 'country', d.countriesIn(o.region), o),
   },
   {
     id: 'medals-from-abroad-by-person',
     title: 'Best medal collection from abroad by person',
     group: GROUP,
-    about: 'Who has won the most medals at competitions in other countries than their own.',
+    about: 'People with the most medals won abroad.',
     sources: { klosko: 'best_medal_collection_from_abroad_by_person' },
     needs: ['person', 'visits'],
     options: ['region', 'event'],
@@ -153,12 +151,12 @@ export default [
   placeStatistic({ id: 'most-third-places', title: 'Most third places', place: 3, word: 'third', rounds: 'all', sources: { cubing: 'most-third' } }),
   placeStatistic({ id: 'most-fourth-places', title: 'Most fourth places', place: 4, word: 'fourth', rounds: 'final',
     sources: { klosko: 'most_4th_places', cubing: ['most-fourth', 'most-fourth-event?eventId=333'] },
-    notes: ['Jonatan Kłosko’s list counts the finals only, cubing.com’s every round.'] }),
+    notes: ['Jonatan Kłosko’s list counts finals only, while cubing.com’s counts every round.'] }),
   {
     id: 'most-finals',
     title: 'Most finals',
     group: GROUP,
-    about: 'Who has taken part in the most finals.',
+    about: 'People who took part in the most finals.',
     sources: { klosko: 'most_finals' },
     needs: ['person'],
     options: ['region', 'event'],
@@ -167,8 +165,8 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Finals', type: 'number' },
     ],
-    notes: ['A final counts for everybody who has a result in it, successful or not.',
-      'Two dual rounds that end with the final - ranked together, by the better result of everybody - are one final for everybody in either.'],
+    notes: ['A final counts for everyone with a result in it, successful or not.',
+      'Dual rounds that end with the final count as one final for everyone in either round.'],
     run(d, o) {
       const counts = new Int32Array(d.people);
       for (const t of d.tables) {
@@ -184,7 +182,7 @@ export default [
     id: 'complete-competition-winners',
     title: 'Complete competition winners',
     group: GROUP,
-    about: 'Who has won every event of a competition, and how many events that were.',
+    about: 'People who won every event of a competition, and how many they won.',
     sources: { klosko: 'complete_competition_winners' },
     needs: ['person', 'names'],
     options: ['region'],
@@ -194,10 +192,9 @@ export default [
       { key: 'comp', label: 'Competition', type: 'comp' },
       { key: 'date', label: 'Date', type: 'date' },
     ],
-    notes: ['An event is won by taking the first place of its final with a successful result.',
-      'A complete winner is the only person who won anything at a competition: nobody else won an event, and no first place was shared.',
-      'An event whose final nobody finished successfully has no winner and is not counted.',
-      'The list goes by the number of events, then by name and by the day of the competition.', DUAL_ROUNDS],
+    notes: ['Winning an event means first place in its final with a successful result.',
+      'A complete winner is the only person who won anything at a competition, with no first place shared.',
+      'Events whose final no one finished successfully are not counted.', DUAL_ROUNDS],
     run(d, o) {
       // Per competition: who won there (-1 nobody yet, -2 more than one person) and how many events have a winner.
       const winner = new Int32Array(d.comps.count).fill(-1);

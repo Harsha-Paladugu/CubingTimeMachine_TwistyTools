@@ -55,8 +55,8 @@ start(async (meta) => {
       }
       const label = `${MONTHS[month - 1]} ${dom}`;
       const total = Array.from(years.values()).reduce((sum, year) => sum + year.records.length, 0);
-      $('lead').textContent = total === 0 ? `No ${level === 'world' ? 'world' : 'world or continental'} record was set on ${label} so far.`
-        : `${number(total)} ${level === 'world' ? 'world' : 'world and continental'} record${total === 1 ? ' was' : 's were'} set on ${label} over the years.`;
+      $('lead').textContent = total === 0 ? `No ${level === 'world' ? 'world' : 'world or continental'} record was set on ${label}.`
+        : `${number(total)} ${level === 'world' ? 'world' : 'world or continental'} record${total === 1 ? ' was' : 's were'} set on ${label}.`;
       note('');
       $('extra').innerHTML = Array.from(years).sort((x, y) => y[0] - x[0]).filter(([, year]) => year.records.length || year.competition).map(([year, item]) => {
         const lines = item.records.sort((x, y) => (x.key === 'world' ? 0 : 1) - (y.key === 'world' ? 0 : 1) || x.event.rank - y.event.rank).map((record) => {
@@ -71,14 +71,14 @@ start(async (meta) => {
             + (barrier ? ` · <strong>first under ${esc(formatResult(barrier, event.format, kind))}</strong>` : '') + '</li>';
         });
         if (item.competition) {
-          lines.push(`<li><span class="quiet">Largest competition that ended on this day:</span> `
+          lines.push(`<li><span class="quiet">Largest competition ending that day:</span> `
             + `<a href="psych.html?comp=${encodeURIComponent(item.competition.id)}">${esc(item.competition.name)}</a> `
             + `<span class="quiet">(${number(item.competition.people)} people)</span></li>`);
         }
         return `<h3 class="day-year">${year}</h3><ul class="day-list">${lines.join('')}</ul>`;
       }).join('');
     } catch (error) {
-      if (mine === token) note(`This could not be loaded (${reasonOf(error)}).`);
+      if (mine === token) note(`Could not load this (${reasonOf(error)}).`);
     }
   }
 

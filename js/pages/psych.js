@@ -705,24 +705,24 @@ function drawTable(sheet) {
 
   // The key under the table: an item only when its sign is on the sheet.
   const key = [];
-  if (sharedSeed) key.push('<span class="key-item"><span class="key-symbol">=</span> shared seed: the same single and the same average</span>');
-  if (hasSingle) key.push('<span class="key-item key-compact"><span class="key-symbol">#</span> under a result: its world rank at the time</span>');
+  if (sharedSeed) key.push('<span class="key-item"><span class="key-symbol">=</span> shared seed: same single and average</span>');
+  if (hasSingle) key.push('<span class="key-item key-compact"><span class="key-symbol">#</span> under a result: world rank</span>');
   if (noPlace) key.push('<span class="key-item"><span class="key-symbol">–</span> no place in the results</span>');
-  key.push('<span class="key-item key-links">Names, and the name of the competition, link to the WCA website and open in a new tab</span>');
+  key.push('<span class="key-item key-links">Names and the competition name open the WCA website in a new tab</span>');
   setHtml(dom.key, visible.length ? key.join('') : '');
   dom.key.hidden = visible.length === 0;
 
   // The notes above the table.
   const notes = [];
   if (sheet.notHeld && eventsById.has(sheet.notHeld)) {
-    notes.push(esc(`${eventName(sheet.notHeld)} was not held at this competition; this is the ${sheet.eventName} sheet.`));
+    notes.push(esc(`${eventName(sheet.notHeld)} was not held at this competition. Showing ${sheet.eventName}.`));
   }
   const countries = new Set(rows.map((row) => row.person.country)).size;
-  let who = `${people(rows.length)}${rows.length > 1 ? ` from ${plural(countries, 'country', 'countries')}` : ''} competed in this event`;
+  let who = `${people(rows.length)}${rows.length > 1 ? ` from ${plural(countries, 'country', 'countries')}` : ''} competed`;
   if (unseeded === rows.length) {
-    who += rows.length === 1 ? ', with no earlier result in it' : ', none of them with an earlier result in it: the list is in alphabetical order';
+    who += rows.length === 1 ? ', with no earlier result in this event' : ', none with an earlier result in this event. Listed alphabetically';
   } else if (unseeded > 0) {
-    who += `, ${number(unseeded)} of them with no earlier result in it`;
+    who += `, ${number(unseeded)} with no earlier result in this event`;
   }
   notes.push(esc(`${who}.`));
   // Who the results put first - said only when they put one person there.
@@ -738,7 +738,7 @@ function drawTable(sheet) {
     notes.push(`<span class="screen-only"><a class="nowrap" href="rankings.html?event=${encodeURIComponent(event)}&amp;type=${by}&amp;date=${dayToISO(day)}">`
       + `World top ${number(meta.topN)} on ${esc(formatMedium(day))}</a>.</span>`);
   }
-  const pending = pendingCompetitions(meta.pending, day, ', so the bests and world ranks on this sheet can still change');
+  const pending = pendingCompetitions(meta.pending, day, '. This sheet can still change');
   if (pending) notes.push(esc(pending));
   if (note.lead) notes.push(`${esc(note.lead)}${note.aside ? `<span class="screen-only">${esc(note.aside)}</span>` : ''}${esc(note.tail)}`);
   setHtml(dom.noticeText, notes.join(' '));
@@ -751,8 +751,8 @@ function drawTable(sheet) {
 
   // A filter that nothing matches.
   dom.empty.hidden = visible.length > 0;
-  setHtml(dom.empty, visible.length ? '' : `<p class="empty-title">Nothing on this sheet matches “${esc(query)}”</p>`
-    + '<p><button type="button" class="btn" data-clear-search>Clear the filter</button></p>');
+  setHtml(dom.empty, visible.length ? '' : `<p class="empty-title">No match for “${esc(query)}”</p>`
+    + '<p><button type="button" class="btn" data-clear-search>Clear filter</button></p>');
 
   // What a screen reader is told once the sheet is on screen.
   const top = rows.find((row) => row.seed === 1);
@@ -763,12 +763,12 @@ function drawTable(sheet) {
   }
   const all = `${number(rows.length)} ${rows.length === 1 ? 'person' : 'people'}`;
   if (words.length > 0) {
-    sentence += visible.length === 0 ? ` Filter “${query}”: nothing matches.`
-      : ` Filter “${query}”: ${number(matching.length)} of ${all} ${cut ? `match; the first ${number(visible.length)} are shown` : 'shown'}.`;
+    sentence += visible.length === 0 ? ` Filter “${query}”: no match.`
+      : ` Filter “${query}”: ${number(matching.length)} of ${all} ${cut ? `match. Showing the first ${number(visible.length)}` : 'shown'}.`;
   } else if (cut) {
-    sentence += ` The first ${number(visible.length)} are shown.`;
+    sentence += ` Showing the first ${number(visible.length)}.`;
   } else if (long) {
-    sentence += ` All ${number(rows.length)} are shown.`;
+    sentence += ` Showing all ${number(rows.length)}.`;
   }
   announce(sentence);
 }
@@ -868,7 +868,7 @@ function drawing(draw) {
     draw();
   } catch (error) {
     console.error(error);
-    showAlert(dom.alert, `This page could not be drawn (${error?.message || error}).`, () => location.reload());
+    showAlert(dom.alert, `Could not show this page (${error?.message || error}).`, () => location.reload());
   }
 }
 
@@ -1028,7 +1028,7 @@ function wireControls() {
     record('filter');
   });
 
-  // The headings that order the sheet, the buttons of a long sheet, and "Clear the filter".
+  // The headings that order the sheet, the buttons of a long sheet, and "Clear filter".
   dom.panel.addEventListener('click', (event) => {
     const target = event.target.closest('[data-sort], [data-list], [data-clear-search]');
     if (!target || shown.kind !== 'sheet') return;

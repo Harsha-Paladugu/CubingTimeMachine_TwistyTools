@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – sum of ranks</title>
-  <meta name="description" content="The all-round ranking of any day: everybody's world, continental or national ranks in all events, added up.">
+  <meta name="description" content="Everyone’s ranks in all events added up, for any region on any date.">
   <meta property="og:title" content="Cubing Time Machine – sum of ranks">
-  <meta property="og:description" content="The all-round ranking of any day: everybody's world, continental or national ranks in all events, added up.">
+  <meta property="og:description" content="Everyone’s ranks in all events added up, for any region on any date.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -47,13 +47,13 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">The all-round ranking of any day: everybody's world, continental or national ranks in all events, added up.</p>
+      <p class="tagline">Everyone’s ranks in all events added up, for any region on any date.</p>
     </div>
   </header>
 
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <section id="controls" class="controls stat-controls" aria-label="What to show">
@@ -91,10 +91,10 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>The sum of ranks</strong> adds up a person's rank in every event; the smallest sum wins. In an event somebody has no result in, they get the rank after the last person who has one.</li>
-        <li><strong>The events</strong> are those that were held at the time: an event counts from its first result, and a retired event until its last. For averages only the events that have averages count.</li>
-        <li><strong>The ranks</strong> are those of the chosen region on the chosen day, worked out in your browser from everybody's personal bests. That takes a file per event, so the first look at a list takes a moment.</li>
-        <li>A grey rank is one for an event without a result.</li>
+        <li><strong>The sum of ranks</strong> adds up a person’s rank in every event, within the chosen region. The lowest sum wins.</li>
+        <li><strong>A gray rank</strong>: no result in that event, so the person ranks after everyone who has one.</li>
+        <li><strong>The events</strong>: each counts from its first result. A retired event counts until its last.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
     </section>
   </main>

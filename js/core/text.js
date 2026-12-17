@@ -116,25 +116,25 @@ export const percent = (fraction) => `${Math.round(fraction * 100)}%`;
  * What the "Top" field says about itself, as its tooltip and to a screen reader: the sizes the data holds
  * and the size an empty field stands for.
  */
-export const topHint = (max, standard) => `How many places the lists have: a whole number from 1 to ${number(max)}. Empty means ${number(standard)}.`;
+export const topHint = (max, standard) => `List size: 1 to ${number(max)}. Empty means ${number(standard)}.`;
 
 /**
  * What a screen reader is told when the "Top" field has put a typed size right (the field itself only shows
  * the number): the sizes there are, and the size that is shown now - another one than before, or still the same.
  */
-export const topCorrected = (max, shown, changed) => `The lists can have 1 to ${number(max)} places. ${changed ? 'Showing' : 'Still showing'} the top ${number(shown)}.`;
+export const topCorrected = (max, shown, changed) => `List size: 1 to ${number(max)}. ${changed ? 'Showing' : 'Still showing'} the top ${number(shown)}.`;
 
 /**
  * The alert for a longer list that could not be loaded while the standard one is there.
  * `reason` is the message of the failed download.
  */
-export const longerListFailed = (asked, reason, shown) => `The top ${number(asked)} could not be loaded (${reason}). The top ${number(shown)} is shown instead.`;
+export const longerListFailed = (asked, reason, shown) => `Could not load the top ${number(asked)} (${reason}). Showing the top ${number(shown)} instead.`;
 
 /** Under a top N that holds more people than it has places: the last place is shared. */
 export const sharedLastPlace = (listed, topN) => `${number(listed)} people listed: ${nth(topN)} place is shared`;
 
 /** Under a top N that is not full: the list is everybody there is, nothing was left out. */
-export const shortList = (listed) => `${people(listed)} listed: nobody else had a result by this date`;
+export const shortList = (listed) => `${people(listed)} listed: no one else had a result by this date`;
 
 /**
  * How much of a list is on screen, for the note above it, and what the button beside that sentence offers.
@@ -153,13 +153,12 @@ export function listNote({ total, matched, shown, noun, filtered, cut, long, lim
   let aside = '';
   let tail = '';
   if (filtered && shown > 0) {
-    lead = cut ? `${number(matched)} of ${all} match; the first ${number(shown)} are shown.` : `Showing ${number(shown)} of ${all}.`;
+    lead = cut ? `${number(matched)} of ${all} match. Showing the first ${number(shown)}.` : `Showing ${number(shown)} of ${all}.`;
   } else if (cut) {
-    lead = `The first ${number(shown)} of ${all} are shown`;
-    aside = '; the filter looks through all of them';
-    tail = '.';
+    lead = `Showing the first ${number(shown)} of ${all}.`;
+    aside = ' The filter searches all of them.';
   } else if (long) {
-    lead = `All ${all} are shown.`;
+    lead = `Showing all ${all}.`;
   }
   let button = '';
   if (cut) button = `Show all ${number(matched)} ${filtered ? 'matches' : noun}`;

@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – country race</title>
-  <meta name="description" content="How many people each country had in the top 100 or the top 1,000 of the world, through time.">
+  <meta name="description" content="How many of the world’s top 100 or 1,000 each country had over time.">
   <meta property="og:title" content="Cubing Time Machine – country race">
-  <meta property="og:description" content="How many people each country had in the top 100 or the top 1,000 of the world, through time.">
+  <meta property="og:description" content="How many of the world’s top 100 or 1,000 each country had over time.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -47,13 +47,13 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">How many people each country had in the top 100 or the top 1,000 of the world, through time.</p>
+      <p class="tagline">How many of the world’s top 100 or 1,000 each country had over time.</p>
     </div>
   </header>
 
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <section id="controls" class="controls stat-controls" aria-label="What to show">
@@ -95,10 +95,10 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>The chart</strong> shows the eight countries that had the most people in the list at some time; the table has every country of the chosen day.</li>
-        <li><strong>The country</strong> is the one a person represented when the result was set.</li>
-        <li><strong>Exactly as many people as the list says.</strong> Where several people share the last place of the list, the ones who got their result first are counted, so that the countries add up to 100 (or 1,000).</li>
-        <li>The list is looked at four times a year, so a change shows up to three months late in the chart. The table is exact for its day.</li>
+        <li><strong>The chart</strong> shows the 8 countries with the highest peaks. It has one point per quarter.</li>
+        <li><strong>The table</strong> has every country and is exact for the chosen date.</li>
+        <li><strong>Ties for the last place</strong>: the earliest results count, so the countries add up to exactly 100 or 1,000.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
     </section>
   </main>

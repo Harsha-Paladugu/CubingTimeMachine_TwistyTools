@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – your times in history</title>
-  <meta name="description" content="Type in your results and pick a number: until when would each of them have been in the top of the world, or of your country?">
+  <meta name="description" content="Type your results to see when each would have dropped out of the top 100 in the world or in your country.">
   <meta property="og:title" content="Cubing Time Machine – your times in history">
-  <meta property="og:description" content="Type in your results and pick a number: until when would each of them have been in the top of the world, or of your country?">
+  <meta property="og:description" content="Type your results to see when each would have dropped out of the top 100 in the world or in your country.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -47,13 +47,13 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">Type in your results and pick a number: until when would each of them have been in the top of the world, or of your country?</p>
+      <p class="tagline">See when your results would have dropped out of the top 100.</p>
     </div>
   </header>
 
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <section id="controls" class="controls stat-controls" aria-label="What to show">
@@ -66,7 +66,7 @@
         <input id="top" type="number" min="1" max="100000" step="1" value="100" inputmode="numeric">
       </div>
       <div class="field stat-picker">
-        <label class="field-label" for="wca">Fill in somebody's bests</label>
+        <label class="field-label" for="wca">Fill in a competitor’s bests</label>
         <input id="wca" class="finder-input" type="text" placeholder="Name or WCA ID" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false">
         <ul id="wca-list" class="finder-list" role="listbox"></ul>
         <p id="wca-picked" class="picked"></p>
@@ -93,9 +93,9 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>Until</strong> is the day a result dropped out: the day on which as many people as the number you picked had a better personal best in that region.</li>
-        <li><strong>Rank now</strong> is the place the result has on the newest day of the data.</li>
-        <li>A result that is typed in is compared with everybody's personal bests, so it need not be anybody's real result. Looking somebody up fills in their current bests.</li>
+        <li><strong>Your result</strong> can be any result, real or not. It is compared with everyone’s personal bests.</li>
+        <li><strong>Until</strong>: the date the result dropped out. A result leaves the top 100 when 100 people in the region have a better personal best.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
     </section>
   </main>

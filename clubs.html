@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – sub-X clubs</title>
-  <meta name="description" content="Pick a barrier: how many people had broken it on any day, who the first ones were, and how fast the club grew.">
+  <meta name="description" content="How many people had broken a barrier on any date, who was first, and how the club grew.">
   <meta property="og:title" content="Cubing Time Machine – sub-X clubs">
-  <meta property="og:description" content="Pick a barrier: how many people had broken it on any day, who the first ones were, and how fast the club grew.">
+  <meta property="og:description" content="How many people had broken a barrier on any date, who was first, and how the club grew.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -47,13 +47,13 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">Pick a barrier: how many people had broken it on any day, who the first ones were, and how fast the club grew.</p>
+      <p class="tagline">Who had broken a barrier on any date, and how the club grew.</p>
     </div>
   </header>
 
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <section id="controls" class="controls stat-controls" aria-label="What to show">
@@ -103,10 +103,11 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>In the club</strong> is everybody whose personal best was better than the barrier at the end of the day.</li>
-        <li><strong>The first members</strong> are listed with the result that got them in. The list is as long as the longest ranking of the site (the first 1,000 where there is a top 1,000); the count and the chart cover everybody.</li>
-        <li><strong>At least this many times</strong> asks how often somebody was under the barrier: with 3, the club is everybody with three or more such results, and the list says how many each of them has, the most first. For singles every solve counts, not only the best of a round. This can only be counted among the 100,000 fastest results of an event, so it works for barriers near the top; the page says how far it reaches.</li>
-        <li>A result counts from the last day of its competition, as everywhere on this site.</li>
+        <li><strong>In the club</strong>: everyone with a personal best under the barrier by the chosen date.</li>
+        <li><strong>The first members</strong> are listed with the result that got them in. The count and the chart cover everyone.</li>
+        <li><strong>At least this many times</strong>: with 3, the club is everyone with 3 or more results under the barrier. For singles, every solve counts.</li>
+        <li><strong>Region</strong>, when counting times: a person counts for the country they represent now.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
     </section>
   </main>

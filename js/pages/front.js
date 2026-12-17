@@ -1,7 +1,7 @@
 // Cubing Time Machine – the front page (index.html): the day, the size of the data and two short lists of the day.
 // The index of the tools and the statistics is part of the page itself; scripts/front_index.mjs writes it.
 
-import { $, start, loadRanking, personLink, countryName, reasonOf, number, plural, esc } from '../ui/kit.js';
+import { $, start, loadRanking, personLink, countryName, reasonOf, number, esc } from '../ui/kit.js';
 import { pendingCompetitions } from '../ui/site.js';
 import { regionKeysOfCountry } from '../core/stats.js';
 import { formatResult } from '../core/format.js';
@@ -45,15 +45,14 @@ async function lists(meta, today) {
   const shown = sameDay.slice(0, ROWS);
   $('day-rows').innerHTML = shown.map((record) => line(meta, record, String(yearOf(record.day)), true)).join('') + filler(shown.length);
   const page = `<a href="today.html?${new URLSearchParams({ month: date.getUTCMonth() + 1, day: date.getUTCDate() })}">On this day</a>`;
-  $('day-more').innerHTML = sameDay.length === 0 ? `No record of the world or of a continent was set on ${esc(label)} so far. ${page} has every other day.`
-    : `${plural(sameDay.length, 'record')} of the world and the continents ${sameDay.length === 1 ? 'was' : 'were'} set on `
-      + `${esc(label)} over the years. ${page} lists them all, for any day of the year.`;
+  $('day-more').innerHTML = sameDay.length === 0 ? `No world or continental record was set on ${esc(label)}. ${page} has every other day.`
+    : `${sameDay.length === 1 ? '1 world or continental record was' : `${number(sameDay.length)} world or continental records were`} set on `
+      + `${esc(label)}. ${page} lists ${sameDay.length === 1 ? 'it' : 'them all'}.`;
 
   // The latest records of the world.
   const newest = records.filter((record) => record.key === 'world').sort(newestFirst).slice(0, ROWS);
   $('newest-rows').innerHTML = newest.map((record) => line(meta, record, formatMedium(record.day), false)).join('') + filler(newest.length);
-  $('newest-more').innerHTML = 'Each leads to the ranking of its day. The records that have stood the longest are under '
-    + '<a href="records.html">Oldest records</a>.';
+  $('newest-more').innerHTML = 'See also <a href="records.html">Oldest records</a>.';
 }
 
 start(async (meta) => {
@@ -62,7 +61,7 @@ start(async (meta) => {
   const today = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / MS_PER_DAY);
   $('today-title').textContent = formatLong(today);
   const newest = Number.isInteger(meta.lastResultDay) ? meta.lastResultDay : meta.lastDay;
-  $('fresh').textContent = `The newest results are from ${formatLong(newest)}. The data is rebuilt every night.`;
+  $('fresh').textContent = `Updated every night. Newest results: ${formatDate(newest)}.`;
 
   const totals = meta.totals || {};
   const figure = (id, value) => { if (Number.isFinite(value)) $(`figure-${id}`).textContent = number(value); };
@@ -70,13 +69,13 @@ start(async (meta) => {
   $('figure-days-note').textContent = `since ${formatDate(meta.firstDay)}`;
   figure('competitions', totals.competitions);
   const pending = meta.pending && meta.pending.competitions > 0 ? meta.pending.competitions : 0;
-  $('figure-competitions-note').textContent = pending ? `${number(pending)} more await results` : 'with their results';
+  $('figure-competitions-note').textContent = pending ? `${number(pending)} more pending` : 'all with results';
   figure('competitors', meta.persons && Number.isFinite(meta.persons.count) ? meta.persons.count : totals.persons);
   figure('results', totals.results);
   figure('events', meta.events.length);
   const retired = meta.events.filter((event) => event.retired).length;
-  $('figure-events-note').textContent = retired ? `${number(retired)} of them retired` : 'all of them current';
-  const note = pendingCompetitions(meta.pending, null, '; they will show up here once it has');
+  $('figure-events-note').textContent = retired ? `${number(retired)} retired` : 'all current';
+  const note = pendingCompetitions(meta.pending);
   if (note) {
     $('pending').textContent = note;
     $('pending').hidden = false;
@@ -85,7 +84,7 @@ start(async (meta) => {
   try {
     await lists(meta, today);
   } catch (error) {
-    const failed = `<tr><td colspan="2">The records could not be loaded (${esc(reasonOf(error))}).</td></tr>`;
+    const failed = `<tr><td colspan="2">Could not load the records (${esc(reasonOf(error))}).</td></tr>`;
     $('day-rows').innerHTML = failed;
     $('newest-rows').innerHTML = failed;
     $('day-more').textContent = '';

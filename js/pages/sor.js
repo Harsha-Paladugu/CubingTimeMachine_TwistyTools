@@ -10,6 +10,7 @@ import { membersOf } from '../core/lookup.js';
 import { countryAt } from '../core/person.js';
 import { isoToDay, dayToISO, formatLong } from '../core/dates.js';
 import { SHORT_NAMES } from '../ui/site.js';
+import { people, plural } from '../core/text.js';
 import { activeEvents, bestsOf, sumOfRanks } from '../core/statlib.js';
 
 const TOP = 100;
@@ -21,7 +22,7 @@ start(async (meta) => {
   fillSelect($('region'), regionOptions(meta), query.get('region') || 'world');
   dayField($('date'), meta, clampDay(meta, isoToDay(query.get('date'))));
   if (!meta.persons || !(meta.persons.identities > 0)) {
-    $('lead').textContent = 'This copy of the data was built without the files the sum of ranks is made from.';
+    $('lead').textContent = 'This copy of the data has no files for the sum of ranks.';
     return;
   }
   let token = 0;
@@ -39,7 +40,7 @@ start(async (meta) => {
       return;
     }
     try {
-      note('Loading the list of people…');
+      note('Loading…');
       const ids = await load('persons/ids', (raw) => raw.ids);
       const personCount = ids.length / 10;
       // The files of the events, a few at a time.
@@ -52,7 +53,7 @@ start(async (meta) => {
           const [file, owners] = await Promise.all([loadEveryone(events[at].id, kind),
             load(`${events[at].id}/owners.${kind}`, (raw) => Int32Array.from(raw.owners))]);
           files[at] = { file, owners };
-          if (mine === token) note(`Loading the personal bests: ${++done} of ${events.length} events…`);
+          if (mine === token) note(`Loading personal bests: ${++done} of ${events.length} events…`);
         }
       };
       await Promise.all(Array.from({ length: AT_ONCE }, work));
@@ -65,9 +66,9 @@ start(async (meta) => {
         return bestsOf(file.everyone, owners, file.members.get(region), day, personCount);
       });
       const { rows, total, worst } = sumOfRanks(bests, personCount, TOP);
-      $('lead').textContent = `The sum of ranks of ${regionName(meta, region)} on ${formatLong(day)}, ${kind === 'single' ? 'singles' : 'averages'}: `
-        + `${number(total)} people in ${events.length} events.`;
-      note(rows.length < total ? `The first ${number(rows.length)} are listed.` : '');
+      $('lead').textContent = `${kind === 'single' ? 'Singles' : 'Averages'} in ${regionName(meta, region)} on ${formatLong(day)}: `
+        + `${people(total)}, ${plural(events.length, 'event')}.`;
+      note(rows.length < total ? `Showing the first ${number(rows.length)}.` : '');
       const idOf = (who) => ids.substr(who * 10, 10);
       showTable('<tr><th scope="col" class="col-rank">#</th><th scope="col" class="col-name">Name</th><th scope="col">Country</th>'
         + '<th scope="col" class="col-num">Sum</th>'
@@ -94,7 +95,7 @@ start(async (meta) => {
       };
       await Promise.all(Array.from({ length: 6 }, name));
     } catch (error) {
-      if (mine === token) note(`This could not be loaded (${reasonOf(error)}).`);
+      if (mine === token) note(`Could not load this (${reasonOf(error)}).`);
     }
   }
 

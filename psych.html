@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – psych sheets of past WCA competitions</title>
-  <meta name="description" content="The psych sheet of any past WCA competition: everybody who competed in an event, with their best single and average and their world ranks as they stood on the day before the competition began.">
+  <meta name="description" content="The psych sheet of any past WCA competition: who competed, with their bests and world ranks from the day before it began.">
   <meta property="og:title" content="Cubing Time Machine – psych sheets">
-  <meta property="og:description" content="The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.">
+  <meta property="og:description" content="The psych sheet of any past WCA competition: who competed, with their bests and world ranks from the day before it began.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -46,12 +46,12 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">The psych sheet of any past WCA competition: who competed, with their best single and average and their world ranks on the day before it began.</p>
+      <p class="tagline">Psych sheets of past WCA competitions: who competed, with bests from the day before.</p>
     </div>
   </header>
 
   <main class="wrap psych">
-    <noscript><div class="alert">This page needs JavaScript to rebuild the psych sheets in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <!-- ───────────── Which competition ───────────── -->
@@ -68,7 +68,7 @@
       </div>
       <!-- The matches: part of the page, under the field, and never a box over it. -->
       <div id="finder-results" class="finder-results">
-        <p id="finder-note" class="notice finder-note">Loading the list of competitions…</p>
+        <p id="finder-note" class="notice finder-note">Loading competitions…</p>
         <ul id="finder-list" class="finder-list" role="listbox" aria-labelledby="finder-label"></ul>
         <p id="finder-more-line" class="finder-more" hidden><button type="button" id="finder-more" class="plain-button">Show 30 more</button></p>
       </div>
@@ -80,7 +80,7 @@
     <!-- A copy of the data without competition files: one sentence instead of a search that cannot work. -->
     <div id="no-sheets" class="empty" hidden>
       <p class="empty-title">No psych sheets in this copy of the data</p>
-      <p>It was built without the competition files that psych sheets are made from. <a href="rankings.html">The rankings</a> work as usual.</p>
+      <p>It was built without competition files. <a href="rankings.html">The rankings</a> still work.</p>
     </div>
 
     <!-- ───────────── The sheet ───────────── -->
@@ -132,14 +132,13 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>A psych sheet</strong> is the line-up of an event before it starts: everybody in it, with the best single and the best average they had so far, best first. The WCA website shows one for every competition that is still to come; this page rebuilds it for the competitions of the past.</li>
-        <li><strong>Who is listed.</strong> The WCA results keep no registration lists, so a sheet lists the people who have a result in that event at that competition, in any round – also when every attempt failed. Whoever registered and did not compete is missing.</li>
-        <li><strong>The day before.</strong> Personal bests and world ranks are those of the day before the competition's first day. As everywhere on this site, a result counts from the last day of its competition: what was set at a competition that was still running on that day is left out, and so are the results of the competition itself.</li>
-        <li><strong>World rank.</strong> One more than the number of people who had a better single (or average) in that event at the time – counted among everybody in the WCA results, not only the people on the sheet. People with the same best share a rank.</li>
-        <li><strong>Seeds.</strong> The number in front of a name is the seed: the place on the sheet. Ordered by average, everybody who had an average comes first, the better single deciding between equal averages; then those who only had a single; last, without a seed and in alphabetical order, those with no earlier result in the event. Ordered by single, the single decides and the average only settles ties. Blindfolded events start out ordered by single, the way the WCA ranks them. Two people share a seed only when single and average are both the same.</li>
-        <li><strong>Finished</strong> is the place the results give somebody in that event at the competition: their place in the last round they took part in. A dash stands where the results give no place.</li>
-        <li><strong>What happened</strong> looks back from the other side: who stood on the podium and from which seed, who finished the most places above their seed, and the records the WCA marked at the competition, in all its events.</li>
-        <li><strong>Representing</strong> is the country somebody represented at that competition, which need not be the one they represent today.</li>
+        <li><strong>A psych sheet</strong> ranks everyone who competed in an event by their earlier bests. People who registered but did not compete are missing.</li>
+        <li><strong>Personal bests</strong> are from the day before the competition began. Results of competitions still running that day do not count.</li>
+        <li><strong>World rank</strong>: the rank that day among everyone in the WCA results, not only on this sheet.</li>
+        <li><strong>Seed</strong>: the place on the sheet, ordered by average, then by single. People with no earlier result come last, without a seed.</li>
+        <li><strong>Ordered by single</strong>, the average only breaks ties. Blindfolded events start in this order.</li>
+        <li><strong>Finished</strong>: the place in the last round the person competed in.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
       <p id="data-note" class="data-note"></p>
     </section>

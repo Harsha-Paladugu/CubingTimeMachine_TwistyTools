@@ -6,8 +6,8 @@ import { LIMIT, top, recordsByCompetition } from './lib.js';
 
 const DAYS_PER_YEAR = 365.25;
 
-const HELD = 'The region is where the competitions were held, not where the delegate is from.';
-const NAMES = 'The WCA’s export names the delegates of a competition and nothing else: two delegates of the same name count as one.';
+const HELD = 'The region is where the competition was held.';
+const NAMES = 'Delegates are known only by name, so those who share a name are counted together.';
 
 /** Puts delegates in the order of their names. */
 function byName(d) {
@@ -40,7 +40,7 @@ export default [
     id: 'delegated-competitions-per-year',
     title: 'Delegated competitions per year',
     group: 'Delegates',
-    about: 'Which delegates have delegated the most competitions per year, between their first and their latest one.',
+    about: 'Delegates with the most competitions per year between their first and latest.',
     sources: { klosko: 'delegated_competition_per_year' },
     needs: ['delegates'],
     options: ['region'],
@@ -51,11 +51,8 @@ export default [
       { key: 'count', label: 'Delegated', type: 'number' },
       { key: 'years', label: 'Years', type: 'decimal', title: 'From the first to the latest competition they delegated' },
     ],
-    notes: ['The years are the time from the first to the latest competition somebody delegated, a year being 365.25 days;'
-      + ' the competitions they delegated are divided by them.',
-      'A competition counts on its last day. Jonatan Kłosko’s list measures the time from the first day of the first competition,'
-      + ' and counts the competitions that are announced but not yet held as well.',
-      'Somebody whose competitions all ended on the same day has no such time and is left out.',
+    notes: ['Years start at the last day of the first competition (Jonatan Kłosko’s list uses its first day).',
+      'Jonatan Kłosko’s list also counts competitions not yet held.',
       HELD, NAMES],
     run(d, o) {
       const { count, first, last } = delegated(d, o);
@@ -81,8 +78,8 @@ export default [
       { key: 'delegate', label: 'Delegate', type: 'delegate' },
       { key: 'count', label: 'Delegated', type: 'number' },
     ],
-    notes: ['A competition counts for each of its delegates, from its last day on.',
-      'Jonatan Kłosko’s list also counts the competitions that are announced but not yet held.',
+    notes: ['A competition counts for each of its delegates.',
+      'Jonatan Kłosko’s list also counts competitions not yet held.',
       HELD, NAMES],
     run(d, o) {
       const { count } = delegated(d, o);
@@ -96,7 +93,7 @@ export default [
     id: 'most-frequent-delegate-pairs',
     title: 'Most frequent delegate pairs',
     group: 'Delegates',
-    about: 'Which two delegates have delegated the most competitions together.',
+    about: 'Pairs of delegates with the most competitions together.',
     sources: { klosko: 'most_frequent_delegate_pairs' },
     needs: ['delegates'],
     options: ['region'],
@@ -104,8 +101,8 @@ export default [
       { key: 'pair', label: 'Delegates', type: 'delegates' },
       { key: 'count', label: 'Competitions', type: 'number', title: 'Competitions they delegated together' },
     ],
-    notes: ['A competition counts for every two of its delegates, whoever else delegated it with them.',
-      'Jonatan Kłosko’s list also counts the competitions that are announced but not yet held.',
+    notes: ['A competition counts for every pair of its delegates.',
+      'Jonatan Kłosko’s list also counts competitions not yet held.',
       HELD, NAMES],
     run(d, o) {
       const { comp, delegate, rows, names } = d.delegates;
@@ -138,7 +135,7 @@ export default [
     id: 'most-records-delegated',
     title: 'Most records delegated',
     group: 'Delegates',
-    about: 'Whose competitions have seen the most world, continental and national records.',
+    about: 'Delegates whose competitions had the most world, continental and national records.',
     sources: { klosko: 'most_records_delegated' },
     needs: ['delegates', 'rounds'],
     options: ['region', 'event'],
@@ -150,9 +147,8 @@ export default [
       { key: 'continent', label: 'Continental', type: 'number' },
       { key: 'country', label: 'National', type: 'number' },
     ],
-    notes: ['Counted are the results the WCA marked as a record when they were set, singles and averages alike, at the competitions somebody delegated.',
-      'A record counts for each delegate of its competition. A world record is not counted again as a continental and a national one.',
-      'The list goes by all records together; of delegates with as many, those with more world and more continental records come first.',
+    notes: ['Counts results the WCA marked as records, singles and averages.',
+      'A record counts once, at its highest level, for each delegate of its competition.',
       HELD, NAMES],
     run(d, o) {
       const records = recordsByCompetition(d);

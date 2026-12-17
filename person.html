@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – competitor profiles on any day</title>
-  <meta name="description" content="Look up any WCA competitor and see their profile as it stood on any day: their personal bests in every event, with the place each had in the country, the continent and the world.">
+  <meta name="description" content="Any WCA competitor’s personal bests on any date, with their national, continental and world ranks.">
   <meta property="og:title" content="Cubing Time Machine – competitor profiles">
-  <meta property="og:description" content="Any WCA competitor's personal bests and ranks as they stood on any day.">
+  <meta property="og:description" content="Any WCA competitor’s personal bests and ranks on any date.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -48,12 +48,12 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">Any WCA competitor's profile as it stood on any day: their personal bests in every event, and the place each of them had in the country, the continent and the world.</p>
+      <p class="tagline">Any WCA competitor’s personal bests and ranks on any date.</p>
     </div>
   </header>
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to put the profiles together in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <!-- ───────────── Which competitor ───────────── -->
@@ -77,7 +77,7 @@
     <!-- A copy of the data without profiles: one sentence instead of a search that cannot work. -->
     <div id="no-profiles" class="empty" hidden>
       <p class="empty-title">No competitor profiles in this copy of the data</p>
-      <p>It was built without the files that profiles are made from. <a href="rankings.html">The rankings</a> work as usual.</p>
+      <p><a href="rankings.html">The rankings</a> still work.</p>
     </div>
 
     <!-- ───────────── The profile ───────────── -->
@@ -127,7 +127,7 @@
       <!-- One event through the whole career. -->
       <div id="career" hidden>
         <div class="panel-head">
-          <h3 class="panel-title">World rank through time</h3>
+          <h3 class="panel-title">World rank over time</h3>
         </div>
         <div class="stat-controls">
           <div class="field">
@@ -150,8 +150,8 @@
         <div class="panel-head">
           <h3 class="panel-title">Sum of ranks</h3>
         </div>
-        <p class="notice">Where this person stands in the world, the continent and the country when the ranks in all events are added up, on the chosen day. Working it out loads the personal bests of every event.</p>
-        <p><button type="button" id="allround-go" class="btn">Work it out</button> <span id="allround-note" class="notice" aria-live="polite"></span></p>
+        <p class="notice">Their place in the world, continent and country on the chosen date, with ranks in all events added up.</p>
+        <p><button type="button" id="allround-go" class="btn">Calculate</button> <span id="allround-note" class="notice" aria-live="polite"></span></p>
         <div id="allround-body"></div>
       </div>
 
@@ -178,16 +178,12 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>A profile</strong> shows somebody's personal bests as they stood at the end of the chosen day: for every event the best single and the best average they had by then, each with the day it counts from.</li>
-        <li><strong>The day a result counts from</strong> is the last day of its competition, as everywhere on this site.</li>
-        <li><strong>NR, CR and WR</strong> stand on both sides of the two results, as on a WCA profile: the places of the single on the left, those of the average on the right. They are the places of a result in the country, in the continent and in the world: one more than the number of people who had a better one at the end of that day. People with the same result share a place. The places are worked out in your browser from everybody's personal bests, event by event, so they appear a moment after the results.</li>
-        <li><strong>The country</strong> is the one the person represented in their newest result by that day; the national and continental places are places in that country and its continent.</li>
-        <li><strong>Competitions</strong> counts the competitions the person has a successful result at.</li>
-        <li><strong>World rank through time</strong> follows one event through the whole career. While a personal best stands, its rank slowly gets worse as other people overtake it; a new personal best is a step up.</li>
-        <li><strong>Records</strong> counts the results the WCA marked as a world, continental or national record, says for how many days the person was the holder of a world record (a record belongs to whoever set it until it is beaten), and lists the records they hold on the chosen day.</li>
-        <li><strong>Barriers</strong>, under the chart, are the round times the person went under in that event, and the how-manieth person in the world they were to do so.</li>
-        <li><strong>Results by competition</strong> lists the competitions the person had a successful result at by the chosen day, the newest first, with every round they took part in there: the place they finished the round in, its best single and its average. A result in bold was a personal best at the time; a tag such as NR or WR marks a record of the time. The podiums count the first three places in finals, as the WCA counts medals.</li>
-        <li><strong>The search</strong> finds people by the words of their name as it is written in Latin letters, or by their WCA ID from the year on (2009ZE…).</li>
+        <li><strong>NR, CR and WR</strong>: each result’s rank in the country, continent and world on the chosen date. Single ranks are on the left, average ranks on the right.</li>
+        <li><strong>Country</strong>: the one the person represented on the chosen date. NR and CR are ranks in that country and its continent.</li>
+        <li><strong>Competitions</strong>: only those with a successful result are counted and listed.</li>
+        <li><strong>Records</strong>: results the WCA marked as records. A world record belongs to the person who set it until it is beaten.</li>
+        <li><strong>World rank over time</strong>: one event over the whole career. Between personal bests the rank gets worse as other people improve.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
       <p id="data-note" class="data-note"></p>
     </section>

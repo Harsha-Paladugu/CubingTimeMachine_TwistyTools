@@ -788,8 +788,8 @@ test('the sentence above the matches', () => {
   const note = (search) => finderNote({ loading: false, text: '', total: 0, rows: 0, ...span, ...search });
 
   // The list is on its way: whatever the field holds.
-  assert.equal(note({ loading: true }), `Loading the list of competitions${ELLIPSIS}`);
-  assert.equal(note({ loading: true, text: 'sao paulo' }), `Loading the list of competitions${ELLIPSIS}`);
+  assert.equal(note({ loading: true }), `Loading competitions${ELLIPSIS}`);
+  assert.equal(note({ loading: true, text: 'sao paulo' }), `Loading competitions${ELLIPSIS}`);
   // The field is empty (or holds nothing but spaces): the newest competitions, however many rows of them.
   assert.equal(note({ total: 17023, rows: 10 }), 'The newest of 17,023 competitions from 1982 to 2026.');
   assert.equal(note({ total: 17023, rows: 40 }), 'The newest of 17,023 competitions from 1982 to 2026.');
@@ -804,17 +804,17 @@ test('the sentence above the matches', () => {
   assert.equal(note({ text: 'sao paulo 2015', total: 1, rows: 1 }), '1 competition matches.');
   assert.equal(note({ text: 'sao paulo', total: 3, rows: 3 }), '3 competitions match.');
   assert.equal(note({ text: 'open', total: 10, rows: 10 }), '10 competitions match.');
-  assert.equal(note({ text: 'sao', total: 43, rows: 10 }), '43 competitions match; the first 10 are shown.');
-  assert.equal(note({ text: 'sao', total: 43, rows: 40 }), '43 competitions match; the first 40 are shown.');
+  assert.equal(note({ text: 'sao', total: 43, rows: 10 }), '43 competitions match. Showing the first 10.');
+  assert.equal(note({ text: 'sao', total: 43, rows: 40 }), '43 competitions match. Showing the first 40.');
   assert.equal(note({ text: 'sao', total: 43, rows: 43 }), '43 competitions match.');
-  assert.equal(note({ text: 'open', total: 11204, rows: 1030 }), '11,204 competitions match; the first 1,030 are shown.');
+  assert.equal(note({ text: 'open', total: 11204, rows: 1030 }), '11,204 competitions match. Showing the first 1,030.');
   // No match: the words as they were typed, without the spaces around them.
   assert.equal(note({ text: 'sao paolo' }),
-    `No competition matches ${quoted('sao paolo')}. Try fewer words, or a part of the name, the city or the year.`);
+    `No competition matches ${quoted('sao paolo')}. Try fewer words.`);
   assert.equal(note({ text: '  Sao  Paolo ' }),
-    `No competition matches ${quoted('Sao  Paolo')}. Try fewer words, or a part of the name, the city or the year.`);
+    `No competition matches ${quoted('Sao  Paolo')}. Try fewer words.`);
   assert.equal(note({ text: '<b>&"' }),
-    `No competition matches ${quoted('<b>&"')}. Try fewer words, or a part of the name, the city or the year.`);
+    `No competition matches ${quoted('<b>&"')}. Try fewer words.`);
 
   // The sentences go with what the search of the list finds.
   const found = (text) => {
@@ -828,7 +828,7 @@ test('the sentence above the matches', () => {
   assert.equal(found('united states'), '1 competition matches.');
   assert.equal(found('usa'), '1 competition matches.');
   assert.equal(found('cote'), '1 competition matches.');
-  assert.equal(found('nowhere'), `No competition matches ${quoted('nowhere')}. Try fewer words, or a part of the name, the city or the year.`);
+  assert.equal(found('nowhere'), `No competition matches ${quoted('nowhere')}. Try fewer words.`);
 });
 
 // ---------- titles, and the head of a sheet ----------
@@ -1016,14 +1016,14 @@ test('the head of the sheet, as far as the competition is known', () => {
 test('what the page says about an id that the data does not have', () => {
   const exportDay = day(2026, 12, 6);
   assert.equal(tidy(notFoundSentence('Nowhere2031', exportDay)),
-    `This data has no competition with the id ${quoted('Nowhere2031')}. The address may be misspelt, or the results of the competition had not `
-    + 'been published when the data was built (WCA export of Dec 6, 2026). Look it up by name in the field above.');
+    `No competition has the id ${quoted('Nowhere2031')}. The address may be wrong, or its results were not published yet `
+    + '(WCA export of Dec 6, 2026). Look it up by name above.');
   assert.equal(notFoundSentence('Nowhere2031', exportDay).includes(`(WCA export of ${formatMedium(exportDay)})`), true);
   // The day of the export is not known: the sentence does without it.
   for (const unknown of [null, undefined]) {
     assert.equal(notFoundSentence('Nowhere2031', unknown),
-      `This data has no competition with the id ${quoted('Nowhere2031')}. The address may be misspelt, or the results of the competition had not `
-      + 'been published when the data was built. Look it up by name in the field above.');
+      `No competition has the id ${quoted('Nowhere2031')}. The address may be wrong, or its results were not published yet. `
+      + 'Look it up by name above.');
   }
   // An address can say anything, at any length: forty characters of it are repeated, and no half of a character.
   const shown = (comp) => new RegExp(`${ch(0x201C)}(.*)${ch(0x201D)}`, 's').exec(notFoundSentence(comp, exportDay))[1];
@@ -1042,21 +1042,21 @@ test('the sentences for a list of competitions, and for a competition, that coul
   // What fetchJson of js/ui/site.js throws when the server refuses: the address it asked for ends in the version of the data.
   const refused = (url) => Object.assign(new Error(`HTTP 503 for ${url}`), { status: 503 });
   assert.equal(listFailure(refused(listUrl('2026-12-07T16%3A44%3A40Z'))),
-    'The list of competitions could not be loaded (HTTP 503 for data/competitions/index.json). Without it no competition can be looked up.');
+    'Could not load the list of competitions (HTTP 503 for data/competitions/index.json).');
   assert.equal(sheetFailure(refused(competitionUrl('WC2015', '2026-12-07T16%3A44%3A40Z'))),
-    'The psych sheets of this competition could not be loaded (HTTP 503 for data/competitions/WC2015.json).');
+    'Could not load this competition (HTTP 503 for data/competitions/WC2015.json).');
   assert.equal(sheetFailure(Object.assign(new Error('HTTP 404 for data/competitions/WC2015.json?v=1'), { status: 404 })),
-    'The psych sheets of this competition could not be loaded (HTTP 404 for data/competitions/WC2015.json).');
+    'Could not load this competition (HTTP 404 for data/competitions/WC2015.json).');
   // A file that arrived and is not what it should be: the words of the check.
   assert.equal(listFailure(new Error('Competition index: column ids is missing or not a list')),
-    'The list of competitions could not be loaded (Competition index: column ids is missing or not a list). Without it no competition can be looked up.');
+    'Could not load the list of competitions (Competition index: column ids is missing or not a list).');
   assert.equal(sheetFailure(new Error('Unexpected token < in JSON at position 0')),
-    'The psych sheets of this competition could not be loaded (Unexpected token < in JSON at position 0).');
+    'Could not load this competition (Unexpected token < in JSON at position 0).');
   // A connection that broke may leave no words at all.
   for (const error of [null, undefined, {}, new Error('')]) {
     assert.equal(reasonOf(error), 'network error');
-    assert.equal(sheetFailure(error), 'The psych sheets of this competition could not be loaded (network error).');
-    assert.equal(listFailure(error), 'The list of competitions could not be loaded (network error). Without it no competition can be looked up.');
+    assert.equal(sheetFailure(error), 'Could not load this competition (network error).');
+    assert.equal(listFailure(error), 'Could not load the list of competitions (network error).');
   }
   assert.equal(reasonOf(new TypeError('Failed to fetch')), 'Failed to fetch');
   // Only the version is cut out of a message, wherever it stands.
@@ -1080,23 +1080,23 @@ test('a copy of the data without competition files has no psych sheets', () => {
 
 test('the last sentences of the small print say what the data was built from and how much of it there is', () => {
   assert.equal(tidy(dataNote({ count: 17023, entries: 2541870 }, day(2026, 12, 6))),
-    `Built from the WCA results export of Dec 6, 2026: the psych sheets of 17,023 competitions, 2,541,870 lines in all ${DASH} one for everybody in `
-    + 'every event they took part in. A competition whose results the WCA had not published by then is not here yet.');
+    `From the WCA results export of Dec 6, 2026: psych sheets of 17,023 competitions, 2,541,870 lines in all. `
+    + 'Competitions without published results are missing.');
   assert.equal(tidy(dataNote({ count: 18398, entries: 5050187, people: 1219166, bytes: 173763538 }, day(2026, 12, 6))),
-    `Built from the WCA results export of Dec 6, 2026: the psych sheets of 18,398 competitions, 5,050,187 lines in all ${DASH} one for everybody in `
-    + 'every event they took part in. A competition whose results the WCA had not published by then is not here yet.');
+    `From the WCA results export of Dec 6, 2026: psych sheets of 18,398 competitions, 5,050,187 lines in all. `
+    + 'Competitions without published results are missing.');
   assert.equal(dataNote({ count: 2, entries: 9 }, day(2026, 12, 6)).includes(`export of ${formatMedium(day(2026, 12, 6))}:`), true);
   // One of each.
   assert.equal(tidy(dataNote({ count: 1, entries: 1 }, day(2004, 2, 29))),
-    `Built from the WCA results export of Feb 29, 2004: the psych sheets of 1 competition, 1 line in all ${DASH} one for everybody in `
-    + 'every event they took part in. A competition whose results the WCA had not published by then is not here yet.');
+    `From the WCA results export of Feb 29, 2004: psych sheets of 1 competition, 1 line in all. `
+    + 'Competitions without published results are missing.');
   // What meta.json does not say is not made up.
   assert.equal(dataNote({ count: 17023, entries: 2541870 }, null),
-    `Built from the WCA results export: the psych sheets of 17,023 competitions, 2,541,870 lines in all ${DASH} one for everybody in `
-    + 'every event they took part in. A competition whose results the WCA had not published by then is not here yet.');
+    `From the WCA results export: psych sheets of 17,023 competitions, 2,541,870 lines in all. `
+    + 'Competitions without published results are missing.');
   for (const entries of [undefined, null, 0, '2541870', NaN]) {
     assert.equal(tidy(dataNote({ count: 17023, entries }, day(2026, 12, 6))),
-      'Built from the WCA results export of Dec 6, 2026: the psych sheets of 17,023 competitions. '
-      + 'A competition whose results the WCA had not published by then is not here yet.');
+      'From the WCA results export of Dec 6, 2026: psych sheets of 17,023 competitions. '
+      + 'Competitions without published results are missing.');
   }
 });

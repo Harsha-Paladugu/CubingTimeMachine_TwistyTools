@@ -67,7 +67,7 @@ export default [
     id: 'records-by-person',
     title: 'Records by person',
     group: 'Records',
-    about: 'Who has set the most world, continental and national records.',
+    about: 'People with the most world, continental and national records.',
     sources: { klosko: 'world_records_by_person', cubing: 'records-by-person' },
     needs: ['person'],
     options: ['region', 'event'],
@@ -78,9 +78,9 @@ export default [
       { key: 'continent', label: 'Continental', type: 'number' },
       { key: 'country', label: 'National', type: 'number' },
     ],
-    notes: ['Counted are the results the WCA marked as a record when they were set, singles and averages alike.',
-      'A world record is not counted again as a continental and a national one.',
-      'The list goes by world records, then by continental and by national ones.'],
+    notes: ['Counts results the WCA marked as records, singles and averages.',
+      'A world record is not also counted as a continental or national record.',
+      'Sorted by world records, then continental, then national.'],
     run(d, o) {
       const counts = [null, new Int32Array(d.people), new Int32Array(d.people), new Int32Array(d.people)];
       for (const t of d.tables) {
@@ -102,7 +102,7 @@ export default [
     id: 'world-records-in-most-events',
     title: 'World records in most events',
     group: 'Records',
-    about: 'Who has set a record in the most events: people, countries or competitions.',
+    about: 'People, countries or competitions with records in the most events.',
     sources: { wca: 'world-records-in-most-events', klosko: 'records_in_most_events' },
     needs: ['person'],
     options: ['region'],
@@ -113,11 +113,10 @@ export default [
     ],
     tables: chosenEvents,
     columns: (o) => [HOLDERS[o.of] || HOLDERS.person, { key: 'count', label: 'Events', type: 'number' }, { key: 'events', label: 'List', type: 'list' }],
-    notes: ['Counted are the events in which a record was set, single or average: the records of the past count like those of today.',
-      'A world record is a continental and a national record too, so the continental and the national lists count it as well.',
-      'A country has the records of those who stood for it when they set them, a competition those that were set there.',
-      'The region is that of the person, of the country, or of where the competition was held.',
-      'The WCA lists people and countries for the events that are still held: that is the other choice of events.'],
+    notes: ['Counts events where a record was ever set, single or average.',
+      'A world record also counts as a continental and national record.',
+      'For competitions, the region is where they were held.',
+      'The WCA lists people and countries, and only for events still held.'],
     run(d, o) {
       const column = HOLDERS[o.of];
       const least = LEVELS[o.level];
@@ -147,7 +146,7 @@ export default [
     id: 'world-records-by-country',
     title: 'World records by country',
     group: 'Records',
-    about: 'How many world records the people of each country have set.',
+    about: 'World records set by the people of each country.',
     sources: { klosko: 'world_records_by_country' },
     needs: ['person'],
     options: ['region', 'event'],
@@ -156,8 +155,7 @@ export default [
       { key: 'country', label: 'Country', type: 'country' },
       { key: 'count', label: 'World records', type: 'number' },
     ],
-    notes: ['Counted are the results the WCA marked as a world record when they were set, singles and averages alike, those of the past too.',
-      'A record counts for the country its holder stood for at that competition.'],
+    notes: ['Counts every result the WCA marked as a world record, singles and averages.'],
     run(d, o) {
       const counts = new Int32Array(d.countries.length);
       const { country } = d.visits;
@@ -175,7 +173,7 @@ export default [
     id: 'current-world-records-by-country',
     title: 'Current world records by country',
     group: 'Records',
-    about: 'How many of the world records of the day each country holds, and who holds them.',
+    about: 'World records each country holds on the chosen date, and who holds them.',
     sources: { klosko: 'current_world_records_by_country' },
     needs: ['person', 'best', 'average'],
     options: ['region'],
@@ -184,9 +182,8 @@ export default [
       { key: 'count', label: 'World records', type: 'number' },
       { key: 'people', label: 'People', type: 'people' },
     ],
-    notes: ['The world records of a day are the best single and the best average of every event up to it, of the events that are no longer held too.',
-      'A record that several results share counts once for each of them.',
-      'A record counts for the country its holder stood for at that competition.'],
+    notes: ['The world records are the best single and best average of every event, retired events included.',
+      'A tied record counts once for each tied result.'],
     run(d, o) {
       const counts = new Int32Array(d.countries.length);
       const holders = new Map();
@@ -216,29 +213,29 @@ export default [
     id: 'most-records-at-a-competition',
     title: 'Most records at a single competition',
     group: 'Records',
-    about: 'The most records that one person, or everybody together, set at one competition.',
+    about: 'Most records set at one competition, by one person or by everyone.',
     sources: { klosko: 'most_records_at_single_competition', cubing: 'records-by-competition' },
     needs: ['person'],
     options: ['region', 'event'],
     event: { all: 'All events', default: 'all' },
     choices: [
-      { key: 'by', label: 'Records of', values: [['person', 'One person'], ['competition', 'Everybody']] },
+      { key: 'by', label: 'Records of', values: [['person', 'One person'], ['competition', 'Everyone']] },
       { ...LEVEL_CHOICE, values: [...LEVEL_CHOICE.values, ['score', 'All, by score']] },
     ],
     columns: (o) => [
       ...(o.by === 'competition' ? [] : [{ key: 'person', label: 'Person', type: 'person' }]),
       { key: 'comp', label: 'Competition', type: 'comp' },
       ...(o.level === 'score' ? [
-        { key: 'count', label: 'Score', type: 'number', title: 'Ten for a world record, five for a continental and one for a national one' },
+        { key: 'count', label: 'Score', type: 'number', title: '10 for a world record, 5 for a continental, 1 for a national' },
         { key: 'world', label: 'World', type: 'number' },
         { key: 'continent', label: 'Continental', type: 'number' },
         { key: 'country', label: 'National', type: 'number' },
       ] : [{ key: 'count', label: 'Records', type: 'number' }]),
     ],
-    notes: ['Counted are the results the WCA marked as a record when they were set, singles and averages alike.',
-      'A world record is a continental and a national record too, so the continental and the national lists count it as well.',
-      'The score is cubing.com’s: ten for a world record, five for a continental and one for a national one, each record counted once as what reaches furthest.',
-      'The region is that of the person, or for everybody together that of where the competition was held.'],
+    notes: ['Counts results the WCA marked as records, singles and averages.',
+      'A world record also counts as a continental and national record.',
+      'The score is cubing.com’s: each record scores once, 10 if world, 5 if continental, 1 if national.',
+      'For everyone’s records, the region is where the competition was held.'],
     run(d, o) {
       const together = o.by === 'competition';
       const set = together ? recordsByCompetition(d) : recordsByVisit(d);
@@ -260,7 +257,7 @@ export default [
     id: 'longest-standing-records',
     title: 'Longest standing records',
     group: 'Records',
-    about: 'The records that stood the longest before they were beaten, those of the past and those that still stand.',
+    about: 'Records that stood the longest, whether beaten or still standing.',
     sources: { klosko: 'longest_standing_records' },
     needs: ['person', 'best', 'average'],
     options: ['region', 'event'],
@@ -275,12 +272,10 @@ export default [
       { key: 'comp', label: 'Competition', type: 'comp' },
       { key: 'until', label: 'Beaten on', type: 'date' },
     ],
-    notes: ['For the world these are the world records; for a continent or a country its own records, and a record that reaches further is one of them when '
-      + 'somebody who stood for the region set it.',
-    'A record stands from the last day of the competition it was set at to the last day of the competition where a better result was a record, '
-      + 'or to the chosen day when it still stands. Records that were equalled stand together until a better one.',
-    'Listed together are the events that are still held. One that is not can be chosen alone: its last records count as standing.',
-    'Kłosko counts from the first day of a competition, so his numbers can differ from these by a few days.'],
+    notes: ['A region’s records include world and continental records set by people representing it.',
+      'A record stands until a better result is set, or until the chosen date. Tied records stand together.',
+      'A retired event can be chosen alone, and its last records count as still standing.',
+      'Jonatan Kłosko’s list counts from a competition’s first day, so its numbers can differ by a few days.'],
     run(d, o) {
       const { end } = d.comps;
       const rows = [];
@@ -310,7 +305,7 @@ export default [
     id: 'longest-streak-of-world-records',
     title: 'Longest streak of world records',
     group: 'Records',
-    about: 'The most records of one kind in an event that one person set in a row, with nobody else setting one in between.',
+    about: 'Most records in a row by one person in one event.',
     sources: { klosko: 'longest_streak_of_world_records' },
     needs: ['person'],
     options: ['region', 'event'],
@@ -324,11 +319,9 @@ export default [
       { key: 'to', label: 'Ended at', type: 'comp' },
       { key: 'years', label: 'Years', type: 'decimal' },
     ],
-    notes: ['A streak is two or more records of the single, or of the average, of one event by the same person in a row.',
-      'It ends at the competition where somebody else set that record. Without one it still runs, and its years are counted to the chosen day.',
-      'For the world these are the world records; for a continent or a country its own records, and a record that reaches further is one of them when '
-        + 'somebody who stood for the region set it.',
-      'The years go from last day to last day of the two competitions.'],
+    notes: ['A streak is 2 or more records in a row by one person, singles and averages counted separately.',
+      'Years run from the first record until someone else sets the record, or until the chosen date.',
+      'A region’s records include world and continental records set by people representing it.'],
     run(d, o) {
       const { end } = d.comps;
       const rows = [];
@@ -355,7 +348,7 @@ export default [
     id: 'potentially-seen-world-records',
     title: 'Potentially seen world records',
     group: 'Records',
-    about: 'Who was at the competitions where the most world records were set, and so could have seen them.',
+    about: 'People who competed where the most world records were set.',
     sources: { klosko: 'potentially_seen_world_records' },
     needs: ['visits', 'rounds'],
     options: ['region'],
@@ -363,8 +356,7 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'World records', type: 'number' },
     ],
-    notes: ['Somebody could have seen a world record when they have a result at the competition where it was set: their own records count too.',
-      'Nothing says whether they were in the room on that day.'],
+    notes: ['Counts world records set at competitions where the person has a result, their own included.'],
     run(d, o) {
       const set = recordsByCompetition(d).world;
       const seen = new Int32Array(d.people);
@@ -380,7 +372,7 @@ export default [
     id: 'world-championship-records',
     title: 'World Championship records',
     group: 'Records',
-    about: 'The best result of every event at all the World Championships: what the Olympic records are for Olympic sports.',
+    about: 'The best result in each event across all World Championships.',
     sources: { klosko: 'world_championship_records' },
     needs: ['person', 'best', 'average'],
     options: ['kind', 'region'],
@@ -393,8 +385,9 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'comp', label: 'Competition', type: 'comp' },
     ],
-    notes: ['Counted are the results of all rounds of the World Championships that were over by the chosen day.',
-      'With a region it is the best result of the people of that region. Results that are equal are all listed.'],
+    notes: ['Every round of every World Championship counts.',
+      'With a region, it is the best result by that region’s people.',
+      'Tied results are all listed.'],
     run(d, o) {
       const worlds = championshipsOf(d);
       const mask = d.inRegion(o.region);

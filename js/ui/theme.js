@@ -26,9 +26,9 @@
       var box = document.getElementById('alert');
       if (!box) return;
       box.textContent = location.protocol === 'file:'
-        ? 'This page cannot run when it is opened straight from disk. Serve the folder with a local web server instead: '
-          + 'run "python -m http.server" inside it and open http://localhost:8000.'
-        : 'The scripts of this page could not be loaded. Check the connection and reload the page.';
+        ? 'This page cannot run when opened straight from disk. '
+          + 'Run "python -m http.server" in the folder and open http://localhost:8000.'
+        : 'Could not load this page. Check the connection and reload.';
       box.hidden = false;
     }, 0);
   });

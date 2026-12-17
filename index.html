@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Only this site's own scripts, styles and data. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
-  <title>Cubing Time Machine – WCA results and statistics for any day in history</title>
-  <meta name="description" content="The official results of the World Cube Association as they stood on any day in history: rankings, records, competitor profiles, psych sheets and every statistic of the cubing world.">
+  <title>Cubing Time Machine – WCA results and statistics on any date</title>
+  <meta name="description" content="WCA rankings, records, competitor profiles, psych sheets and statistics as they were on any date since 1982.">
   <meta property="og:title" content="Cubing Time Machine">
-  <meta property="og:description" content="WCA rankings, records, profiles, psych sheets and statistics as they stood on any day in history.">
+  <meta property="og:description" content="WCA rankings, records, profiles, psych sheets and statistics as they were on any date since 1982.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -46,12 +46,12 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">The official results of the World Cube Association as they stood on any day in history. Choose a day, and every list is shown as it stood then.</p>
+      <p class="tagline">WCA rankings, records and statistics as they were on any date since 1982.</p>
     </div>
   </header>
 
   <main class="wrap front">
-    <noscript><div class="alert">The figures and the lists of the day need JavaScript, and so do the pages of this site. The index below is here without it.</div></noscript>
+    <noscript><div class="alert">This site needs JavaScript. The index below works without it.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <!-- The day: its date, the size of the data and two short lists. js/pages/front.js fills all of it in; the rows
@@ -65,7 +65,7 @@
         <div class="figure"><dt>Days of history</dt><dd class="figure-value" id="figure-days">–</dd><dd class="figure-note" id="figure-days-note"></dd></div>
         <div class="figure"><dt>Competitions</dt><dd class="figure-value" id="figure-competitions">–</dd><dd class="figure-note" id="figure-competitions-note"></dd></div>
         <div class="figure"><dt>Competitors</dt><dd class="figure-value" id="figure-competitors">–</dd><dd class="figure-note">each with a profile</dd></div>
-        <div class="figure"><dt>Results</dt><dd class="figure-value" id="figure-results">–</dd><dd class="figure-note">every official one</dd></div>
+        <div class="figure"><dt>Results</dt><dd class="figure-value" id="figure-results">–</dd><dd class="figure-note">all official</dd></div>
         <div class="figure"><dt>Events</dt><dd class="figure-value" id="figure-events">–</dd><dd class="figure-note" id="figure-events-note"></dd></div>
         <div class="figure"><dt>Statistics</dt><dd class="figure-value"><span data-count="statistics">81</span></dd><dd class="figure-note">and <span data-count="tools">11</span> tools</dd></div>
       </dl>
@@ -114,21 +114,21 @@
     <section class="part" id="index" aria-labelledby="tools" tabindex="-1">
       <div class="part-head">
         <h2 class="part-title" id="tools">Tools</h2>
-        <p class="part-note"><span data-count="tools">11</span> pages with a search, a chart or a map of their own.</p>
+        <p class="part-note">Pages with their own search, chart or map.</p>
       </div>
       <!-- generated:tools -->
       <ul class="stat-list tool-list">
-        <li><a href="rankings.html">Rankings</a> <span class="quiet">The top 100 of any day, with records and more.</span></li>
-        <li><a href="sor.html">Sum of ranks</a> <span class="quiet">The all-round ranking of any day.</span></li>
-        <li><a href="clubs.html">Sub-X clubs</a> <span class="quiet">Who had broken a barrier, and when.</span></li>
-        <li><a href="person.html">Competitors</a> <span class="quiet">Anybody’s profile as it stood on any day.</span></li>
-        <li><a href="versus.html">Head-to-head</a> <span class="quiet">Two competitors through time.</span></li>
-        <li><a href="whatif.html">Your times</a> <span class="quiet">Where your results stood in history.</span></li>
-        <li><a href="psych.html">Psych sheets</a> <span class="quiet">Any competition, the day before it began.</span></li>
-        <li><a href="records.html">Oldest records</a> <span class="quiet">The records that had stood the longest.</span></li>
-        <li><a href="today.html">On this day</a> <span class="quiet">The records that were set on a day of the year.</span></li>
-        <li><a href="countries.html">Country race</a> <span class="quiet">How many of the world’s best each country had.</span></li>
-        <li><a href="map.html">World map</a> <span class="quiet">The countries of any day, on a map.</span></li>
+        <li><a href="rankings.html">Rankings</a> <span class="quiet">The top 100 on any date, with record history.</span></li>
+        <li><a href="sor.html">Sum of ranks</a> <span class="quiet">Ranks in all events, added up.</span></li>
+        <li><a href="clubs.html">Sub-X clubs</a> <span class="quiet">Who broke a barrier such as sub-10, and when.</span></li>
+        <li><a href="person.html">Competitors</a> <span class="quiet">Any competitor’s profile on any date.</span></li>
+        <li><a href="versus.html">Head-to-head</a> <span class="quiet">Two competitors compared over time.</span></li>
+        <li><a href="whatif.html">Your times</a> <span class="quiet">How your results would have ranked in the past.</span></li>
+        <li><a href="psych.html">Psych sheets</a> <span class="quiet">The psych sheet of any past competition.</span></li>
+        <li><a href="records.html">Oldest records</a> <span class="quiet">The longest-standing records.</span></li>
+        <li><a href="today.html">On this day</a> <span class="quiet">Records set on this day in past years.</span></li>
+        <li><a href="countries.html">Country race</a> <span class="quiet">Each country’s share of the world’s top 100.</span></li>
+        <li><a href="map.html">World map</a> <span class="quiet">National records and top-ranked people on a map.</span></li>
       </ul>
       <!-- /generated:tools -->
     </section>
@@ -136,7 +136,7 @@
     <section class="part" aria-labelledby="statistics">
       <div class="part-head">
         <h2 class="part-title" id="statistics">Statistics</h2>
-        <p class="part-note"><span data-count="statistics">81</span> lists in <span data-count="groups">9</span> subjects, each of them for any day. What each one lists is said under <a href="stats.html">All statistics</a>.</p>
+        <p class="part-note"><span data-count="statistics">81</span> lists in <span data-count="groups">9</span> subjects, each for any date. <a href="stats.html">All statistics</a> describes each one.</p>
       </div>
       <!-- generated:statistics -->
       <div class="index-cols">
@@ -271,13 +271,12 @@
     </section>
 
     <section class="about" aria-labelledby="about-title">
-      <h2 id="about-title">How this site works</h2>
+      <h2 id="about-title">About this site</h2>
       <ul>
-        <li><strong>Any day.</strong> Every page has a date. It shows what stood at the end of that day, from the first competition on June 5, 1982 to the newest results.</li>
-        <li><strong>A result counts from the last day of its competition.</strong> The WCA’s data does not say on which day of a competition a solve was done.</li>
-        <li><strong>Worked out in your browser.</strong> The site is plain files: every list is put together in your browser from the results, so its pages need JavaScript.</li>
-        <li><strong>Rebuilt every night</strong> from the results the World Cube Association publishes.</li>
-        <li><strong>Found elsewhere.</strong> Many of the statistics are also published, for today’s results, by <a href="https://statistics.worldcubeassociation.org/" rel="noopener">WCA Statistics</a>, by <a href="https://jonatanklosko.github.io/wca_statistics/" rel="noopener">Jonatan Kłosko’s WCA statistics</a> and by <a href="https://cubing.com/results/statistics" rel="noopener">cubing.com</a>. Each statistic here names where else it is found.</li>
+        <li><strong>Any date.</strong> Pick a date to see the results as of that date, back to June 5, 1982.</li>
+        <li><strong>Updated every night</strong> from the results the World Cube Association publishes.</li>
+        <li><strong>Credit.</strong> The statistics follow lists published by <a href="https://statistics.worldcubeassociation.org/" rel="noopener">WCA Statistics</a>, <a href="https://jonatanklosko.github.io/wca_statistics/" rel="noopener">Jonatan Kłosko</a> and <a href="https://cubing.com/results/statistics" rel="noopener">cubing.com</a>.</li>
+        <li><a href="about.html">About</a> lists everything the site can do and how results are counted.</li>
       </ul>
       <p id="pending" class="data-note" hidden></p>
     </section>

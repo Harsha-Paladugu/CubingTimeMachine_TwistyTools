@@ -1204,18 +1204,18 @@ test('places are written like every other number', () => {
 });
 
 test('what the "Top" field says: its hint, a size that was put right, a longer list that failed', () => {
-  assert.equal(topHint(1000, 100), 'How many places the lists have: a whole number from 1 to 1,000. Empty means 100.');
-  assert.equal(topHint(100, 100), 'How many places the lists have: a whole number from 1 to 100. Empty means 100.');
-  assert.equal(topHint(2500, 100), 'How many places the lists have: a whole number from 1 to 2,500. Empty means 100.');
+  assert.equal(topHint(1000, 100), 'List size: 1 to 1,000. Empty means 100.');
+  assert.equal(topHint(100, 100), 'List size: 1 to 100. Empty means 100.');
+  assert.equal(topHint(2500, 100), 'List size: 1 to 2,500. Empty means 100.');
 
-  assert.equal(topCorrected(1000, 1000, true), 'The lists can have 1 to 1,000 places. Showing the top 1,000.');
-  assert.equal(topCorrected(1000, 1000, false), 'The lists can have 1 to 1,000 places. Still showing the top 1,000.');
-  assert.equal(topCorrected(1000, 1, true), 'The lists can have 1 to 1,000 places. Showing the top 1.');
-  assert.equal(topCorrected(100, 100, false), 'The lists can have 1 to 100 places. Still showing the top 100.');
+  assert.equal(topCorrected(1000, 1000, true), 'List size: 1 to 1,000. Showing the top 1,000.');
+  assert.equal(topCorrected(1000, 1000, false), 'List size: 1 to 1,000. Still showing the top 1,000.');
+  assert.equal(topCorrected(1000, 1, true), 'List size: 1 to 1,000. Showing the top 1.');
+  assert.equal(topCorrected(100, 100, false), 'List size: 1 to 100. Still showing the top 100.');
 
   assert.equal(longerListFailed(250, 'HTTP 503 for data/333/PL.deep.json', 100),
-    'The top 250 could not be loaded (HTTP 503 for data/333/PL.deep.json). The top 100 is shown instead.');
-  assert.equal(longerListFailed(1000, 'Failed to fetch', 100), 'The top 1,000 could not be loaded (Failed to fetch). The top 100 is shown instead.');
+    'Could not load the top 250 (HTTP 503 for data/333/PL.deep.json). Showing the top 100 instead.');
+  assert.equal(longerListFailed(1000, 'Failed to fetch', 100), 'Could not load the top 1,000 (Failed to fetch). Showing the top 100 instead.');
 });
 
 test('what stands under a list that has more rows than places, or fewer', () => {
@@ -1223,9 +1223,9 @@ test('what stands under a list that has more rows than places, or fewer', () => 
   assert.equal(sharedLastPlace(1004, 1000), '1,004 people listed: 1,000th place is shared');
   assert.equal(sharedLastPlace(3, 1), '3 people listed: 1st place is shared');
   assert.equal(sharedLastPlace(24, 22), '24 people listed: 22nd place is shared');
-  assert.equal(shortList(18), '18 people listed: nobody else had a result by this date');
-  assert.equal(shortList(1), '1 person listed: nobody else had a result by this date');
-  assert.equal(shortList(1234), '1,234 people listed: nobody else had a result by this date');
+  assert.equal(shortList(18), '18 people listed: no one else had a result by this date');
+  assert.equal(shortList(1), '1 person listed: no one else had a result by this date');
+  assert.equal(shortList(1234), '1,234 people listed: no one else had a result by this date');
 });
 
 test('the note above a list says how much of it is on screen, and names the button beside it', () => {
@@ -1236,18 +1236,18 @@ test('the note above a list says how much of it is on screen, and names the butt
   assert.deepEqual(note({ total: 120, matched: 120, shown: 120 }), { lead: '', aside: '', tail: '', button: '' });
   // a long list, cut short: the part about the filter is of no use on paper and stands apart
   const cut = note({ total: 1000, matched: 1000, shown: 100, cut: true, long: true });
-  assert.deepEqual(cut, { lead: 'The first 100 of 1,000 people are shown', aside: '; the filter looks through all of them', tail: '.', button: 'Show all 1,000 people' });
-  assert.equal(sentence(cut), 'The first 100 of 1,000 people are shown; the filter looks through all of them.');
+  assert.deepEqual(cut, { lead: 'Showing the first 100 of 1,000 people.', aside: ' The filter searches all of them.', tail: '', button: 'Show all 1,000 people' });
+  assert.equal(sentence(cut), 'Showing the first 100 of 1,000 people. The filter searches all of them.');
   // ... and shown in full: the way back
   assert.deepEqual(note({ total: 1000, matched: 1000, shown: 1000, long: true }),
-    { lead: 'All 1,000 people are shown.', aside: '', tail: '', button: 'Show only the first 100' });
+    { lead: 'Showing all 1,000 people.', aside: '', tail: '', button: 'Show only the first 100' });
   // with a filter: many matches are cut short as well, few are simply counted
   assert.deepEqual(note({ total: 1000, matched: 214, shown: 100, filtered: true, cut: true, long: true }),
-    { lead: '214 of 1,000 people match; the first 100 are shown.', aside: '', tail: '', button: 'Show all 214 matches' });
+    { lead: '214 of 1,000 people match. Showing the first 100.', aside: '', tail: '', button: 'Show all 214 matches' });
   assert.deepEqual(note({ total: 1000, matched: 214, shown: 214, filtered: true, long: true }),
     { lead: 'Showing 214 of 1,000 people.', aside: '', tail: '', button: 'Show only the first 100' });
   assert.deepEqual(note({ total: 1000, matched: 37, shown: 37, filtered: true }), { lead: 'Showing 37 of 1,000 people.', aside: '', tail: '', button: '' });
-  assert.deepEqual(note({ total: 1234, matched: 1100, shown: 100, filtered: true, cut: true, long: true }).lead, '1,100 of 1,234 people match; the first 100 are shown.');
+  assert.deepEqual(note({ total: 1234, matched: 1100, shown: 100, filtered: true, cut: true, long: true }).lead, '1,100 of 1,234 people match. Showing the first 100.');
   // nothing matches: the list says so itself, the note stays silent
   assert.deepEqual(note({ total: 1000, matched: 0, shown: 0, filtered: true }), { lead: '', aside: '', tail: '', button: '' });
   // the views that are never cut short only ever count what the filter left

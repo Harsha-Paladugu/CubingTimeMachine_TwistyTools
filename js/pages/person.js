@@ -91,7 +91,7 @@ let eventsById = new Map();
 let longest = 0;              // the longest list the rankings page can show
 
 const dayNow = () => (state.day === null ? meta.lastDay : Math.min(meta.lastDay, Math.max(meta.firstDay, state.day)));
-const reasonOf = (error) => (error && error.status ? `HTTP ${error.status}` : 'no answer from the server');
+const reasonOf = (error) => (error && error.status ? `HTTP ${error.status}` : 'network error');
 const countryOf = (id) => (meta.countries && Object.hasOwn(meta.countries, id) ? meta.countries[id] : [id, '', '']);
 
 // ───────────────────────── files ─────────────────────────
@@ -168,7 +168,7 @@ async function search() {
   const lead = words.find((word) => word.length >= 2);
   Object.assign(finder, { rows: [], shown: MATCHES, mark: 0 });
   if (!meta || (!prefix && !lead)) {
-    finder.note = text === '' ? '' : 'Type at least two letters of a name, or a WCA ID from its year on.';
+    finder.note = text === '' ? '' : 'Type at least 2 Latin letters of a name, or the start of a WCA ID.';
     drawFinder();
     return;
   }
@@ -186,16 +186,16 @@ async function search() {
   } catch (error) {
     if (token !== finder.token) return;
     if (error.status !== 404) {         // a file that does not exist means that nobody is called that
-      finder.note = `The names could not be loaded (${reasonOf(error)}). Type again to try once more.`;
+      finder.note = `Could not load the names (${reasonOf(error)}). Type again to retry.`;
       drawFinder();
       return;
     }
   }
   if (token !== finder.token) return;
   finder.rows = rows;
-  if (rows.length === 0) finder.note = `Nobody found for “${text}”.`;
+  if (rows.length === 0) finder.note = `No one found for “${text}”.`;
   else if (rows.length === 1) finder.note = '1 competitor found.';
-  else finder.note = `${number(rows.length)} competitors found${rows.length > MATCHES ? ', those with the most competitions first' : ''}.`;
+  else finder.note = `${number(rows.length)} competitors found${rows.length > MATCHES && !prefix ? ', most competitions first' : ''}.`;
   drawFinder();
 }
 
@@ -289,8 +289,8 @@ function draw(token) {
   dom.asOf.hidden = true;
   // The ways from here to the statistics that start from one person.
   dom.links.hidden = false;
-  dom.links.innerHTML = `<a href="versus.html?a=${encodeURIComponent(person.id)}">Compare with somebody</a> · `
-    + `<a href="whatif.html?id=${encodeURIComponent(person.id)}">Where these bests stood in history</a>`;
+  dom.links.innerHTML = `<a href="versus.html?a=${encodeURIComponent(person.id)}">Compare with someone</a> · `
+    + `<a href="whatif.html?id=${encodeURIComponent(person.id)}">Current bests in past rankings</a>`;
   dom.panelTitle.textContent = day === meta.lastDay ? 'Current Personal Records' : `Personal Records on ${formatLong(day)}`;
   document.title = `${name} on ${formatMedium(day)} – profile · Cubing Time Machine`;
   dom.date.value = dayToISO(day);
@@ -301,7 +301,7 @@ function draw(token) {
   dom.key.hidden = rows.length === 0;
   if (rows.length === 0) {
     dom.empty.innerHTML = `<p class="empty-title">${esc(name)} had not competed yet on ${esc(formatLong(day))}</p>`
-      + `<p><button type="button" class="btn" data-day="first">Go to ${esc(formatMedium(first))}, the day of the first results</button></p>`;
+      + `<p><button type="button" class="btn" data-day="first">Go to the first results (${esc(formatMedium(first))})</button></p>`;
     dom.status.textContent = `${name} had not competed yet on ${formatLong(day)}.`;
     dom.career.hidden = true;
     dom.honours.hidden = true;
@@ -312,9 +312,9 @@ function draw(token) {
 
   const rankHead = (label, words) => `<th scope="col" class="col-num col-wr"><abbr title="${words}">${label}</abbr></th>`;
   dom.head.innerHTML = '<tr><th scope="col" class="col-name">Event</th>'
-    + rankHead('NR', 'Rank in the country') + rankHead('CR', 'Rank in the continent') + rankHead('WR', 'Rank in the world')
+    + rankHead('NR', 'National rank') + rankHead('CR', 'Continental rank') + rankHead('WR', 'World rank')
     + '<th scope="col" class="col-num col-result">Single</th><th scope="col" class="col-num col-result">Average</th>'
-    + rankHead('WR', 'Rank in the world') + rankHead('CR', 'Rank in the continent') + rankHead('NR', 'Rank in the country')
+    + rankHead('WR', 'World rank') + rankHead('CR', 'Continental rank') + rankHead('NR', 'National rank')
     + '</tr>';
   const jobs = [];
   const rankCell = (event, kind, level, best) => `<td class="col-num col-wr"${best ? ` data-cell="${event} ${kind} ${level}"` : ''}></td>`;
@@ -334,9 +334,9 @@ function draw(token) {
       + '</tr>';
   }).join('');
   cells = new Map(Array.from(dom.body.querySelectorAll('[data-cell]'), (cell) => [cell.dataset.cell, cell]));
-  dom.key.innerHTML = '<span class="key-item">Under a result: the day it counts from, the last day of its competition</span>'
-    + (jobs.length ? '<span class="key-item">NR, CR, WR: its place in the country, the continent and the world at the end of the day; each one links to that ranking</span>' : '')
-    + '<span class="key-item key-links">The name links to the profile on the WCA website and opens in a new tab</span>';
+  dom.key.innerHTML = '<span class="key-item">Under a result: the last day of its competition</span>'
+    + (jobs.length ? '<span class="key-item">NR, CR, WR: rank in the country, continent and world, with links to those rankings</span>' : '')
+    + '<span class="key-item key-links">The name opens the WCA profile in a new tab</span>';
   dom.status.textContent = `${name} on ${formatLong(day)}: personal bests in ${plural(rows.length, 'event')}.`;
 
   dom.results.setAttribute('aria-busy', String(jobs.length > 0));
@@ -357,8 +357,8 @@ let regionsShown = ['world', '', ''];     // the regions of the person on the da
 function showHonours(person, day, token, regions) {
   regionsShown = regions;
   dom.honours.hidden = false;
-  dom.honoursBody.innerHTML = '<p class="notice">Loading the records…</p>';
-  recordsHtml(extras(), person, day, regions).catch(() => '<p class="notice">The records could not be loaded.</p>').then((html) => {
+  dom.honoursBody.innerHTML = '<p class="notice">Loading…</p>';
+  recordsHtml(extras(), person, day, regions).catch(() => '<p class="notice">Could not load the records.</p>').then((html) => {
     if (token === renderToken) dom.honoursBody.innerHTML = html;
   });
   // The sum of ranks is only worked out when it is asked for: it takes the personal bests of every event.
@@ -378,7 +378,7 @@ async function workOutSumOfRanks() {
     if (token === renderToken) dom.allroundBody.innerHTML = html;
   } catch (error) {
     if (token === renderToken) {
-      dom.allroundNote.textContent = `The sum of ranks could not be worked out (${reasonOf(error)}).`;
+      dom.allroundNote.textContent = `Could not load the sum of ranks (${reasonOf(error)}).`;
       dom.allroundGo.hidden = false;
     }
   }
@@ -408,14 +408,14 @@ async function showCareer(person) {
     dom.careerNote.textContent = event ? `No ${kind} in ${event.name}.` : '';
     return;
   }
-  dom.careerNote.textContent = 'Working out the ranks…';
+  dom.careerNote.textContent = 'Loading…';
   let file = null;
   try {
     file = await getEveryone(event.id, kind);
   } catch { /* said below */ }
   if (key !== careerKey) return;
   if (!file) {
-    dom.careerNote.textContent = 'The ranks could not be loaded.';
+    dom.careerNote.textContent = 'Could not load the ranks.';
     careerKey = '';
     return;
   }
@@ -439,9 +439,9 @@ async function showCareer(person) {
     before = rankOn(until);
   }
   drawChart(dom.careerPlot, { series: [{ name: 'World rank', points }], yLog: true, yFlip: true, yWhole: true, yFormat: number,
-    label: `World rank of ${splitName(person.name)[0]} in ${event.name} through time` });
-  dom.careerNote.textContent = `The world rank of the ${event.name} ${kind}, from the first result to ${formatMedium(meta.lastDay)}. `
-    + 'The first place is at the top; every step up is a new personal best.' + (jumps.length ? ' The biggest jumps:' : '');
+    label: `World rank of ${splitName(person.name)[0]} in ${event.name} over time` });
+  dom.careerNote.textContent = `${event.name} ${kind}, from the first result to ${formatMedium(meta.lastDay)}. `
+    + 'Each step up is a new personal best.' + (jumps.length ? ' Biggest jumps:' : '');
   dom.careerJumps.innerHTML = jumps.sort((x, y) => (y.from - y.to) - (x.from - x.to)).slice(0, 5).map((jump) => `<li>${esc(formatMedium(jump.day))}: `
     + `from ${number(jump.from)} to <strong>${number(jump.to)}</strong> with ${esc(formatResult(jump.value, event.format, kind))}</li>`).join('');
   dom.careerBarriers.innerHTML = barriersHtml(extras(), file, person, event, kind);
@@ -475,7 +475,7 @@ async function showPast(person, token) {
     drawPast();
     return;
   }
-  dom.pastNote.textContent = 'Loading the competitions…';
+  dom.pastNote.textContent = 'Loading…';
   dom.pastEvent.innerHTML = '<option value="">All events</option>';
   dom.pastLead.innerHTML = '';
   dom.pastBody.innerHTML = '';
@@ -489,8 +489,8 @@ async function showPast(person, token) {
   } catch { /* said below */ }
   if (token !== renderToken) return;
   if (!visits) {
-    dom.pastNote.textContent = stale ? 'The data was updated a moment ago. Reload the page to see the competitions.'
-      : 'The competitions could not be loaded.';
+    dom.pastNote.textContent = stale ? 'The data was updated. Reload the page to see the competitions.'
+      : 'Could not load the competitions.';
     return;
   }
   past.visits = visits;
@@ -537,11 +537,11 @@ async function render() {
   if (failure) {
     dom.title.textContent = state.id;
     dom.asOf.textContent = '';
-    showAlert(dom.sheetAlert, `This profile could not be loaded (${reasonOf(failure)}).`, render);
+    showAlert(dom.sheetAlert, `Could not load this profile (${reasonOf(failure)}).`, render);
     return;
   }
   dom.title.textContent = 'Competitor not found';
-  dom.asOf.textContent = `This data has nobody with the WCA ID “${state.id}”. Look them up by name in the field above.`;
+  dom.asOf.textContent = `No one has the WCA ID “${state.id}”. Search by name above.`;
   document.title = 'Competitor not found · Cubing Time Machine';
   dom.status.textContent = 'Competitor not found.';
 }
@@ -656,8 +656,8 @@ async function boot() {
   dom.date.min = dayToISO(meta.firstDay);
   dom.date.max = dayToISO(meta.lastDay);
   const built = exportDayOf(meta);
-  dom.dataNote.textContent = `${built === null ? 'Built from the WCA results export' : `Built from the WCA results export of ${formatMedium(built)}`}: `
-    + `the profiles of ${number(meta.persons.count)} competitors.`;
+  dom.dataNote.textContent = `${built === null ? 'From the WCA results export' : `From the WCA results export of ${formatMedium(built)}`}: `
+    + `${number(meta.persons.count)} competitors.`;
 
   render();
   writeAddress();             // what the address carried besides is gone from here on

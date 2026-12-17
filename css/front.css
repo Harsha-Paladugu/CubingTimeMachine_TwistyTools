@@ -1,5 +1,5 @@
-/* Cubing Time Machine – the front page (index.html): what it adds to css/styles.css and css/stats.css.
-   Colours by role only. Rules and type, no boxes: the page is a sheet like every other. */
+/* Cubing Time Machine – the front page (index.html) and the page about the site (about.html): what they add to
+   css/styles.css and css/stats.css. Colours by role only. Rules and type, no boxes: a sheet like every other. */
 
 /* A part of the page: a heavy rule, its heading and, beside the heading, one line that says what the part holds. */
 .part {
@@ -158,4 +158,93 @@
   .part-title {
     font-size: 21px;
   }
+}
+
+/* ───────────── the page about the site ───────────── */
+
+/* The first part stands right under the masthead. */
+.part-top {
+  margin-top: 4px;
+}
+
+/* The guide: the name of a page on the left, what it does on the right, a hairline between two of them. */
+.guide {
+  margin: 0;
+}
+
+.guide-row {
+  padding: 9px 0 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.guide-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.guide dt {
+  font-weight: 600;
+}
+
+.guide dd {
+  margin: 2px 0 0;
+}
+
+.guide dd p,
+.guide dd ul {
+  max-width: 82ch;
+}
+
+/* What a page can do besides: a short list under its line. */
+.guide dd ul {
+  margin: 5px 0 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+
+.guide dd li {
+  margin-top: 2px;
+}
+
+.guide dd strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The subjects of the statistics stand in a line, as they do above the list of all statistics. */
+.guide dd .jump {
+  margin-top: 6px;
+  padding-left: 0;
+  color: inherit;
+}
+
+.guide dd .jump li {
+  margin-top: 0;
+}
+
+@media (min-width: 761px) {
+  .guide-row {
+    display: grid;
+    grid-template-columns: 10.5em minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .guide dd {
+    margin: 0;
+  }
+}
+
+.guide-list {
+  max-width: 88ch;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.guide-list li + li {
+  margin-top: 5px;
+}
+
+.guide-list [hidden] {
+  display: none;
 }

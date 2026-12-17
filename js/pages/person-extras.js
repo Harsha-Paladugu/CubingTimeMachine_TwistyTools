@@ -57,17 +57,17 @@ export async function recordsHtml(ctx, person, day, regions) {
       if (key) held.push({ event: events[at], kind, key, record: standing.get(key) });
     }
   });
-  if (set.WR + set.CR + set.NR === 0 && held.length === 0) return '<p class="notice">No records by this day.</p>';
+  if (set.WR + set.CR + set.NR === 0 && held.length === 0) return '<p class="notice">No records by this date.</p>';
   reigns.sort((x, y) => y.days - x.days);
-  let html = `<p>Set by then, as the WCA marked them: <strong>${plural(set.WR, 'world record')}</strong>, `
+  let html = `<p>Set by this date: <strong>${plural(set.WR, 'world record')}</strong>, `
     + `<strong>${plural(set.CR, 'continental record')}</strong> and <strong>${plural(set.NR, 'national record')}</strong>.</p>`;
   if (reigns.length) {
     html += `<p>World record holder for <strong>${number(reigns.reduce((sum, item) => sum + item.days, 0))} days</strong> in all: `
       + `${reigns.map((item) => `${esc(item.event.name)} ${item.kind} ${number(item.days)}`).join(' · ')}.</p>`;
   }
-  if (held.length === 0) return `${html}<p class="notice">No record held on this day.</p>`;
+  if (held.length === 0) return `${html}<p class="notice">No record held on this date.</p>`;
   held.sort((x, y) => regions.indexOf(x.key) - regions.indexOf(y.key) || x.record.since - y.record.since);
-  return `${html}<div class="table-wrap"><table class="data-table sheet-table stat-table"><thead><tr><th scope="col" class="col-name">Record held on this day</th>`
+  return `${html}<div class="table-wrap"><table class="data-table sheet-table stat-table"><thead><tr><th scope="col" class="col-name">Record held on this date</th>`
     + '<th scope="col">Of</th><th scope="col" class="col-num">Result</th><th scope="col">Since</th><th scope="col" class="col-num">Stood for</th></tr></thead><tbody>'
     + held.map((item) => `<tr><td class="col-name">${esc(item.event.name)} <span class="quiet">${item.kind}</span></td><td>${esc(regionLabel(meta, item.key))}</td>`
       + `<td class="col-num"><strong>${esc(formatResult(item.record.value, item.event.format, item.kind))}</strong></td>`
@@ -90,7 +90,7 @@ export function barriersHtml(ctx, file, person, event, kind) {
     // Everybody who was under it before that day came first.
     const place = countThrough(crossingDays(file.everyone, file.members.get('world'), barrier), day - 1) + 1;
     return `<li>Under <strong>${esc(formatResult(barrier, event.format, kind))}</strong> on ${esc(formatMedium(day))} `
-      + `<span class="quiet">· the ${nth(place)} person in the world</span></li>`;
+      + `<span class="quiet">· ${nth(place)} person in the world to do so</span></li>`;
   }).join('');
 }
 
@@ -103,7 +103,7 @@ export function barriersHtml(ctx, file, person, event, kind) {
  */
 export async function sumOfRanksHtml(ctx, person, day, regions, progress) {
   const { meta } = ctx;
-  progress('Loading the list of people…');
+  progress('Loading…');
   const ids = await ctx.load(`data/persons/ids.json?v=${ctx.version}`, (raw) => raw.ids);
   const personCount = ids.length / 10;
   const whom = numberOf(ids, person.id);
@@ -113,14 +113,14 @@ export async function sumOfRanksHtml(ctx, person, day, regions, progress) {
     const events = activeEvents(meta, kind, day);
     const files = [];
     for (let at = 0; at < events.length; at++) {
-      progress(`Loading the ${kind}s: ${at + 1} of ${events.length} events…`);
+      progress(`Loading ${kind}s: ${at + 1} of ${events.length} events…`);
       const [file, owners] = await Promise.all([ctx.getEveryone(events[at].id, kind),
         ctx.load(`data/${events[at].id}/owners.${kind}.json?v=${ctx.version}`, (raw) => Int32Array.from(raw.owners))]);
       files.push({ file, owners });
     }
     let cells = '';
     for (const region of wanted) {
-      progress(`Adding up the ${kind}s of ${regionLabel(meta, region)}…`);
+      progress(`Adding up ${kind}s: ${regionLabel(meta, region)}…`);
       await new Promise((resolve) => { setTimeout(resolve, 10); });       // let the page say so first
       const bests = files.map(({ file, owners }) => {
         if (!file.members.has(region)) file.members.set(region, membersOf(file.everyone, meta, region));
@@ -128,7 +128,7 @@ export async function sumOfRanksHtml(ctx, person, day, regions, progress) {
       });
       const { mine, total } = sumOfRanks(bests, personCount, 0, whom);
       cells += mine ? `<td class="col-num"><strong>${nth(mine.place)}</strong> <span class="quiet">of ${number(total)} · sum ${number(mine.sum)}</span></td>`
-        : '<td class="col-num quiet">no result yet</td>';
+        : '<td class="col-num quiet">no result</td>';
     }
     rows += `<tr><td class="col-name">${kind === 'single' ? 'Singles' : 'Averages'} <span class="quiet">${plural(events.length, 'event')}</span></td>${cells}</tr>`;
   }
@@ -150,7 +150,7 @@ function recordTag(marker) {
 /** One result of a round: bold where it was a personal best, with the record it was. DNF and DNS are spelled out. */
 function resultCell(value, format, kind, best, record) {
   const text = esc(formatResult(value, format, kind));
-  return `<td class="col-num">${best ? `<strong title="A personal best at the time">${text}</strong>` : text}${recordTag(record)}</td>`;
+  return `<td class="col-num">${best ? `<strong title="Personal best at the time">${text}</strong>` : text}${recordTag(record)}</td>`;
 }
 
 /** One competition: a line that names it, then its rounds - of one event, or of all of them. */
@@ -197,17 +197,17 @@ export function pastParts(ctx, visits, day, view) {
 
   let lead = `<strong>${plural(mine.length, 'competition')}</strong>${event ? ` with ${esc(eventsById.get(event).name)}` : ''} by ${esc(formatMedium(day))}.`;
   if (first + second + third > 0) {
-    lead += ` On the podium of a final <strong>${plural(first + second + third, 'time')}</strong>: `
-      + `${number(first)} first, ${number(second)} second and ${number(third)} third places.`;
+    lead += ` <strong>${plural(first + second + third, 'podium')}</strong> in finals: `
+      + `${number(first)} first, ${number(second)} second and ${number(third)} third.`;
   }
-  if (shown.length < mine.length) lead += ` The newest ${number(shown.length)} are listed.`;
+  if (shown.length < mine.length) lead += ` Showing the newest ${number(shown.length)}.`;
 
   const body = shown.length === 0 ? '' : '<div class="table-wrap"><table class="data-table sheet-table stat-table past-table">'
     + '<thead><tr><th scope="col" class="col-name">Event</th><th scope="col">Round</th><th scope="col" class="col-num">Place</th>'
     + '<th scope="col" class="col-num">Single</th><th scope="col" class="col-num">Average</th></tr></thead>'
     + shown.map((visit) => visitHtml(ctx, visit, event)).join('') + '</table></div>'
-    + '<p class="key"><span class="key-item"><strong>Bold</strong>: a personal best at the time</span>'
-    + '<span class="key-item">WR, NR and the like: a record at the time</span>'
-    + '<span class="key-item">The name of a competition leads to its psych sheet</span></p>';
+    + '<p class="key"><span class="key-item"><strong>Bold</strong>: personal best at the time</span>'
+    + '<span class="key-item">WR, NR and other tags: record at the time</span>'
+    + '<span class="key-item">Competition names link to their psych sheets</span></p>';
   return { events, lead: `<p>${lead}</p>`, body, total: mine.length, left: mine.length - shown.length };
 }

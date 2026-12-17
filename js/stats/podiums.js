@@ -86,7 +86,7 @@ const nearMiss = ({ notes, reached, ...own }) => ({
     { key: 'person', label: 'Person', type: 'person' },
     { key: 'value', label: 'Result', type: 'result' },
   ],
-  notes: [...notes, 'Listed is the best average (or single) somebody has, wherever it was set. Multi-blind has no averages and goes by the single.'],
+  notes: [...notes, 'The result is the personal best, always the single for Multi-Blind.'],
   run(d, o) {
     const t = d.table(o.event);
     const kind = t.info.format === 'multi' ? 'single' : o.kind;
@@ -112,8 +112,7 @@ export default [
       { key: 'count', label: 'Podiums', type: 'number' },
       { key: 'comp', label: 'Competition', type: 'comp' },
     ],
-    notes: ['A podium is one of the first three places of a final, with a successful result. All events count, also those no longer held.',
-      'Among equals the earlier competition comes first.', DUAL_ROUNDS],
+    notes: ['A podium is a top 3 place in a final, with a successful result.', DUAL_ROUNDS],
     run(d, o) {
       const counts = new Int32Array(d.visits.rows);
       for (const t of d.tables) {
@@ -138,7 +137,7 @@ export default [
     id: 'most-podiums-together',
     title: 'Most podiums together',
     group: 'Podiums and near misses',
-    about: 'The two or three people who stood on the same podium most often.',
+    about: 'Pairs or triples who stood on the same podium most often.',
     sources: { klosko: 'most_podiums_together' },
     needs: ['person'],
     options: ['region', 'event'],
@@ -148,9 +147,9 @@ export default [
       { key: 'people', label: 'People', type: 'people' },
       { key: 'count', label: 'Podiums', type: 'number' },
     ],
-    notes: ['A podium is the first three places of a final, with a successful result; it counts for every two (or three) of the people on it.',
-      'Where places are shared a podium can have more than three people.',
-      'With a region, all of the people belong to it.', DUAL_ROUNDS],
+    notes: ['A podium is the top 3 of a final, with successful results.',
+      'Ties can put more than 3 people on a podium.',
+      'With a region, only its people are counted.', DUAL_ROUNDS],
     run(d, o) {
       const mask = d.inRegion(o.region);
       const { size } = o;
@@ -206,7 +205,7 @@ export default [
     id: 'longest-streak-of-podiums',
     title: 'Longest streak of podiums',
     group: 'Podiums and near misses',
-    about: 'The most competitions in a row at which somebody stood on the podium of an event.',
+    about: 'Most podiums in a row by one person in one event.',
     sources: { klosko: 'longest_streak_of_podiums' },
     needs: ['person'],
     options: ['region', 'event'],
@@ -216,13 +215,11 @@ export default [
       { key: 'event', label: 'Event', type: 'event' },
       { key: 'count', label: 'Podiums', type: 'number' },
       { key: 'start', label: 'Started at', type: 'comp' },
-      { key: 'end', label: 'Ended at', type: 'comp', title: 'The competition that ended the streak; empty while it goes on' },
+      { key: 'end', label: 'Ended at', type: 'comp', title: 'The competition that ended the streak, if any' },
     ],
-    notes: ['Counted are the competitions at which somebody took part in the event, in the order of their last days; those they were not at, '
-      + 'or did not enter the event at, are passed over.',
-      'A podium is one of the first three places of the final, with a successful result. A competition without it ends the streak, '
-      + 'also when the final was not reached.',
-      'Every streak is listed, so somebody can be there more than once for an event.', DUAL_ROUNDS],
+    notes: ['A podium is a top 3 place in the final, with a successful result.',
+      'Competing in the event without a podium ends a streak, but skipping it does not.',
+      'Every streak is listed, so a person can appear more than once.', DUAL_ROUNDS],
     run(d, o) {
       const mask = d.inRegion(o.region);
       const found = { person: [], count: [], start: [], end: [], event: [] };
@@ -250,7 +247,7 @@ export default [
     id: 'most-competitions-before-winning',
     title: 'Most competitions before winning',
     group: 'Podiums and near misses',
-    about: 'Who took part in an event at the most competitions before winning it for the first time.',
+    about: 'Most competitions in an event before a first win.',
     sources: { klosko: 'most_competitions_before_winning' },
     needs: ['person'],
     options: ['event', 'region'],
@@ -260,10 +257,9 @@ export default [
       { key: 'count', label: 'Competitions', type: 'number' },
       { key: 'comp', label: 'First win', type: 'comp' },
     ],
-    notes: ['Counted are the competitions at which somebody took part in the event before the one they first won it at.',
-      'A win is the first place of a final, with a successful result. Those who have not won the event are not listed.',
-      'The competitions go by their last days. Jonatan Kłosko’s list goes by their first days, which can make a difference of one '
-      + 'where competitions overlap.', DUAL_ROUNDS],
+    notes: ['A win is first place in a final, with a successful result.',
+      'People who have not won the event are not listed.',
+      'Jonatan Kłosko’s list orders competitions by first day, not last, so overlapping ones can change a count by 1.', DUAL_ROUNDS],
     run(d, o) {
       const t = d.table(o.event);
       const { person, pos, ok, final } = t;
@@ -290,7 +286,7 @@ export default [
     id: 'weeks-with-a-win',
     title: 'Weeks with a win',
     group: 'Podiums and near misses',
-    about: 'In how many weeks somebody had the fastest result of the week in an event.',
+    about: 'Most weeks with the week’s best result in an event.',
     sources: { klosko: 'winned_week_count' },
     needs: ['person', 'best', 'average'],
     options: ['event', 'kind', 'region'],
@@ -300,10 +296,10 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Weeks', type: 'number' },
     ],
-    notes: ['A week goes from Monday to Sunday; a result belongs to the week of the last day of its competition.',
-      'Everybody who shares the fastest result of a week has that week.',
-      'With a region it is the fastest result among the people of the region.',
-      'Jonatan Kłosko’s list goes by the first day of a competition, so some of its numbers are a week or two off these.'],
+    notes: ['A week runs Monday to Sunday, and a competition belongs to the week of its last day.',
+      'Everyone tied for a week’s best result gets that week.',
+      'With a region, only its people’s results are compared.',
+      'Jonatan Kłosko’s list uses the first day, so some numbers are a week or two off.'],
     run(d, o) {
       const t = d.table(o.event);
       const values = o.kind === 'average' ? t.average : t.best;
@@ -332,15 +328,15 @@ export default [
     id: 'world-championship-podiums-by-country',
     title: 'World Championship podiums by country',
     group: 'Podiums and near misses',
-    about: 'The medals of the World Championships, by the country they were won for.',
+    about: 'World Championship medals by country.',
     sources: { klosko: 'world_championship_podiums_by_country' },
     needs: ['visits', 'person'],
     options: ['region', 'event'],
     event: { all: 'All events', default: 'all' },
     columns: [{ key: 'country', label: 'Country', type: 'country' }, ...MEDALS],
-    notes: ['A medal is one of the first three places of a final of a World Championship, with a successful result.',
-      'It counts for the country its winner stood for at that championship.',
-      'The list goes by gold medals, then by silver and by bronze ones.'],
+    notes: ['A medal is a top 3 place in a World Championship final, with a successful result.',
+      'Medals count for the country represented at that championship.',
+      'Sorted by gold, then silver, then bronze.'],
     run(d, o) {
       const medals = [null, new Int32Array(d.countries.length), new Int32Array(d.countries.length), new Int32Array(d.countries.length)];
       const { country } = d.visits;
@@ -360,14 +356,14 @@ export default [
     id: 'world-championship-podiums-by-person',
     title: 'World Championship podiums by person',
     group: 'Podiums and near misses',
-    about: 'Who has won the most medals at World Championships.',
+    about: 'World Championship medals by person.',
     sources: { klosko: 'world_championship_podiums_by_person' },
     needs: ['person'],
     options: ['region', 'event'],
     event: { all: 'All events', default: 'all' },
     columns: [{ key: 'person', label: 'Person', type: 'person' }, ...MEDALS],
-    notes: ['A medal is one of the first three places of a final of a World Championship, with a successful result.',
-      'The list goes by gold medals, then by silver and by bronze ones.'],
+    notes: ['A medal is a top 3 place in a World Championship final, with a successful result.',
+      'Sorted by gold, then silver, then bronze.'],
     run(d, o) {
       const medals = [null, new Int32Array(d.people), new Int32Array(d.people), new Int32Array(d.people)];
       eachWorldMedal(d, (t, i, place) => { medals[place][t.person[i]]++; });
@@ -386,26 +382,25 @@ export default [
     title: 'Uncrowned kings',
     about: 'The best people who have never won the event.',
     sources: { cubing: 'uncrowned-kings?eventId=333' },
-    notes: ['Left out is everybody who has won the event at a competition: the first place of a final, with a successful result.', DUAL_ROUNDS],
+    notes: ['A win is first place in a final, with a successful result.', DUAL_ROUNDS],
     reached: (d, t, _o, mark) => markPlaced(d, t, 1, mark),
   }),
   nearMiss({
     id: 'podium-missers',
     title: 'Podium missers',
-    about: 'The best people who have never stood on the podium of the event.',
+    about: 'The best people who have never reached the podium in the event.',
     sources: { cubing: 'podium-missers?eventId=333' },
-    notes: ['Left out is everybody who has been on the podium of the event: one of the first three places of a final, with a successful result.',
-      DUAL_ROUNDS],
+    notes: ['A podium is a top 3 place in a final, with a successful result.', DUAL_ROUNDS],
     reached: (d, t, _o, mark) => markPlaced(d, t, 3, mark),
   }),
   nearMiss({
     id: 'record-missers',
     title: 'Record missers',
-    about: 'The best people who have never held a record of the region in the event.',
+    about: 'The best people who have never held the region’s record in the event.',
     sources: { cubing: 'record-missers?eventId=333' },
-    notes: ['Left out is everybody who has set a record in the event, single or average, that the WCA marked: for a country a national record or '
-      + 'better, for a continent a continental record or better, for the world a world record.',
-      'A record counts whichever country or continent it was set for.'],
+    notes: ['Single and average records both count.',
+      'For a country any record counts, for a continent continental and world records, for the world only world records.',
+      'Records set for another country or continent count too.'],
     reached(d, t, o, mark) {
       const least = recordOf(d, o.region);
       eachRecord(d, t, (row, _kind, level) => { if (level >= least) mark(t.person[row]); });

@@ -230,9 +230,8 @@ export function eachFinal(d, t, each) {
 export const medalled = (t, i) => t.pos[i] >= 1 && t.pos[i] <= 3 && (t.ok[i] & 1) === 1;
 
 /** What the notes of a statistic about medals or finals say about dual rounds. */
-export const DUAL_ROUNDS = 'Where the two rounds of an event were dual rounds - ranked together, by the better result of everybody - the'
-  + ' places and medals are those of that ranking, as the WCA counts them. The WCA’s results do not say which rounds were dual ones: they'
-  + ' are recognised by who took part in them, which misses about one in fifty.';
+export const DUAL_ROUNDS = 'Dual rounds are 2 rounds ranked together by each person’s better result, and places and medals follow that ranking.'
+  + ' About 1 in 50 dual rounds is not detected.';
 
 /** The events that are still held, of those a view has. */
 export const currentEvents = (d) => d.events.filter((event) => !event.retired);

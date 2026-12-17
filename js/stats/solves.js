@@ -71,9 +71,9 @@ function allEvents(d, o, averages) {
 }
 
 const ALL_EVENTS_NOTES = [
-  'Counted are the events that are still held today, and of those the ones somebody had such a result in by the day: before an event was first held, nobody needed it.',
-  'The days run from the last day of the first competition to the last day of the competition where the last missing result came.',
-  'Jonatan Kłosko’s lists go from first day to first day, and cubing.com does too and counts both days; so their numbers are a day or two off ours.',
+  'Events that are now retired are not needed, nor are events without results by the chosen date.',
+  'Days run from the first competition to the last missing result, last day to last day.',
+  'Jonatan Kłosko’s lists and cubing.com go from first day to first day, so their numbers are a day or two off.',
 ];
 
 export default [
@@ -91,7 +91,7 @@ export default [
       { key: 'count', label: 'Solved', type: 'number' },
       { key: 'attempts', label: 'Attempts', type: 'number' },
     ],
-    notes: ['An attempt is solved when it has a result; the attempts are the solved ones and the DNFs.'],
+    notes: ['Attempts are solves plus DNFs.'],
     run(d, o) {
       const solved = new Int32Array(d.people);
       const tried = new Int32Array(d.people);
@@ -111,7 +111,7 @@ export default [
     id: 'most-solves-by-a-person-at-a-competition',
     title: 'Most solves by one person at a competition',
     group: GROUP,
-    about: 'Who completed the most solves at a single competition.',
+    about: 'Who completed the most solves at one competition.',
     sources: { cubing: 'most-solves-person-competition' },
     needs: ['visits', 'person'],
     options: ['region', 'event'],
@@ -122,9 +122,9 @@ export default [
       { key: 'attempts', label: 'Attempts', type: 'number' },
       { key: 'comp', label: 'Competition', type: 'comp' },
     ],
-    notes: ['An attempt is solved when it has a result; the attempts are the solved ones and the DNFs.',
-      'Everybody is listed once, with the competition they solved the most at: the earliest of several.',
-      'The region is the one of the person, wherever the competition was.'],
+    notes: ['Attempts are solves plus DNFs.',
+      'Each person is listed once, with their best competition.',
+      'The region is that of the person, not the competition.'],
     run(d, o) {
       const { solved, tried } = solvesByVisit(d);
       const { person, comp, rows } = d.visits;
@@ -143,7 +143,7 @@ export default [
     id: 'most-solves-in-a-year',
     title: 'Most solves in a year',
     group: GROUP,
-    about: 'Who completed the most solves in the competitions of one year.',
+    about: 'Who completed the most solves in one year.',
     sources: { cubing: 'most-solves-year?year=2026' },
     needs: ['person'],
     options: ['region', 'event'],
@@ -154,9 +154,9 @@ export default [
       { key: 'count', label: 'Solved', type: 'number' },
       { key: 'attempts', label: 'Attempts', type: 'number' },
     ],
-    notes: ['An attempt is solved when it has a result; the attempts are the solved ones and the DNFs.',
-      'A competition belongs to the year of its last day; cubing.com takes its first day, so one that runs over New Year counts a year earlier there.',
-      'Of the year the chosen day is in, only what was over by that day is counted, and later years are not offered.'],
+    notes: ['Attempts are solves plus DNFs.',
+      'A competition belongs to the year of its last day (cubing.com uses its first day).',
+      'The year of the chosen date is counted up to that date.'],
     run(d, o) {
       const from = startOfYear(o.year);
       const to = startOfYear(o.year + 1);
@@ -181,7 +181,7 @@ export default [
     id: 'solves-milestones',
     title: 'Shortest time to a number of solves',
     group: GROUP,
-    about: 'Who needed the fewest days from their first competition to a number of completed solves.',
+    about: 'Fewest days from a first competition to a number of solves.',
     sources: { klosko: 'shortest_time_to_achieve_solves_milestone' },
     needs: ['visits', 'person'],
     options: ['region', 'event'],
@@ -193,10 +193,9 @@ export default [
       { key: 'comp', label: 'Reached at', type: 'comp' },
       { key: 'date', label: 'Date', type: 'date' },
     ],
-    notes: ['An attempt is solved when it has a result. The solves of a competition all count on its last day.',
-      'The days run from the last day of the first competition to the last day of the competition where the number was reached.',
-      'Jonatan Kłosko’s list goes from first day to first day and counts both, so its numbers are a day or two off ours.',
-      'With one event chosen, the solves are those of that event; the days still run from the first competition of all.'],
+    notes: ['Days run from the first competition to the one where the number was reached, last day to last day.',
+      'Jonatan Kłosko’s list goes from first day to first day, so its numbers are a day or two off.',
+      'With an event chosen, only its solves count, but days still run from the first competition in any event.'],
     run(d, o) {
       const { solved } = solvesByVisit(d);
       const { person, comp, rows } = d.visits;
@@ -222,7 +221,7 @@ export default [
     id: 'longest-time-to-sub-10',
     title: 'Longest time to a sub-10 average',
     group: GROUP,
-    about: 'Who took the longest from their first competition to a result under a barrier: a 3x3x3 average under 10 seconds to begin with.',
+    about: 'Longest time from a first competition to a result under a barrier.',
     sources: { klosko: 'longest_time_to_sub_10' },
     needs: ['visits', 'person', 'best', 'average'],
     options: ['region', 'event', 'kind'],
@@ -236,9 +235,10 @@ export default [
       { key: 'comp', label: 'Reached at', type: 'comp' },
       { key: 'value', label: 'Result', type: 'result' },
     ],
-    notes: ['The barrier is in seconds, and in moves for the fewest moves. Listed are those who got under it, by how long that took.',
-      'The time runs from the last day of the first competition of all, whatever was solved there, to the last day of the competition with the first result under it.',
-      `A year is ${DAYS_PER_YEAR} days. Jonatan Kłosko’s list goes by the first days of the competitions, which can change the last digit.`],
+    notes: ['The barrier is in seconds, or in moves for Fewest Moves.',
+      'Time runs from the person’s first competition in any event to their first result under the barrier.',
+      `A year is ${DAYS_PER_YEAR} days.`,
+      'Jonatan Kłosko’s list counts from first days, not last days, which can change the last digit.'],
     run(d, o) {
       const t = d.table(o.event);
       const values = o.kind === 'average' ? t.average : t.best;
@@ -265,7 +265,7 @@ export default [
     id: 'shortest-time-to-all-singles',
     title: 'Shortest time to get all singles',
     group: GROUP,
-    about: 'Who needed the fewest days from their first competition to a successful single in every event.',
+    about: 'Fewest days from a first competition to a single in every event.',
     sources: { klosko: 'shortest_time_to_get_all_singles' },
     needs: ['visits', 'person'],
     options: ['region'],
@@ -282,7 +282,7 @@ export default [
     id: 'shortest-time-to-all-singles-and-averages',
     title: 'Shortest time to get all singles and averages',
     group: GROUP,
-    about: 'Who needed the fewest days from their first competition to a single and an average in every event.',
+    about: 'Fewest days from a first competition to a single and average in every event.',
     sources: { klosko: 'shortest_time_to_get_all_singles_and_averages' },
     needs: ['visits', 'person'],
     options: ['region'],
@@ -292,14 +292,14 @@ export default [
       { key: 'days', label: 'Days', type: 'number' },
       { key: 'comp', label: 'Completed at', type: 'comp' },
     ],
-    notes: [...ALL_EVENTS_NOTES, 'The multi-blind has no average, so its single is all it asks for.'],
+    notes: [...ALL_EVENTS_NOTES, 'Multi-Blind has no average, so only its single is needed.'],
     run: (d, o) => allEvents(d, o, true),
   },
   {
     id: 'all-events-achievers',
     title: 'All events achievers',
     group: GROUP,
-    about: 'Who has a single and an average in every event, and how many days after their first competition they had them all.',
+    about: 'People with a single and average in every event, and how long it took.',
     sources: { cubing: 'all-events-achiever' },
     needs: ['visits', 'person'],
     options: ['region'],
@@ -309,14 +309,14 @@ export default [
       { key: 'days', label: 'Days', type: 'number' },
       { key: 'date', label: 'Date', type: 'date' },
     ],
-    notes: [...ALL_EVENTS_NOTES, 'The multi-blind has no average, so its single is all it asks for.'],
+    notes: [...ALL_EVENTS_NOTES, 'Multi-Blind has no average, so only its single is needed.'],
     run: (d, o) => allEvents(d, o, true),
   },
   {
     id: 'longest-streak-of-personal-records',
     title: 'Longest streak of competitions with a personal record',
     group: GROUP,
-    about: 'Who set a personal record at the most competitions in a row.',
+    about: 'Most competitions in a row with a personal record.',
     sources: { klosko: 'longest_streak_of_personal_records' },
     needs: ['visits', 'person', 'best', 'average'],
     options: ['region'],
@@ -326,10 +326,10 @@ export default [
       { key: 'from', label: 'Started at', type: 'comp' },
       { key: 'to', label: 'Ended at', type: 'comp' },
     ],
-    notes: ['A competition has a personal record when a single or an average there was at least as good as all of the person’s earlier ones in the event.',
-      'Equalling the best counts, as on the profiles of the WCA, and so does the first result in an event.',
-      'Somebody’s competitions follow each other by their last day. The longest streak of each person is listed, the earliest of equally long ones.',
-      '“Ended at” is the competition that broke the streak: the first one without a personal record. None is named while the streak was still running on the day.'],
+    notes: ['A personal record is a single or average that beats or ties the person’s best in the event.',
+      'A first result in an event counts as a personal record.',
+      'Each person’s longest streak is listed, the earliest of equal ones.',
+      '“Ended at” is the first competition without a personal record, if any.'],
     run(d, o) {
       const record = new Uint8Array(d.visits.rows);
       const single = new Int32Array(d.people);

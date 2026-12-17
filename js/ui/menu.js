@@ -1,5 +1,5 @@
 // Cubing Time Machine – the menu, the same on every page: one line with the front page, the three pages most
-// people come for and the catalogue of everything else.
+// people come for, the catalogue of everything else and the page about the site.
 //
 // A new statistic needs no line here. The other tools and every statistic are listed on the front page and in
 // the catalogue, from PAGES and STATISTICS in js/stats/index.js. Every page has <nav id="menu"> with this script
@@ -11,6 +11,7 @@
     ['person.html', 'Competitors'],
     ['psych.html', 'Psych sheets'],
     ['stats.html', 'All statistics'],
+    ['about.html', 'About'],
   ];
 
   var nav = document.getElementById('menu');

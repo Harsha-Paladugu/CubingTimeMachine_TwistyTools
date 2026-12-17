@@ -40,17 +40,16 @@ function catalogue() {
     const found = statistics.filter((statistic) => has(statistic, statistic.group));
     const count = foundTools.length + found.length;
     // While a word is typed the list is what was found and nothing else.
-    $('catalogue-count').textContent = words.length === 0 ? '' : count === 0 ? 'Nothing has these words.' : `${number(count)} of ${number(total)}`;
+    $('catalogue-count').textContent = words.length === 0 ? '' : count === 0 ? 'No matches.' : `${number(count)} of ${number(total)}`;
     $('catalogue-jump').hidden = words.length > 0;
     $('catalogue-list').innerHTML = block('group-tools', 'Tools', foundTools) + GROUPS.map((group) => {
       const related = words.length ? [] : tools.filter((tool) => tool.group === group);
-      const also = related.length === 0 ? '' : `<p class="see-also">Tools on this subject: ${related.map((tool) => (
+      const also = related.length === 0 ? '' : `<p class="see-also">Related tools: ${related.map((tool) => (
         `<a href="${esc(tool.href)}">${esc(tool.title)}</a>`)).join(', ')}.</p>`;
       return block(groupId(group), group, found.filter((statistic) => statistic.group === group), also);
     }).join('');
   };
-  $('catalogue-lead').textContent = `${number(statistics.length)} statistics and ${number(tools.length)} tools, each of them for any day since the first `
-    + 'competition. They are worked out in your browser from the results of the World Cube Association.';
+  $('catalogue-lead').textContent = `${number(statistics.length)} statistics and ${number(tools.length)} tools, each for any date since 1982.`;
   $('catalogue-jump').innerHTML = jump('group-tools', 'Tools', tools.length)
     + GROUPS.map((group) => jump(groupId(group), group, statistics.filter((statistic) => statistic.group === group).length)).join('');
   $('find').addEventListener('input', draw);
@@ -99,8 +98,8 @@ function showRows({ d, rows, tied, columns }, o) {
     return `<td>${country >= 0 ? esc(d.countries[country].name) : ''}</td>`;
   }).join('')}</tr>`).join('');
   showTable(head, body);
-  $('more').textContent = rows.length === 0 ? 'Nothing to list on this day.'
-    : tied ? `${number(tied)} more share the last place of this list.` : '';
+  $('more').textContent = rows.length === 0 ? 'Nothing to list on this date.'
+    : tied ? `${number(tied)} more are tied for the last place.` : '';
 }
 
 async function statisticPage(meta, statistic) {
@@ -113,20 +112,19 @@ async function statisticPage(meta, statistic) {
   const others = STATISTICS.filter((other) => other.group === statistic.group && other !== statistic);
   $('siblings').innerHTML = others.length === 0 ? '' : `More in <a href="stats.html#${groupId(statistic.group)}">${esc(statistic.group)}</a>: `
     + `${others.map((other) => `<a href="${esc(statisticHref(other))}">${esc(other.title)}</a>`).join(', ')}.`;
-  $('about-list').innerHTML = [...(statistic.notes || []),
-    'A competition counts from its last day on, as everywhere on this site: the list of a day has the results of every competition that was over by then.']
-    .map((line) => `<li>${esc(line)}</li>`).join('');
+  $('about-list').innerHTML = (statistic.notes || []).map((line) => `<li>${esc(line)}</li>`).join('')
+    + '<li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>';
   // A site that has the statistic on several pages is named once, with a link to each of them.
   const sites = new Map();
   for (const [name, href] of sourceLinks(statistic.sources)) sites.set(name, [...(sites.get(name) || []), href]);
   const link = (href, label) => `<a href="${esc(href)}" rel="noopener">${esc(label)}</a>`;
   const pageName = (href) => href.slice(href.lastIndexOf('/') + 1).split('?')[0].replace(/[_-]+/g, ' ');
-  $('sources').innerHTML = sites.size === 0 ? '' : `For today's results this is also found at ${[...sites].map(([name, hrefs]) => {
+  $('sources').innerHTML = sites.size === 0 ? '' : `Also on ${[...sites].map(([name, hrefs]) => {
     if (hrefs.length === 1) return link(hrefs[0], name);
     const names = hrefs.map(pageName);
     const distinct = new Set(names).size === names.length;
-    return `${esc(name)} – ${hrefs.map((href, at) => link(href, distinct ? names[at] : String(at + 1))).join(' / ')}`;
-  }).join(', ')}.`;
+    return `${esc(name)} (${hrefs.map((href, at) => link(href, distinct ? names[at] : String(at + 1))).join(' / ')})`;
+  }).join(', ')}, for today’s results.`;
   $('statistic').hidden = false;
 
   let hub;
@@ -134,7 +132,7 @@ async function statisticPage(meta, statistic) {
     const [index, competitions] = await Promise.all([load('stats/index'), load('competitions/index')]);
     hub = new Hub({ meta, index, competitions, fetchBytes: loadBytes });
   } catch (error) {
-    note(`The data of the statistics could not be loaded (${reasonOf(error)}).`);
+    note(`Could not load the statistics (${reasonOf(error)}).`);
     return;
   }
 
@@ -186,7 +184,7 @@ async function statisticPage(meta, statistic) {
       if (mine !== token) return;
       showTable('', '');
       $('more').textContent = '';
-      note(`This could not be worked out (${reasonOf(error)}).`);
+      note(`Could not build this list (${reasonOf(error)}).`);
     }
   }
   for (const key of fields) $(`pick-${key}`).addEventListener('change', run);

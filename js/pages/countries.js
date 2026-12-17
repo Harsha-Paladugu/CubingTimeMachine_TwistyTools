@@ -59,15 +59,15 @@ start(async (meta) => {
       const leaders = Array.from(history).sort((x, y) => peak(y[1])[1] - peak(x[1])[1]).slice(0, LINES);
       const nameOf = (country) => countryName(meta, file.countries[country]);
       drawChart($('chart'), { series: leaders.map(([country, points]) => ({ name: nameOf(country), points })), yWhole: true, yFormat: number,
-        label: `People of each country in the top ${number(size)}` });
+        label: `People per country in the top ${number(size)}` });
       $('legend').innerHTML = legendHtml(leaders.map(([country]) => nameOf(country)));
 
       const today = Array.from(countOn(day)).sort((x, y) => y[1] - x[1] || nameOf(x[0]).localeCompare(nameOf(y[0])));
       const listed = today.reduce((sum, item) => sum + item[1], 0);
-      $('lead').textContent = today.length === 0 ? `Nobody had a ${event.name} ${kind} yet on ${formatLong(day)}.`
-        : `On ${formatLong(day)} the ${number(listed)} people in the world's top ${number(size)} of ${event.name} ${kind} came from `
-          + `${plural(today.length, 'country', 'countries')}; ${nameOf(today[0][0])} had the most with ${number(today[0][1])}.`;
-      note(history.size > LINES ? `The chart shows the ${LINES} countries with the highest peaks of ${number(history.size)} that ever had somebody in the list.` : '');
+      $('lead').textContent = today.length === 0 ? `No ${event.name} ${kind} results yet on ${formatLong(day)}.`
+        : `On ${formatLong(day)}, ${plural(today.length, 'country', 'countries')} had people in the world’s top ${number(size)} for ${event.name} ${kind}. `
+          + `${nameOf(today[0][0])} had the most: ${number(today[0][1])} of ${number(listed)}.`;
+      note(history.size > LINES ? `The chart shows ${LINES} of the ${number(history.size)} countries ever in the list.` : '');
       showTable('<tr><th scope="col" class="col-rank">#</th><th scope="col" class="col-name">Country</th><th scope="col" class="col-num">People in the list</th>'
         + '<th scope="col" class="col-num">Share</th><th scope="col" class="col-num">Most ever</th><th scope="col">In</th></tr>',
       today.map(([country, count], i) => {
@@ -77,7 +77,7 @@ start(async (meta) => {
           + `<td>${most[1] > count ? yearOf(most[0]) : yearOf(day)}</td></tr>`;
       }).join(''));
     } catch (error) {
-      if (mine === token) note(`This could not be loaded (${reasonOf(error)}).`);
+      if (mine === token) note(`Could not load this (${reasonOf(error)}).`);
     }
   }
 

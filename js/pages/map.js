@@ -21,8 +21,8 @@ start(async (meta) => {
   const query = params();
   fillSelect($('kind'), KINDS, query.get('type') || 'single');
   fillSelect($('event'), eventOptions(meta, $('kind').value), query.get('event') || '333');
-  const shades = [['record', 'The national record'], ['top', `People in the world's top ${number(meta.topN)}`]];
-  if (largestTop(meta) > meta.topN) shades.push(['deep', `People in the world's top ${number(largestTop(meta))}`]);
+  const shades = [['record', 'National record'], ['top', `People in the world’s top ${number(meta.topN)}`]];
+  if (largestTop(meta) > meta.topN) shades.push(['deep', `People in the world’s top ${number(largestTop(meta))}`]);
   fillSelect($('shade'), shades, query.get('shade') || 'record');
   dayField($('date'), meta, clampDay(meta, isoToDay(query.get('date'))));
   const nameOf = new Map(Object.entries(NAMES));
@@ -85,11 +85,11 @@ start(async (meta) => {
         const value = values.get(land.dataset.key);
         land.setAttribute('class', `map-land${land.tagName === 'rect' ? ' map-dot' : ''}${value ? ` q${value.step}` : ''}`);
       }
-      const what = shade === 'record' ? `a national record in ${event.name} ${kind}` : `somebody in the world's top ${number(shade === 'deep' ? largestTop(meta) : meta.topN)} of ${event.name} ${kind}`;
+      const what = shade === 'record' ? `a national record in ${event.name} ${kind}` : `people in the world’s top ${number(shade === 'deep' ? largestTop(meta) : meta.topN)} for ${event.name} ${kind}`;
       const best = Array.from(values).sort((x, y) => x[1].place - y[1].place)[0];
-      $('lead').textContent = values.size === 0 ? `On ${formatLong(day)} no country had ${what} yet.`
-        : `On ${formatLong(day)}, ${plural(values.size, 'country', 'countries')} had ${what}; ${nameOf.get(best[0]) || best[0]} led with ${best[1].text}.`;
-      $('legend').innerHTML = `<span>${shade === 'record' ? 'Place among the national records:' : 'People in the list:'}</span>`
+      $('lead').textContent = values.size === 0 ? `On ${formatLong(day)}, no country had ${what} yet.`
+        : `On ${formatLong(day)}, ${plural(values.size, 'country', 'countries')} had ${what}. ${nameOf.get(best[0]) || best[0]} led with ${best[1].text}.`;
+      $('legend').innerHTML = `<span>${shade === 'record' ? 'Place among national records:' : 'People in the list:'}</span>`
         + labels.map((label, i) => `<span class="legend-item"><i class="map-key q${5 - i}"></i>${esc(label)}</span>`).join('')
         + '<span class="legend-item"><i class="map-key"></i>none</span>';
       note('');
@@ -104,7 +104,7 @@ start(async (meta) => {
         .map(([key, value]) => `<tr><td class="col-rank">${number(value.place)}</td><td class="col-name">${link(key)}</td>`
           + `<td class="col-num"><strong>${esc(shade === 'record' ? value.text : number(value.amount))}</strong></td></tr>`).join(''));
     } catch (error) {
-      if (mine === token) note(`This could not be loaded (${reasonOf(error)}).`);
+      if (mine === token) note(`Could not load this (${reasonOf(error)}).`);
     }
   }
 

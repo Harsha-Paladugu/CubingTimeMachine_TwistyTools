@@ -11,7 +11,7 @@ import {
   personalBests, ranks, firstVisits, eachFinal,
 } from '../js/stats/lib.js';
 import { STATISTICS, GROUPS, PAGES, groupId, findStatistic } from '../js/stats/index.js';
-import { withIndex, counts } from '../scripts/front_index.mjs';
+import { withIndex, counts, WRITTEN } from '../scripts/front_index.mjs';
 import { optionsOf, valuesOf, cellText } from '../js/stats/run.js';
 import { PARTS } from '../js/stats/data.js';
 import { isoToDay, yearOf } from '../js/core/dates.js';
@@ -308,9 +308,16 @@ test('most competitions, medals, records, solves and podiums of the small world'
 });
 
 test('the front page lists every tool and every statistic', async () => {
+  // The pages are what scripts/front_index.mjs writes from the lists: a statistic that was added or renamed is not on them until then.
+  for (const [name, names] of WRITTEN) {
+    const written = await readFile(new URL(`../${name}`, import.meta.url), 'utf8');
+    assert.ok(withIndex(written, names) === written, `${name} is out of date: run "node scripts/front_index.mjs"`);
+  }
   const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  // The page is what scripts/front_index.mjs writes from the lists: a statistic that was added or renamed is not on it until then.
-  assert.ok(withIndex(page) === page, 'index.html is out of date: run "node scripts/front_index.mjs"');
+  // The page about the site names every tool and every subject.
+  const about = await readFile(new URL('../about.html', import.meta.url), 'utf8');
+  for (const tool of PAGES) assert.ok(about.includes(`<dt><a href="${tool.page}">${tool.title}</a></dt>`), `about.html: ${tool.page}`);
+  for (const group of GROUPS) assert.ok(about.includes(`href="stats.html#${groupId(group)}"`), `about.html: ${group}`);
   for (const statistic of STATISTICS) assert.ok(page.includes(`href="stats.html?id=${statistic.id}"`), statistic.id);
   for (const tool of PAGES) assert.ok(page.includes(`<a href="${tool.page}">${tool.title}</a>`), tool.page);
   for (const group of GROUPS) assert.ok(page.includes(`href="stats.html#${groupId(group)}"`), group);

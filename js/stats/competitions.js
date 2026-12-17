@@ -69,8 +69,7 @@ const PERIOD = [
   { key: 'from', label: 'From', values: yearChoices, default: 2021 },
   { key: 'to', label: 'To', values: yearChoices, default: 2025 },
 ];
-const PERIOD_NOTE = 'A competition belongs to the year of its last day (in the source: of its first day). '
-  + 'Of a year that is still running on the chosen day, the competitions it has had so far count; later years are left out.';
+const PERIOD_NOTE = 'A competition belongs to the year of its last day (WCA Statistics uses its first day).';
 
 /** The first and the last year of the period the options ask for, as far as it had come by the day. */
 const periodOf = (d, o) => [Math.min(o.from, o.to), Math.min(Math.max(o.from, o.to), d.year)];
@@ -78,7 +77,7 @@ const periodOf = (d, o) => [Math.min(o.from, o.to), Math.min(Math.max(o.from, o.
 /** The columns of a list of countries with a number for each of the years first .. last. */
 const yearColumns = (first, last) => [
   { key: 'country', label: 'Country', type: 'country' },
-  { key: 'average', label: 'Average', type: 'decimal', title: 'Competitions per year of the period' },
+  { key: 'average', label: 'Average', type: 'decimal', title: 'Competitions per year in the period' },
   ...Array.from({ length: Math.max(0, last - first + 1) }, (_, at) => ({ key: `y${first + at}`, label: String(first + at), type: 'number' })),
 ];
 
@@ -92,7 +91,7 @@ export default [
     id: 'most-competitors',
     title: 'Most competitors at a competition',
     group: GROUP,
-    about: 'The competitions that the most people took part in.',
+    about: 'Competitions with the most competitors.',
     sources: { wca: 'most-competitors', cubing: 'most-persons' },
     needs: ['visits'],
     options: ['region'],
@@ -101,7 +100,7 @@ export default [
       { key: 'count', label: 'Competitors', type: 'number' },
       ...COMP_COLUMNS,
     ],
-    notes: ['A competitor is somebody who has a result at the competition, successful or not.',
+    notes: ['Counts everyone with a result at the competition, successful or not.',
       'The region is where the competition was held.'],
     run: (d, o) => bySize(d, o, false),
   },
@@ -109,7 +108,7 @@ export default [
     id: 'fewest-competitors',
     title: 'Fewest competitors at a competition',
     group: GROUP,
-    about: 'The competitions that the fewest people took part in.',
+    about: 'Competitions with the fewest competitors.',
     sources: { klosko: 'fewest_competitors_contest' },
     needs: ['visits'],
     options: ['region'],
@@ -118,8 +117,8 @@ export default [
       { key: 'count', label: 'Competitors', type: 'number' },
       ...COMP_COLUMNS,
     ],
-    notes: ['A competitor is somebody who has a result at the competition, successful or not.',
-      'The region is where the competition was held. Competitions of the same size come by name.'],
+    notes: ['Counts everyone with a result at the competition, successful or not.',
+      'The region is where the competition was held.'],
     run: (d, o) => bySize(d, o, true),
   },
   {
@@ -134,8 +133,7 @@ export default [
       { key: 'event', label: 'Event', type: 'event' },
       { key: 'count', label: 'Competitors', type: 'number' },
     ],
-    notes: ['Somebody has competed in an event when they have a result in it, successful or not.',
-      'The events that are no longer held are listed too.'],
+    notes: ['Counts everyone with a result in the event, successful or not.'],
     run(d, o) {
       const mask = d.inRegion(o.region);
       const seen = new Uint8Array(d.people);
@@ -158,7 +156,7 @@ export default [
     id: 'competitions-by-week',
     title: 'Competitions by week',
     group: GROUP,
-    about: 'The weeks with the most competitions.',
+    about: 'Weeks with the most competitions.',
     sources: { klosko: 'competitions_count_by_week' },
     needs: [],
     options: ['region'],
@@ -166,8 +164,8 @@ export default [
       { key: 'week', label: 'Week', type: 'week' },
       { key: 'count', label: 'Competitions', type: 'number' },
     ],
-    notes: ['A week goes from Monday to Sunday. A competition belongs to the week of its last day.',
-      'The source goes by the first day, and also counts the competitions that are announced or have no results yet.',
+    notes: ['A week runs Monday to Sunday, and a competition belongs to the week of its last day.',
+      'Jonatan Kłosko’s list uses the first day and also counts competitions that are announced or have no results yet.',
       'The region is where the competition was held.'],
     run(d, o) {
       if (!d.held) return [];
@@ -187,20 +185,20 @@ export default [
     id: 'competition-days-by-region',
     title: 'Competition days by region',
     group: GROUP,
-    about: 'How many days a competition takes on average, by where it was held.',
+    about: 'Average length of a competition in days, by country or continent.',
     sources: { klosko: 'competition_days_count_by_region' },
     needs: [],
     options: ['region'],
     choices: [{ key: 'by', label: 'List', values: [['country', 'Countries'], ['continent', 'Continents']], default: 'country' }],
     columns: (o) => [
       o.by === 'continent' ? { key: 'region', label: 'Region', type: 'text' } : { key: 'country', label: 'Country', type: 'country' },
-      { key: 'days', label: 'Days', type: 'decimal', title: 'The days of a competition, on average' },
+      { key: 'days', label: 'Days', type: 'decimal', title: 'Average days per competition' },
       { key: 'count', label: 'Competitions', type: 'number' },
     ],
-    notes: ['The days of a competition are those from its first day to its last.',
-      'Counted are the competitions that have results; the source also counts those that are announced or were cancelled.',
-      'The countries are those of the chosen region. The continents are those the region lies in, and the world is listed without a place when it is the region.',
-      'A competition held in several countries at once belongs to no continent here.'],
+    notes: ['Days are counted from a competition’s first day to its last.',
+      'Counts competitions with results (Jonatan Kłosko’s list also counts announced and canceled ones).',
+      'Continents are shown whole, even when the region is a country.',
+      'A competition held in several countries at once belongs to no continent.'],
     run(d, o) {
       const days = new Int32Array(d.countries.length);
       const counts = competitionsByCountry(d, (comp, country) => { days[country] += d.comps.end[comp] - d.comps.start[comp] + 1; });
@@ -233,7 +231,7 @@ export default [
     id: 'competitions-per-year-by-country',
     title: 'Competitions per year by country',
     group: GROUP,
-    about: 'How many competitions a country has held per year since its first one.',
+    about: 'Competitions each country has held per year since its first.',
     sources: { klosko: 'competitions_per_year_by_country' },
     needs: [],
     options: ['region'],
@@ -241,12 +239,10 @@ export default [
       { key: 'country', label: 'Country', type: 'country' },
       { key: 'rate', label: 'Per year', type: 'decimal', title: 'Competitions per year' },
       { key: 'count', label: 'Competitions', type: 'number' },
-      { key: 'years', label: 'Years', type: 'decimal', title: 'The years since the first competition of the country' },
+      { key: 'years', label: 'Years', type: 'decimal', title: 'Years since the country’s first competition' },
     ],
-    notes: ['The years go from the last day of the first competition of a country to the chosen day, a year being 365.25 days; the source goes from its first day.',
-      'Counted are the competitions that have results; the source also counts those that are over and still wait for theirs.',
-      'A country whose first competition ended on the chosen day itself is left out.',
-      'Competitions held in several countries at once are listed as a country of their own.'],
+    notes: ['Years start at the last day of the first competition (Jonatan Kłosko’s list uses its first day).',
+      'Jonatan Kłosko’s list also counts competitions still waiting for results.'],
     run(d, o) {
       const first = new Int32Array(d.countries.length).fill(-1);
       const counts = competitionsByCountry(d, (comp, country) => { if (first[country] < 0) first[country] = d.comps.end[comp]; });
@@ -263,13 +259,13 @@ export default [
     id: 'competitions-per-year-since-2021',
     title: 'Competitions by country, year by year',
     group: GROUP,
-    about: 'How many competitions a country has held in each year of a period, and on average.',
+    about: 'Competitions per country for each year of a period, with the average.',
     sources: { wca: 'average-number-of-competitions-per-year-by-country-since-2021' },
     needs: [],
     options: ['region'],
     choices: PERIOD,
     columns: (o) => yearColumns(Math.min(o.from, o.to), Math.max(o.from, o.to)),
-    notes: ['Listed are the countries that held a competition in the period. A year without one counts as 0 in the average.', PERIOD_NOTE],
+    notes: ['A year without a competition counts as 0 in the average.', PERIOD_NOTE],
     run(d, o) {
       const [first, last] = periodOf(d, o);
       const years = Math.max(0, last - first + 1);
@@ -295,17 +291,17 @@ export default [
     id: 'average-event-count',
     title: 'Average event count by competition',
     group: GROUP,
-    about: 'The competitions whose competitors took part in the most events each, on average.',
+    about: 'Competitions where people took part in the most events on average.',
     sources: { wca: 'average-event-count-by-competition-by-country', klosko: 'average_event_count_by_competition' },
     needs: ['visits', 'person'],
     options: ['region'],
     columns: [
       { key: 'comp', label: 'Competition', type: 'comp' },
-      { key: 'average', label: 'Events', type: 'decimal', title: 'The events a competitor took part in, on average' },
+      { key: 'average', label: 'Events', type: 'decimal', title: 'Average events per competitor' },
       { key: 'count', label: 'Competitors', type: 'number' },
       ...COMP_COLUMNS,
     ],
-    notes: ['Somebody took part in an event when they have a result in it at the competition, successful or not.',
+    notes: ['Taking part means having a result in the event, successful or not.',
       'The region is where the competition was held.'],
     run(d, o) {
       const entries = new Int32Array(d.comps.count);            // people times events
@@ -335,17 +331,17 @@ export default [
     id: 'average-events-by-country',
     title: 'Average number of events at a competition by country',
     group: GROUP,
-    about: 'How many events a competition of a country held on average, over a period of years.',
+    about: 'Average number of events at a country’s competitions, over a period of years.',
     sources: { wca: 'average-number-of-events-in-a-competition-for-each-country-from-2021-to-2025' },
     needs: ['rounds'],
     options: ['region'],
     choices: PERIOD,
     columns: [
       { key: 'country', label: 'Country', type: 'country' },
-      { key: 'average', label: 'Events', type: 'decimal', title: 'The events of a competition, on average' },
+      { key: 'average', label: 'Events', type: 'decimal', title: 'Average events per competition' },
       { key: 'count', label: 'Competitions', type: 'number' },
     ],
-    notes: ['The events of a competition are those that have results there.', PERIOD_NOTE],
+    notes: ['Counts the events with results at each competition.', PERIOD_NOTE],
     run(d, o) {
       const [first, last] = periodOf(d, o);
       const held = new Uint8Array(d.comps.count);
@@ -371,18 +367,17 @@ export default [
     id: 'sum-of-country-ranks',
     title: 'Sum of country ranks',
     group: GROUP,
-    about: 'The countries by the places their best results have in the rankings, added up over the events.',
+    about: 'Each country’s best rank in every event, added up.',
     sources: { cubing: ['sum-country-single', 'sum-country-average'] },
     needs: ['person', 'best', 'average'],
     options: ['region', 'kind'],
     kind: { default: 'single' },
     tables: (o, events) => events.filter((event) => !event.retired && (o.kind !== 'average' || event.format !== 'multi')).map((event) => event.id),
     columns: SUM_COLUMNS,
-    notes: ['The place of a country in an event is the place its best result has among the personal bests of everybody in the chosen region: '
-      + 'the place of its best person in the ranking of the region.',
-    'A country without a result in an event has the place after the last person of that ranking.',
-    'Somebody counts for the country of their latest competition by the chosen day.',
-    'Counted are the events that are held today, as far as they had a result by the chosen day.'],
+    notes: ['A country’s rank in an event is its best person’s rank within the chosen region.',
+      'A country with no result in an event gets the rank after the last person.',
+      'A person counts for the country they last represented.',
+      'Retired events are left out.'],
     run(d, o) {
       const mask = d.inRegion(o.region);
       const { countryOf } = d;
@@ -425,7 +420,7 @@ export default [
     id: 'dnf-rate-by-event',
     title: 'DNF rate by event',
     group: GROUP,
-    about: 'Which share of the attempts of each event ended as a DNF.',
+    about: 'The share of attempts in each event that were DNFs.',
     sources: { klosko: 'dnf_rate_by_event' },
     needs: ['person'],
     options: ['region'],
@@ -435,8 +430,8 @@ export default [
       { key: 'dnf', label: 'DNFs', type: 'number' },
       { key: 'attempts', label: 'Attempts', type: 'number' },
     ],
-    notes: ['The attempts are the solved ones and the DNFs; an attempt that was not started is none.',
-      'The region is that of the people whose attempts they are.'],
+    notes: ['Attempts are solves plus DNFs, so a DNS does not count.',
+      'The region is the person’s, not the competition’s.'],
     run(d, o) {
       const mask = d.inRegion(o.region);
       const rows = [];
@@ -459,7 +454,7 @@ export default [
     id: 'most-solves-at-a-competition',
     title: 'Most solves at a competition',
     group: GROUP,
-    about: 'The competitions at which the most solves were completed.',
+    about: 'Competitions with the most completed solves.',
     sources: { cubing: 'most-solves-competition' },
     needs: ['rounds'],
     options: ['region', 'event'],
@@ -470,7 +465,7 @@ export default [
       { key: 'attempts', label: 'Attempts', type: 'number' },
       ...COMP_COLUMNS,
     ],
-    notes: ['An attempt is solved when it has a result; the attempts are the solved ones and the DNFs.',
+    notes: ['Attempts are solves plus DNFs.',
       'The region is where the competition was held.'],
     run(d, o) {
       const done = new Int32Array(d.comps.count);

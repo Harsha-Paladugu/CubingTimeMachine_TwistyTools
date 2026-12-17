@@ -1,11 +1,11 @@
 // Cubing Time Machine – head-to-head (versus.html): the personal bests of two people in one event through time.
 
 import {
-  $, start, loadPerson, fillSelect, KINDS, params, writeParams, personPicker, personLink, showTable, note, reasonOf, number, esc,
+  $, start, loadPerson, fillSelect, KINDS, params, writeParams, personPicker, personLink, showTable, note, reasonOf, esc,
 } from '../ui/kit.js';
 import { formatResult } from '../core/format.js';
 import { formatMedium, formatLong } from '../core/dates.js';
-import { splitName } from '../core/text.js';
+import { splitName, plural } from '../core/text.js';
 import { compareBests } from '../core/statlib.js';
 import { drawChart, legendHtml } from '../ui/plot.js';
 
@@ -24,7 +24,7 @@ start(async (meta) => {
     showTable('', '');
     writeParams({ a: a ? a.id : '', b: b ? b.id : '', event: $('event').value, type: kind });
     if (!a || !b) {
-      $('lead').textContent = 'Look up two competitors to compare them.';
+      $('lead').textContent = 'Pick two competitors to compare.';
       note('');
       return;
     }
@@ -45,14 +45,14 @@ start(async (meta) => {
       step: true, yFormat: show, until: meta.lastDay, label: `Personal bests of ${short(a)} and ${short(b)}` });
     $('legend').innerHTML = legendHtml([short(a), short(b)]);
     const total = result.a + result.b + result.level;
-    const share = (days) => `${number(days)} days (${Math.round((days / total) * 100)}%)`;
+    const share = (days) => `${plural(days, 'day')} (${Math.round((days / total) * 100)}%)`;
     const now = result.changes[result.changes.length - 1];
-    $('lead').textContent = `${event.name} ${kind}: since ${formatLong(result.from)}, the first day both had a result, `
+    $('lead').textContent = `${event.name} ${kind} since ${formatLong(result.from)}: `
       + `${short(a)} was ahead on ${share(result.a)} and ${short(b)} on ${share(result.b)}`
-      + (result.level ? `; they were level on ${number(result.level)}` : '') + '. '
+      + (result.level ? `. They were level on ${plural(result.level, 'day')}` : '') + '. '
       + (now.lead === 'level' ? 'Today they are level.' : `Today ${short(now.lead === 'a' ? a : b)} is ahead.`);
-    note(`The lead changed ${number(result.changes.length - 1)} time${result.changes.length === 2 ? '' : 's'}. A lower line is the better result.`);
-    showTable(`<tr><th scope="col">Date</th><th scope="col">Ahead from then on</th><th scope="col" class="col-num">${esc(short(a))}</th>`
+    note(`The lead changed ${plural(result.changes.length - 1, 'time')}.`);
+    showTable(`<tr><th scope="col">Date</th><th scope="col">Ahead</th><th scope="col" class="col-num">${esc(short(a))}</th>`
       + `<th scope="col" class="col-num">${esc(short(b))}</th></tr>`,
     result.changes.map((change) => `<tr><td>${esc(formatMedium(change.day))}</td>`
       + `<td>${change.lead === 'level' ? 'level' : personLink((change.lead === 'a' ? a : b).id, (change.lead === 'a' ? a : b).name)}</td>`
@@ -65,9 +65,9 @@ start(async (meta) => {
     try {
       const person = await loadPerson(id);
       people[side] = person;
-      label.innerHTML = person ? `${personLink(person.id, person.name)} · ${esc(person.id)}` : `Nobody has the WCA ID ${esc(id)}.`;
+      label.innerHTML = person ? `${personLink(person.id, person.name)} · ${esc(person.id)}` : `No one has the WCA ID ${esc(id)}.`;
     } catch (error) {
-      label.textContent = `The profile could not be loaded (${reasonOf(error)}).`;
+      label.textContent = `Could not load the profile (${reasonOf(error)}).`;
     }
     run();
   }

@@ -93,7 +93,7 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Competitions', type: 'number' },
     ],
-    notes: ['A competition counts for everybody who has a result there, successful or not.'],
+    notes: ['A competition counts for everyone with a result there, successful or not.'],
     run(d, o) {
       const counts = new Int32Array(d.people);
       const { person, rows } = d.visits;
@@ -113,8 +113,8 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Countries', type: 'number' },
     ],
-    notes: ['Counted are the countries the competitions were held in, not the countries somebody stood for.',
-      'A competition that was held in several countries at once (a simultaneous fewest moves competition, say) adds no country.'],
+    notes: ['Counts where the competitions were held, not the countries people represented.',
+      'A competition held in several countries at once adds no country.'],
     run(d, o) {
       const real = realCountries(d);
       const placeOf = Int16Array.from(d.comps.country, (country) => (real[country] ? country : -1));
@@ -133,8 +133,8 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Continents', type: 'number' },
     ],
-    notes: ['Counted are the continents the competitions were held on: Africa, Asia, Europe, North America, Oceania and South America.',
-      'A competition that was held in several countries at once adds no continent.'],
+    notes: ['The continents are Africa, Asia, Europe, North America, Oceania and South America.',
+      'A competition held in several countries at once adds no continent.'],
     run(d, o) {
       const continents = [...new Set(d.countries.map((country) => country.continent).filter(Boolean))];
       const placeOf = Int16Array.from(d.comps.country, (country) => continents.indexOf(d.countries[country].continent));
@@ -145,7 +145,7 @@ export default [
     id: 'most-competitions-abroad',
     title: 'Most competitions abroad',
     group: 'Participation',
-    about: 'Who has been to the most competitions outside the country they stood for.',
+    about: 'Who has been to the most competitions outside the country they represented.',
     sources: { klosko: 'most_competitions_abroad' },
     needs: ['visits'],
     options: ['region'],
@@ -153,8 +153,8 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Competitions', type: 'number' },
     ],
-    notes: ['A competition is abroad when it was held in another country than the one the person stood for there.',
-      'A competition that was held in several countries at once is not counted.'],
+    notes: ['Uses the country the person represented at that competition.',
+      'A competition held in several countries at once is not counted.'],
     run(d, o) {
       const { person, country, comps } = d.visits;
       const real = realCountries(d);
@@ -171,7 +171,7 @@ export default [
     id: 'competitions-per-year',
     title: 'Competitions per year by person',
     group: 'Participation',
-    about: 'Who has been to the most competitions per year since their first one.',
+    about: 'Who has been to the most competitions per year since their first.',
     sources: { klosko: 'competitions_per_year_by_person' },
     needs: ['visits'],
     options: ['region'],
@@ -181,9 +181,8 @@ export default [
       { key: 'count', label: 'Competitions', type: 'number' },
       { key: 'years', label: 'Years', type: 'decimal' },
     ],
-    notes: ['The years are the time from somebody’s first competition to the chosen day, a year being 365.25 days.',
-      'Listed are those whose first competition was at least a year before the day.',
-      'A competition has the date of its last day here. The source counts from the first day of the first competition, which makes its years a little longer.'],
+    notes: ['Lists people whose first competition was at least 1 year before the chosen date.',
+      'Years start at the last day of the first competition (Jonatan Kłosko’s list uses its first day).'],
     run(d, o) {
       const { person, comp, rows } = d.visits;
       const counts = new Int32Array(d.people);
@@ -209,15 +208,15 @@ export default [
       { key: 'span', label: 'Month', type: 'month' },
       { key: 'comps', label: 'List', type: 'comps' },
     ],
-    notes: ['A competition belongs to the month of its last day. The source goes by the first day, which moves a competition held over the turn of a month.',
-      'Somebody is listed once for each of their months that makes the list. Those with the same number come by month, the earliest first.'],
+    notes: ['A competition belongs to the month of its last day (Jonatan Kłosko’s list uses its first day).',
+      'A person can be listed more than once, for different months.'],
     run: (d, o) => busiestSpans(d, o, monthOf),
   },
   {
     id: 'most-competitions-in-a-week',
     title: 'Most competitions in a single week',
     group: 'Participation',
-    about: 'Who went to the most competitions in one week, from Monday to Sunday.',
+    about: 'Who went to the most competitions in one week, Monday to Sunday.',
     sources: { klosko: 'most_attended_competitions_in_single_week' },
     needs: ['visits'],
     options: ['region'],
@@ -227,8 +226,8 @@ export default [
       { key: 'span', label: 'Week', type: 'week' },
       { key: 'comps', label: 'List', type: 'comps' },
     ],
-    notes: ['A week goes from Monday to Sunday, and a competition belongs to the week of its last day (in the source: of its first day).',
-      'Somebody is listed once for each of their weeks that makes the list. Those with the same number come by week, the earliest first.'],
+    notes: ['A competition belongs to the week of its last day (Jonatan Kłosko’s list uses its first day).',
+      'A person can be listed more than once, for different weeks.'],
     run: (d, o) => busiestSpans(d, o, weekOf),
   },
   {
@@ -242,10 +241,10 @@ export default [
     columns: [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'count', label: 'Dates', type: 'number' },
-      ...MONTHS.map((name, month) => ({ key: `m${month}`, label: name.slice(0, 3), type: 'number', title: `The days of ${name} competed on` })),
+      ...MONTHS.map((name, month) => ({ key: `m${month}`, label: name.slice(0, 3), type: 'number', title: `Dates competed on in ${name}` })),
     ],
-    notes: ['A date is a day of a month, whatever the year: 366 of them, 29 February included.',
-      'The data has the first and the last day of a competition and not the days somebody was there: every day from the first to the last counts.'],
+    notes: ['A date is a day and month in any year, February 29 included.',
+      'All days of a competition count, even ones the person did not compete on.'],
     run(d, o) {
       const { comp } = d.visits;
       const { order, from } = visitsByPerson(d);
@@ -288,7 +287,7 @@ export default [
     id: 'longest-streak-in-own-country',
     title: 'Longest streak of competitions in own country',
     group: 'Participation',
-    about: 'Who went to the most competitions of their own country in a row, without missing one.',
+    about: 'Who went to the most of their own country’s competitions in a row.',
     sources: { klosko: 'longest_streak_of_competitions_in_own_country' },
     needs: ['visits'],
     options: ['region'],
@@ -298,9 +297,9 @@ export default [
       { key: 'first', label: 'Started at', type: 'comp' },
       { key: 'missed', label: 'Missed', type: 'comp' },
     ],
-    notes: ['A streak ends with the first competition in their own country that the person was not at. Without a missed one it was still going on that day.',
-      'Somebody’s own country is the one they stood for at their latest competition; competitions abroad neither count nor end a streak.',
-      'The competitions of a country come by their last day. Everybody is listed once, with their longest streak, and the latest of them where two are equal.'],
+    notes: ['A person’s own country is the one they last represented.',
+      'Competitions in other countries neither count nor end a streak.',
+      '“Missed” is the competition that ended the streak, empty if it was still going.'],
     run(d, o) {
       const { comp } = d.visits;
       const { order, from } = visitsByPerson(d);
@@ -343,7 +342,7 @@ export default [
     id: 'competitions-milestones',
     title: 'Shortest time to a number of competitions',
     group: 'Participation',
-    about: 'Who needed the fewest days from their first competition to a number of competitions.',
+    about: 'Who reached a chosen number of competitions in the fewest days.',
     sources: { klosko: 'shortest_time_to_reach_milestone_in_comps_count' },
     needs: ['visits'],
     options: ['region'],
@@ -354,8 +353,8 @@ export default [
       { key: 'comp', label: 'Reached at', type: 'comp' },
       { key: 'date', label: 'Date', type: 'date' },
     ],
-    notes: ['The days go from the last day of the first competition to the last day of the one that completed the number, both days counted.',
-      'The source counts from first day to first day, so a number can be a day or two off where a competition took more than a day.'],
+    notes: ['Days run from the first competition to the one that reached the number, both days included.',
+      'Jonatan Kłosko’s list uses each competition’s first day, not its last, so numbers can differ by 1 or 2 days.'],
     run(d, o) {
       const { comp } = d.visits;
       const { order, from } = visitsByPerson(d);
@@ -379,7 +378,7 @@ export default [
     id: 'most-people-met',
     title: 'Most people met',
     group: 'Participation',
-    about: 'Who has been at a competition together with the most different people.',
+    about: 'Who has been at competitions with the most different people.',
     sources: { cubing: 'most-met-persons' },
     needs: ['visits'],
     options: ['region'],
@@ -388,8 +387,8 @@ export default [
       { key: 'count', label: 'People met', type: 'number' },
       { key: 'comps', label: 'Competitions', type: 'number' },
     ],
-    notes: ['Two people have met when both have a result at the same competition. Everybody is counted once, however often they met.',
-      'The region is that of the person; the people they met are from anywhere.'],
+    notes: ['People have met if they both have a result at the same competition.',
+      'The region applies to the person listed, not to the people they met.'],
     run(d, o) {
       const { person, comp, comps, rows } = d.visits;
       const { order, from } = visitsByPerson(d);
@@ -439,7 +438,7 @@ export default [
     id: 'longest-competitions-path',
     title: 'Longest path through competitions',
     group: 'Participation',
-    about: 'Who has travelled the farthest from competition to competition, as the crow flies.',
+    about: 'Who has traveled the farthest from competition to competition, in a straight line.',
     sources: { klosko: 'longest_competitions_path' },
     needs: ['visits', 'places'],
     options: ['region'],
@@ -447,10 +446,8 @@ export default [
       { key: 'person', label: 'Person', type: 'person' },
       { key: 'km', label: 'Distance', type: 'number', unit: 'km' },
     ],
-    notes: ['The distance is the sum of the shortest ways over the globe from each competition of a person to their next one, the earth having a radius of 6,371 km.',
-      'The competitions come by their last day; where somebody was at two on the same day, the order the WCA lists them in decides.',
-      'A competition that was held in several countries at once is left out of the path, and so is one the WCA has no place for.',
-      'The source takes a competition without a place to be at 0° north and 0° east, and goes by the first day of a competition.'],
+    notes: ['Competitions held in several countries at once or with no location are left out.',
+      'Jonatan Kłosko’s list orders competitions by first day and puts those with no location at 0° north, 0° east.'],
     run(d, o) {
       const { comp } = d.visits;
       const { order, from } = visitsByPerson(d);
@@ -491,7 +488,7 @@ export default [
     id: 'most-name-parts',
     title: 'Most parts in a name',
     group: 'Participation',
-    about: 'How many people have a name of one part, of two and of more, and where they are from.',
+    about: 'How many people have 1, 2 or more parts in their name.',
     sources: { klosko: 'name_parts_count' },
     needs: ['visits', 'names'],
     options: ['region'],
@@ -500,9 +497,9 @@ export default [
       { key: 'people', label: 'People', type: 'number' },
       { key: 'countries', label: 'Countries of origin', type: 'list' },
     ],
-    notes: ['The parts of a name are its words. The name in a local script that follows some names in brackets is left out.',
-      'Counted are the people who had competed by the day, each under the name the WCA has for them now. Their country is the one of their latest competition.',
-      'Named are the five countries most of them are from, with their share.'],
+    notes: ['Parts are the words of a name, not counting a local-script name in parentheses.',
+      'Uses each person’s current WCA name and the country they last represented.',
+      '“Countries of origin” shows the 5 most common, with their share.'],
     run(d, o) {
       const mask = d.inRegion(o.region);
       const from = d.countryOf;

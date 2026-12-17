@@ -60,17 +60,17 @@ export const findStatistic = (id) => byId.get(id) || null;
  * the subject whose statistics a tool belongs with, where it has one.
  */
 export const PAGES = [
-  { page: 'rankings.html', title: 'Rankings', group: 'Results', about: 'The top 100 of any day, with records and more.' },
-  { page: 'sor.html', title: 'Sum of ranks', group: 'Results', about: 'The all-round ranking of any day.', sources: { wca: 'sum-of-all-ranks' } },
-  { page: 'clubs.html', title: 'Sub-X clubs', group: 'Results', about: 'Who had broken a barrier, and when.' },
-  { page: 'person.html', title: 'Competitors', group: 'Participation', about: 'Anybody’s profile as it stood on any day.' },
-  { page: 'versus.html', title: 'Head-to-head', group: 'Results', about: 'Two competitors through time.' },
-  { page: 'whatif.html', title: 'Your times', group: 'Results', about: 'Where your results stood in history.' },
-  { page: 'psych.html', title: 'Psych sheets', group: 'Competitions and countries', about: 'Any competition, the day before it began.' },
-  { page: 'records.html', title: 'Oldest records', group: 'Records', about: 'The records that had stood the longest.', sources: { wca: 'oldest-standing-records', cubing: 'oldest-records' } },
-  { page: 'today.html', title: 'On this day', group: 'Records', about: 'The records that were set on a day of the year.' },
-  { page: 'countries.html', title: 'Country race', group: 'Competitions and countries', about: 'How many of the world’s best each country had.' },
-  { page: 'map.html', title: 'World map', group: 'Competitions and countries', about: 'The countries of any day, on a map.' },
+  { page: 'rankings.html', title: 'Rankings', group: 'Results', about: 'The top 100 on any date, with record history.' },
+  { page: 'sor.html', title: 'Sum of ranks', group: 'Results', about: 'Ranks in all events, added up.', sources: { wca: 'sum-of-all-ranks' } },
+  { page: 'clubs.html', title: 'Sub-X clubs', group: 'Results', about: 'Who broke a barrier such as sub-10, and when.' },
+  { page: 'person.html', title: 'Competitors', group: 'Participation', about: 'Any competitor’s profile on any date.' },
+  { page: 'versus.html', title: 'Head-to-head', group: 'Results', about: 'Two competitors compared over time.' },
+  { page: 'whatif.html', title: 'Your times', group: 'Results', about: 'How your results would have ranked in the past.' },
+  { page: 'psych.html', title: 'Psych sheets', group: 'Competitions and countries', about: 'The psych sheet of any past competition.' },
+  { page: 'records.html', title: 'Oldest records', group: 'Records', about: 'The longest-standing records.', sources: { wca: 'oldest-standing-records', cubing: 'oldest-records' } },
+  { page: 'today.html', title: 'On this day', group: 'Records', about: 'Records set on this day in past years.' },
+  { page: 'countries.html', title: 'Country race', group: 'Competitions and countries', about: 'Each country’s share of the world’s top 100.' },
+  { page: 'map.html', title: 'World map', group: 'Competitions and countries', about: 'National records and top-ranked people on a map.' },
 ];
 
 /** Where a statistic is found elsewhere: [[name of the site, address], ...]. */

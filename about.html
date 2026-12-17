@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only this site's own scripts, styles and data. No inline scripts or styles anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+  <title>Cubing Time Machine – about</title>
+  <meta name="description" content="What Cubing Time Machine is, everything it can do, and how results are counted.">
+  <meta property="og:title" content="Cubing Time Machine – about">
+  <meta property="og:description" content="What Cubing Time Machine is, everything it can do, and how results are counted.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
+
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/stats.css">
+  <link rel="stylesheet" href="css/front.css">
+
+  <script src="js/ui/theme.js"></script>
+  <script type="module" src="js/pages/about.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#tour">Skip to the guide</a>
+
+  <header class="masthead">
+    <div class="wrap">
+      <div class="masthead-row">
+        <a class="home-link" href="https://twistytools.com/"><span aria-hidden="true">←</span> twistytools.com</a>
+        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
+      </div>
+      <h1>
+        <a class="site-name" href="index.html">
+          <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
+            <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
+            <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
+          </svg>
+          Cubing Time Machine
+        </a>
+      </h1>
+      <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Site"></nav>
+      <script src="js/ui/menu.js"></script>
+      <p class="tagline">What the site can do, and how results are counted.</p>
+    </div>
+  </header>
+
+  <main class="wrap guide-page">
+    <div id="alert" class="alert" role="alert" hidden></div>
+
+    <section class="part part-top" aria-labelledby="about-title">
+      <h2 class="part-date" id="about-title">About</h2>
+      <p class="stat-lead">Cubing Time Machine shows WCA results as they were on any date since 1982. Pick a date, and the rankings, records and statistics change to match.</p>
+      <ul class="jump" aria-label="On this page">
+        <li><a href="#tour">What you can do</a></li>
+        <li><a href="#tips">Easy to miss</a></li>
+        <li><a href="#counting">How results are counted</a></li>
+        <li><a href="#data">The data</a></li>
+        <li><a href="#credits">Credits</a></li>
+      </ul>
+    </section>
+
+    <section class="part" aria-labelledby="tour">
+      <div class="part-head">
+        <h2 class="part-title" id="tour">What you can do</h2>
+        <p class="part-note"><span data-count="tools">11</span> tools and <span data-count="statistics">81</span> statistics, each for any date.</p>
+      </div>
+      <dl class="guide">
+        <div class="guide-row">
+          <dt><a href="rankings.html">Rankings</a></dt>
+          <dd>
+            <p>The top 100 of any event on any date, for the world, a continent or a country.</p>
+            <ul>
+              <li><a href="rankings.html?view=records">Record history</a>: every record and how long it stood.</li>
+              <li><a href="rankings.html?view=leaders">Days at No. 1</a> and <a href="rankings.html?view=tenure">days in the top 100</a>: who stayed the longest.</li>
+              <li><a href="rankings.html?view=countries">Countries</a>: each country’s record and its people in the top 100.</li>
+              <li><strong>Play</strong>: watch a ranking change over time, at up to 8 times the speed.</li>
+              <li><strong>The chart</strong>: drag or click it to change the date. A link under it shows it as a table.</li>
+              <li><strong>Rank a result</strong>: type a result to see where it would have ranked, and until when.</li>
+              <li><strong>Movement since</strong>: places gained or lost since an earlier date, from 1 week to 10 years back.</li>
+              <li><strong>Top</strong>: list up to 1,000 places instead of 100.</li>
+              <li><strong>Filter</strong>: find a name, country or competition in a list.</li>
+            </ul>
+          </dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="person.html">Competitors</a></dt>
+          <dd>
+            <p>Any competitor’s personal bests on any date, with their national, continental and world ranks. Search by name or WCA ID.</p>
+            <ul>
+              <li><strong>Records</strong>: the records they set, the ones they held on that date, and their days as world record holder.</li>
+              <li><strong>World rank over time</strong>: one event over the whole career, with the biggest jumps and the barriers broken.</li>
+              <li><strong>Sum of ranks</strong>: their place in the world, continent and country. Press Calculate.</li>
+              <li><strong>Results by competition</strong>: every round, with personal bests in bold and records tagged.</li>
+              <li>Links under the name open Head-to-head and Your times with this competitor filled in.</li>
+            </ul>
+          </dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="psych.html">Psych sheets</a></dt>
+          <dd>
+            <p>Any past competition as of the day before it began: who competed, with their bests and world ranks. Search by name, city, country or year.</p>
+            <ul>
+              <li><strong>What happened</strong>: the podium with seeds, where the top seed finished, the biggest climbs and the records set.</li>
+              <li><strong>Single or average</strong>: press a column heading to order the sheet by it.</li>
+              <li><strong>Filter</strong>: find a name or country on a sheet.</li>
+              <li>A link above each sheet opens the world rankings of the day before the competition.</li>
+            </ul>
+          </dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="stats.html">All statistics</a></dt>
+          <dd>
+            <p><span data-count="statistics">81</span> statistics in <span data-count="groups">9</span> subjects. Most can be narrowed to an event or a region, and all to a date.</p>
+            <ul>
+              <li>The search field finds a statistic or a tool by any word.</li>
+              <li>Each statistic says how it is counted and links to the list it follows.</li>
+            </ul>
+            <!-- generated:subjects -->
+            <ul class="jump">
+              <li><a href="stats.html#group-records">Records</a> <span class="group-count">9</span></li>
+              <li><a href="stats.html#group-results">Results</a> <span class="group-count">11</span></li>
+              <li><a href="stats.html#group-medals-and-places">Medals and places</a> <span class="group-count">8</span></li>
+              <li><a href="stats.html#group-podiums-and-near-misses">Podiums and near misses</a> <span class="group-count">10</span></li>
+              <li><a href="stats.html#group-solves-and-milestones">Solves and milestones</a> <span class="group-count">9</span></li>
+              <li><a href="stats.html#group-averages-of-many-solves">Averages of many solves</a> <span class="group-count">5</span></li>
+              <li><a href="stats.html#group-participation">Participation</a> <span class="group-count">13</span></li>
+              <li><a href="stats.html#group-competitions-and-countries">Competitions and countries</a> <span class="group-count">12</span></li>
+              <li><a href="stats.html#group-delegates">Delegates</a> <span class="group-count">4</span></li>
+            </ul>
+            <!-- /generated:subjects -->
+          </dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="sor.html">Sum of ranks</a></dt>
+          <dd><p>Everyone’s ranks in all events added up, for the world, a continent or a country. Pick singles or averages.</p></dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="clubs.html">Sub-X clubs</a></dt>
+          <dd><p>How many people had broken a barrier such as sub-10 by any date, who was first, and how the club grew. Any barrier in any event works. It can also count who was under it the most times.</p></dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="versus.html">Head-to-head</a></dt>
+          <dd><p>Two competitors in one event: their personal bests on one chart, who was ahead for how long, and every lead change.</p></dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="whatif.html">Your times</a></dt>
+          <dd><p>Type in results, or load a competitor’s personal bests, to see until when each would have made the top 100. The list can be any size up to 100,000, for the world, a continent or a country.</p></dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="records.html">Oldest records</a></dt>
+          <dd><p>The national, continental or world records that had stood the longest on any date, and when each was beaten.</p></dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="today.html">On this day</a></dt>
+          <dd><p>The world and continental records set on any day of the year, year by year. A world record that was the first under a barrier is marked.</p></dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="countries.html">Country race</a></dt>
+          <dd><p>How many people each country had in the world’s top 100 or top 1,000 over time, with each country’s peak.</p></dd>
+        </div>
+        <div class="guide-row">
+          <dt><a href="map.html">World map</a></dt>
+          <dd><p>Countries shaded by national record, or by their people in the world’s top 100 or 1,000. A slider moves the map over time.</p></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="part" aria-labelledby="tips">
+      <div class="part-head">
+        <h2 class="part-title" id="tips">Easy to miss</h2>
+      </div>
+      <ul class="guide-list">
+        <li><strong>The date.</strong> Most pages have a date field. Change it to see that page on any date since 1982.</li>
+        <li><strong>Sharing.</strong> The address keeps what you chose, so any view can be shared. Rankings also has a Copy link button.</li>
+        <li><strong>Links.</strong> Names, countries and competitions are links. Most open a profile, a ranking or a psych sheet here.</li>
+        <li><strong>Charts.</strong> Move the pointer over a chart to read its values.</li>
+        <li><strong>Retired events</strong> are included: 3x3x3 With Feet, Magic, Master Magic and old-style Multi-Blind. They are at the end of the event list.</li>
+        <li><strong>Long lists</strong> show their first part. A button under or above them shows the rest.</li>
+        <li><strong>Keyboard.</strong> In the competitor and competition searches, the arrow keys move through the matches, Enter opens one and Escape clears the field.</li>
+        <li><strong>Dark mode</strong> is at the top right of every page.</li>
+      </ul>
+    </section>
+
+    <section class="part" aria-labelledby="counting">
+      <div class="part-head">
+        <h2 class="part-title" id="counting">How results are counted</h2>
+      </div>
+      <ul class="guide-list">
+        <li><strong>Dates.</strong> A result counts from the last day of its competition. The WCA results do not give the day of each round.</li>
+        <li><strong>Newest results.</strong> The WCA publishes results a few days after a competition, so the last few days can be incomplete.</li>
+        <li><strong>Ties</strong> share a place. A tie for the last place of a list shows everyone tied.</li>
+        <li><strong>Regions.</strong> A result belongs to the country the person represented at the time, and to that country’s continent. A person who changed country can be in the lists of both.</li>
+        <li><strong>Records.</strong> WR, CR and NR mark the results the WCA flagged as world, continental and national records at the time.</li>
+        <li><strong>Official results only.</strong> Everything comes from the results the WCA publishes, retired events included.</li>
+        <li><strong>Statistics.</strong> Some count in their own way. Each one says how under “How this is counted”.</li>
+      </ul>
+    </section>
+
+    <section class="part" aria-labelledby="data">
+      <div class="part-head">
+        <h2 class="part-title" id="data">The data</h2>
+      </div>
+      <ul class="guide-list">
+        <li>The site is rebuilt every night from the results the World Cube Association publishes.</li>
+        <li id="fresh" hidden></li>
+        <li id="pending" hidden></li>
+      </ul>
+    </section>
+
+    <section class="part" aria-labelledby="credits">
+      <div class="part-head">
+        <h2 class="part-title" id="credits">Credits</h2>
+      </div>
+      <ul class="guide-list">
+        <li><strong>Results</strong>: the <a href="https://www.worldcubeassociation.org/results" rel="noopener">World Cube Association</a>.</li>
+        <li><strong>Statistics</strong>: they follow lists published by <a href="https://statistics.worldcubeassociation.org/" rel="noopener">WCA Statistics</a>, <a href="https://jonatanklosko.github.io/wca_statistics/" rel="noopener">Jonatan Kłosko’s WCA statistics</a> and <a href="https://cubing.com/results/statistics" rel="noopener">cubing.com</a>. Each statistic links to its original.</li>
+        <li><strong>Map outlines</strong>: <a href="https://www.naturalearthdata.com/" rel="noopener">Natural Earth</a>.</li>
+        <li><strong>Event icons</strong>: <a href="https://github.com/cubing/icons" rel="noopener">cubing icons</a>.</li>
+        <li>Cubing Time Machine is part of <a href="https://twistytools.com/">twistytools.com</a>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p id="attribution">
+        This information is based on competition results owned and maintained by the World Cube Association, published at
+        <a href="https://worldcubeassociation.org/results">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
+      </p>
+      <p>Cubing Time Machine is an unofficial fan project. It is not affiliated with or endorsed by the World Cube Association.</p>
+    </div>
+  </footer>
+</body>
+</html>

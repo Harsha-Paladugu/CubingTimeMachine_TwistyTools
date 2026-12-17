@@ -45,7 +45,7 @@ start(async (meta) => {
     row.top.textContent = '';
     row.one.textContent = '';
     if (!parsed || parsed.error) {
-      row.rank.textContent = parsed ? `Type ${resultHint(row.event.format, row.kind).expected}.` : '';
+      row.rank.textContent = parsed ? resultHint(row.event.format, row.kind).expected : '';
       return;
     }
     row.rank.textContent = '…';
@@ -67,7 +67,7 @@ start(async (meta) => {
 
   function all() {
     $('top-head').textContent = `In the top ${number(topOf())} until`;
-    note(`Places in ${regionName(meta, $('region').value)}. A result is in the top ${number(topOf())} until the day that many people had a better one.`);
+    note(`Ranks in ${regionName(meta, $('region').value)}.`);
     writeParams({ region: $('region').value === 'world' ? '' : $('region').value, top: topOf() === 100 ? '' : topOf(), id: picked });
     for (const row of rows) if (row.input.value.trim() !== '') work(row);
   }
@@ -86,7 +86,7 @@ start(async (meta) => {
     try {
       const person = await loadPerson(id);
       if (!person) {
-        $('wca-picked').textContent = `Nobody has the WCA ID ${id}.`;
+        $('wca-picked').textContent = `No one has the WCA ID ${id}.`;
         return;
       }
       picked = id;
@@ -101,7 +101,7 @@ start(async (meta) => {
       }
       all();
     } catch (error) {
-      $('wca-picked').textContent = `The profile could not be loaded (${reasonOf(error)}).`;
+      $('wca-picked').textContent = `Could not load the profile (${reasonOf(error)}).`;
     }
   }
   personPicker($('wca'), $('wca-list'), meta, fill);

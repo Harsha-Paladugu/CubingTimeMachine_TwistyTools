@@ -78,7 +78,7 @@ export default [
     id: 'average-of-n',
     title: 'Average of 5, 12, 25, 50 or 100',
     group: GROUP,
-    about: 'The best average somebody has had over consecutive official attempts, from one round into the next.',
+    about: 'Each person’s best average over consecutive official attempts, across rounds and competitions.',
     sources: { klosko: SIZES.map((n) => `average_of_${n}`) },
     needs: ['person', 'best', 'attempts'],
     options: ['event', 'region'],
@@ -89,16 +89,10 @@ export default [
       { key: 'value', label: `Ao${o.n || ''}`, title: `Average of ${o.n || 'so many'} consecutive attempts`, type: 'result', kind: 'average' },
       { key: 'times', label: 'Attempts', type: 'list' },
     ],
-    notes: ['The attempts of somebody in the event are put in a row: by competition (by its last day), by round as held, then first to fifth attempt.',
-      'Every run of so many attempts in that row is an average. The best and the worst twentieth of them, rounded up, do not count:'
-        + ' one each of 5 and of 12, two of 25, three of 50, five of 100. A DNF is the worst there is; with more DNFs than may be left out there is no average.',
-      'An attempt that was not started (DNS) is no attempt and is passed over. Head-to-head finals are left out, as in the source: the data has only the'
-        + ' first five attempts of their matches.',
-      'Everybody is listed once, with their best average and the first run of attempts that gave it.',
-      'Jonatan Kłosko’s lists put the competitions in the order of their first day, and those that began on the same day together, round by round, which mixes'
-        + ' the attempts of somebody who was at two of them. Here the competitions come by their last day and the attempts of each stay together, so a few'
-        + ' people have another average than there.',
-      'His lists look only at the 500 people with the best singles; here everybody is looked at who can still make the list.'],
+    notes: ['Attempts are lined up by competition (by last day), round and attempt order, skipping unstarted attempts (DNS) and head-to-head finals.',
+      'The best and worst attempts are dropped: 1 each of 5 or 12, 2 of 25, 3 of 50, 5 of 100.',
+      'A DNF is the worst attempt, and a run with more DNFs than are dropped has no average.',
+      'Jonatan Kłosko’s lists order competitions by first day and check only the top 500 people by single, so a few entries differ.'],
     run(d, o) {
       const t = d.table(o.event);
       const { n } = o;
@@ -156,7 +150,7 @@ export default [
     id: 'moving-average',
     title: 'Moving average',
     group: GROUP,
-    about: 'How well somebody has been doing lately: their averages, the newer the heavier.',
+    about: 'A mean of each person’s averages in which newer ones count more.',
     sources: { klosko: 'moving_average', cubing: 'moving-average?eventId=333' },
     needs: ['person', 'average'],
     options: ['event', 'region'],
@@ -166,13 +160,10 @@ export default [
       { key: 'value', label: 'Moving average', type: 'result', kind: 'average' },
       { key: 'count', label: 'Averages', type: 'number' },
     ],
-    notes: ['A weighted mean of the averages of somebody in the event (an exponential moving average): the newest average has the weight 1, the one before it 0.8,'
-        + ' the one before that 0.64, and so on.',
-      'So the last five averages make up about two thirds of it, and older ones fade quickly.',
-      'Averages without a result (DNF) are passed over. Listed is who has at least 5 averages.',
-      'The averages come in the order of the competitions by their last day, as on cubing.com. Jonatan Kłosko’s list goes by their first day, and so has'
-        + ' another number for a few people who were at two competitions at the same time.',
-      'The blindfolded events are left out, as they are there.'],
+    notes: ['The newest average has weight 1, the one before it 0.8, then 0.64, and so on.',
+      'DNF averages are skipped, and only people with at least 5 averages are listed.',
+      'Jonatan Kłosko’s list orders competitions by first day, not last, so a few people get a different number.',
+      'Blindfolded events are left out.'],
     run(d, o) {
       const t = d.table(o.event);
       const { person, average, rows } = t;
@@ -195,7 +186,7 @@ export default [
     id: 'best-counting-single',
     title: 'Best single counting into an average of 5',
     group: GROUP,
-    about: 'The best attempts that counted in an average of 5: neither the best nor the worst of their five.',
+    about: 'Best attempts that counted in an average of 5.',
     sources: { klosko: 'best_single_counting_into_average' },
     needs: ['person', 'best', 'average', 'attempts'],
     options: ['event', 'region'],
@@ -206,9 +197,9 @@ export default [
       { key: 'average', label: 'Average', type: 'result', kind: 'average' },
       { key: 'comp', label: 'Competition', type: 'comp' },
     ],
-    notes: ['Of the five attempts of an average the best and the worst do not count. Listed are the three that do, each on its own:'
-        + ' one average can be there up to three times.',
-      'Of two attempts that are equally the best, one counts. Only rounds held as an average of 5 are looked at, and only results with an average.'],
+    notes: ['Of the 5 attempts, the best and worst do not count, and the other 3 are listed separately.',
+      'When 2 attempts tie for best, one of them counts.',
+      'Only rounds held as an average of 5 are included, and only results with an average.'],
     run(d, o) {
       const t = d.table(o.event);
       const mask = d.inRegion(o.region);
@@ -249,7 +240,7 @@ export default [
     id: 'best-potential-fmc-mean',
     title: 'Best potential FMC mean',
     group: GROUP,
-    about: 'The rounds of Fewest Moves with the best mean of three, had one person found the best solution of every attempt.',
+    about: 'Fewest Moves rounds ranked by the mean of the best result in each attempt.',
     sources: { klosko: 'best_potential_fmc_mean' },
     needs: ['best', 'attempts'],
     options: ['region'],
@@ -261,8 +252,9 @@ export default [
       { key: 'second', label: 'Attempt 2', type: 'number' },
       { key: 'third', label: 'Attempt 3', type: 'number' },
     ],
-    notes: ['For each of the three attempts of a round the best result anybody had in it is taken; the mean of the three is what is listed.',
-      'A round counts when each of its three attempts was solved by somebody. A competition with several such rounds is listed once for each.',
+    notes: ['For each attempt, the best result by anyone in the round is used.',
+      'A round counts when each of its 3 attempts was solved by someone.',
+      'A competition is listed once for each such round.',
       'The region is where the competition was held.'],
     run(d, o) {
       const t = d.table('333fm');
@@ -292,7 +284,7 @@ export default [
     id: 'most-solves-before-bld-success',
     title: 'Most solves before a successful BLD attempt',
     group: GROUP,
-    about: 'Who needed the most blindfolded attempts in competition before the first one was a success.',
+    about: 'Most blindfolded attempts before a first success.',
     sources: { klosko: 'most_solves_before_bld_success' },
     needs: ['person', 'best', 'attempts'],
     options: ['event', 'region'],
@@ -302,8 +294,8 @@ export default [
       { key: 'count', label: 'Attempts', title: 'Attempts before the first success', type: 'number' },
       { key: 'comp', label: 'First success', type: 'comp' },
     ],
-    notes: ['Counted are the attempts of somebody in the event that came before their first success: all of them DNFs.',
-      'Listed is only who has had a success by the day. An attempt that was not started (DNS) is no attempt.'],
+    notes: ['Counts DNFs before the first success in the chosen event, not unstarted attempts (DNS).',
+      'Only people with a success are listed.'],
     run(d, o) {
       const t = d.table(o.event);
       const { person, rows, attempts } = t;

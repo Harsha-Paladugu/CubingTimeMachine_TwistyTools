@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – head-to-head</title>
-  <meta name="description" content="Two competitors and one event: their personal bests through time, who was ahead when, and for how long.">
+  <meta name="description" content="Compare two competitors in one event over time: their personal bests, who was ahead, and for how long.">
   <meta property="og:title" content="Cubing Time Machine – head-to-head">
-  <meta property="og:description" content="Two competitors and one event: their personal bests through time, who was ahead when, and for how long.">
+  <meta property="og:description" content="Compare two competitors in one event over time: their personal bests, who was ahead, and for how long.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -47,13 +47,13 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">Two competitors and one event: their personal bests through time, who was ahead when, and for how long.</p>
+      <p class="tagline">Compare two competitors in one event over time.</p>
     </div>
   </header>
 
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <section id="controls" class="controls stat-controls" aria-label="What to show">
@@ -99,9 +99,10 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>The lines</strong> are the personal bests of the two people in the chosen event: each step down is an improvement, counted from the last day of its competition.</li>
-        <li><strong>Ahead</strong> is whoever had the better personal best at the end of a day. Days are only counted from the day both of them had a result.</li>
-        <li><strong>The table</strong> lists every day the lead changed hands.</li>
+        <li><strong>The lines</strong>: each person’s personal best over time. Lower is better.</li>
+        <li><strong>Ahead</strong>: the person with the better personal best that day. Days count from the first day both had a result.</li>
+        <li><strong>The table</strong> lists every date the lead changed.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
     </section>
   </main>

@@ -40,7 +40,7 @@ start(async (meta) => {
       if (mine !== token) return;
       const table = file[kind];
       const ranking = rankingAt(table, file.persons.length, day, SHOWN);
-      $('lead').textContent = `The first ${number(ranking.length)} of the world in ${event.name} ${kind} on ${formatLong(day)}.`;
+      $('lead').textContent = `The world’s top ${number(ranking.length)} in ${event.name} ${kind} on ${formatLong(day)}.`;
       note('');
       showTable('<tr><th scope="col" class="col-rank">#</th><th scope="col" class="col-name">Name</th><th scope="col">Country</th>'
         + '<th scope="col" class="col-num">Result</th></tr>',
@@ -48,7 +48,7 @@ start(async (meta) => {
         + `<td class="col-name">${personLink(...file.persons[table.p[row]])}</td><td>${esc(countryName(meta, file.countries[table.k[row]]))}</td>`
         + `<td class="col-num"><strong>${esc(formatResult(table.v[row], event.format, kind))}</strong></td></tr>`).join(''));
     } catch (error) {
-      if (mine === token) note(`This could not be loaded (${reasonOf(error)}).`);
+      if (mine === token) note(`Could not load this (${reasonOf(error)}).`);
     }
   }
 

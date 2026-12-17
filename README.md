@@ -95,9 +95,13 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   records were set on this day of the year and which are the newest - and
   lists every tool and every statistic by subject. "All statistics" has a line
   about each of them and a field that finds one by a word.
+- "About" (`about.html`) is the guide to the site: every tool and what it can
+  do, what is easy to miss, how results are counted, where the data comes from
+  and whose work the site builds on.
 - A menu at the top of every page leads to the front page, the rankings, the
-  competitors, the psych sheets and the list of all statistics (it is in
-  `js/ui/menu.js`), and a link above it back to <https://twistytools.com/>.
+  competitors, the psych sheets, the list of all statistics and the page about
+  the site (it is in `js/ui/menu.js`), and a link above it back to
+  <https://twistytools.com/>.
 - Filter a list by name or country (the Top 100 and the Record history also by
   competition), and copy a link that opens exactly the view you are looking
   at.
@@ -837,7 +841,7 @@ folders, and each folder only uses the ones above it in this list:
 
 | Path | What it is |
 | --- | --- |
-| `*.html` | The pages. `index.html` the front page · `rankings.html` rankings · `stats.html` all statistics, and any one of them · `psych.html` psych sheets · `person.html` competitors · `versus.html` head-to-head · `whatif.html` your times · `clubs.html` sub-X clubs · `countries.html` country race · `sor.html` sum of ranks · `records.html` oldest records · `today.html` on this day · `map.html` world map. |
+| `*.html` | The pages. `index.html` the front page · `about.html` about the site · `rankings.html` rankings · `stats.html` all statistics, and any one of them · `psych.html` psych sheets · `person.html` competitors · `versus.html` head-to-head · `whatif.html` your times · `clubs.html` sub-X clubs · `countries.html` country race · `sor.html` sum of ranks · `records.html` oldest records · `today.html` on this day · `map.html` world map. |
 | `js/core/engine.js` | Rebuilds a ranking for a date from a data file. |
 | `js/core/stats.js` | Record histories, days at No. 1 and in the top 100, countries. |
 | `js/core/lookup.js` | Reads an everyone file: the place of any result on any day. |
@@ -850,7 +854,7 @@ folders, and each folder only uses the ones above it in this list:
 | `js/core/lists.js`, `js/core/input.js`, `js/core/format.js`, `js/core/dates.js`, `js/core/text.js`, `js/core/url.js`, `js/core/axis.js` | Small helpers: the sizes a list can have, what may be typed into a field, how results, dates and numbers are written, the address of the rankings page, the ticks of an axis. |
 | `js/ui/menu.js` | The menu: one line, the same on every page. |
 | `js/ui/moved.js` | Sends an old address of the rankings on from the front page to `rankings.html`. |
-| `scripts/front_index.mjs` | Writes the index of the front page (every tool and every statistic) into `index.html`, from `js/stats/index.js`. |
+| `scripts/front_index.mjs` | Writes the index of the front page (every tool and every statistic) into `index.html`, and the subjects and the numbers of `about.html`, from `js/stats/index.js`. |
 | `js/ui/site.js` | What every page needs: links, the event strip, loading, the theme switch. |
 | `js/ui/kit.js` | What the pages of the further statistics share: how a page starts, its cached files, its controls, its address, the field somebody is looked up in. |
 | `js/ui/plot.js`, `js/ui/chart.js` | A small line chart for the further statistics, and the timeline chart of the rankings (which doubles as the date slider). |
@@ -910,7 +914,8 @@ started from the template:
    an event, a kind and a date to choose and a table.
 2. Add the line it prints to `PAGES` in `js/stats/index.js` and run
    `node scripts/front_index.mjs`. That lists the page among the tools of the
-   front page and of "All statistics".
+   front page and of "All statistics". Then give it a row in the guide of
+   `about.html` (a test fails until it has one).
 3. Replace `run()` in `js/pages/streaks.js` with your own. `js/ui/kit.js` has the
    loaders (`loadRanking`, `loadEveryone`, `loadPerson`, every file is asked
    for once and kept), the controls (`fillSelect`, `regionOptions`,

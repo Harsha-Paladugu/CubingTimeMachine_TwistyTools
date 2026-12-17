@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – world map</title>
-  <meta name="description" content="The world, country by country: shaded by the national record, or by how many people a country has in the world's list - on any day.">
+  <meta name="description" content="A world map shaded by national record or top-ranked people, on any date.">
   <meta property="og:title" content="Cubing Time Machine – world map">
-  <meta property="og:description" content="The world, country by country: shaded by the national record, or by how many people a country has in the world's list - on any day.">
+  <meta property="og:description" content="A world map shaded by national record or top-ranked people, on any date.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -47,13 +47,13 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">The world, country by country: shaded by the national record, or by how many people a country has in the world's list - on any day.</p>
+      <p class="tagline">A world map shaded by national record or top-ranked people, on any date.</p>
     </div>
   </header>
 
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <section id="controls" class="controls stat-controls" aria-label="What to show">
@@ -74,7 +74,7 @@
         <input id="date" class="date-input" type="date" required>
       </div>
       <div class="field map-slider">
-        <label class="field-label" for="slider">Through time</label>
+        <label class="field-label" for="slider">Over time</label>
         <input id="slider" type="range" step="1">
       </div>
     </section>
@@ -99,10 +99,10 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>The national record</strong> shades the countries by the place their record has among all national records of the day: the five best are the darkest.</li>
-        <li><strong>People in the list</strong> shades them by how many people they have in the world's top 100 or top 1,000 of the day.</li>
-        <li><strong>The slider</strong> moves the map through time; the table under it and the address follow when it is let go. A country in the table links to its ranking of that day.</li>
-        <li><strong>Small countries</strong> that have something are squares near their place. The outlines are Natural Earth's (naturalearthdata.com, public domain).</li>
+        <li><strong>National record</strong>: a country’s shade shows where its record ranks among all national records.</li>
+        <li><strong>The slider</strong> moves the map over time. The table updates when you let go.</li>
+        <li><strong>Small countries</strong> with a value are drawn as squares. Map outlines: Natural Earth.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
     </section>
   </main>

@@ -472,10 +472,10 @@ export function spanOf(index) {
  *   count, firstYear, lastYear   what spanOf says about the list
  */
 export function finderNote({ loading, text, total, rows, count, firstYear, lastYear }) {
-  if (loading) return 'Loading the list of competitions…';
+  if (loading) return 'Loading competitions…';
   if (!hasWords(text)) return `The newest of ${plural(count, 'competition')} from ${firstYear} to ${lastYear}.`;
-  if (total === 0) return `No competition matches “${text.trim()}”. Try fewer words, or a part of the name, the city or the year.`;
-  if (total > rows) return `${number(total)} competitions match; the first ${number(rows)} are shown.`;
+  if (total === 0) return `No competition matches “${text.trim()}”. Try fewer words.`;
+  if (total > rows) return `${number(total)} competitions match. Showing the first ${number(rows)}.`;
   return `${plural(total, 'competition')} ${total === 1 ? 'matches' : 'match'}.`;
 }
 
@@ -583,8 +583,8 @@ export function headOf({ kind, comp, competition, countries, exportDay }) {
 export function notFoundSentence(comp, exportDay) {
   const id = Array.from(comp).slice(0, SHOWN_ID).join('');
   const built = exportDay == null ? '' : ` (WCA export of ${formatMedium(exportDay)})`;
-  return `This data has no competition with the id “${id}”. The address may be misspelt, or the results of the competition `
-    + `had not been published when the data was built${built}. Look it up by name in the field above.`;
+  return `No competition has the id “${id}”. The address may be wrong, or its results were not published yet${built}. `
+    + 'Look it up by name above.';
 }
 
 // ───────────────────────── what could not be loaded ─────────────────────────
@@ -598,9 +598,9 @@ export function reasonOf(error) {
   return String(error?.message || 'network error').replace(/\?v=[^\s)]*/g, '');
 }
 
-export const listFailure = (error) => `The list of competitions could not be loaded (${reasonOf(error)}). Without it no competition can be looked up.`;
+export const listFailure = (error) => `Could not load the list of competitions (${reasonOf(error)}).`;
 
-export const sheetFailure = (error) => `The psych sheets of this competition could not be loaded (${reasonOf(error)}).`;
+export const sheetFailure = (error) => `Could not load this competition (${reasonOf(error)}).`;
 
 // ───────────────────────── small print ─────────────────────────
 
@@ -621,8 +621,8 @@ export function hasCompetitionFiles(meta) {
 export function dataNote(competitions, exportDay) {
   const of = exportDay == null ? '' : ` of ${formatMedium(exportDay)}`;
   const lines = Number.isFinite(competitions.entries) && competitions.entries > 0
-    ? `, ${plural(competitions.entries, 'line')} in all – one for everybody in every event they took part in`
+    ? `, ${plural(competitions.entries, 'line')} in all`
     : '';
-  return `Built from the WCA results export${of}: the psych sheets of ${plural(competitions.count, 'competition')}${lines}. `
-    + 'A competition whose results the WCA had not published by then is not here yet.';
+  return `From the WCA results export${of}: psych sheets of ${plural(competitions.count, 'competition')}${lines}. `
+    + 'Competitions without published results are missing.';
 }

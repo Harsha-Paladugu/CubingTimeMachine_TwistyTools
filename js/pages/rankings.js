@@ -320,7 +320,7 @@ function syncRegionPicker(eventMeta) {
     const column = state.type === 'average' ? 1 : 0;
     const option = (info) => {
       const rows = eventMeta.regions?.[info.key]?.[column] || 0;
-      return `<option value="${esc(info.key)}">${esc(info.name)}${rows ? '' : ' – no results'}</option>`;
+      return `<option value="${esc(info.key)}">${esc(info.name)}${rows ? '' : ' (no results)'}</option>`;
     };
     dom.continent.innerHTML = regionsOfLevel('continent').map(option).join('');
     dom.country.innerHTML = regionsOfLevel('country').map(option).join('');
@@ -373,11 +373,11 @@ function fillSmallPrint() {
   // top N of its country, of its continent and of the world is in three lists - and the sentence says so.
   const several = regionInfo.size > 1;
   const regions = several ? `${number(regionInfo.size)} regions and ` : '';
-  const waiting = pendingCompetitions(meta.pending, null, '; they will show up here once it has');
-  dom.dataNote.textContent = `Built from the WCA results export${exportDay != null ? ` of ${formatMedium(exportDay)}` : ''}: `
-    + `${number(totals.results)} results from ${number(totals.competitions)} competitions and ${number(totals.persons)} competitors, `
-    + `boiled down to ${number(totals.regionRows || totals.keptRows)} entries in the top-${meta.topN} lists of ${regions}${meta.events.length} events`
-    + `${several ? ' (a result that made several lists is counted in each)' : ''}. The newest results are from ${formatMedium(meta.lastResultDay)}.`
+  const waiting = pendingCompetitions(meta.pending);
+  dom.dataNote.textContent = `From the WCA results export${exportDay != null ? ` of ${formatMedium(exportDay)}` : ''}: `
+    + `${number(totals.results)} results, ${number(totals.competitions)} competitions, ${number(totals.persons)} competitors. `
+    + `The top-${meta.topN} lists of ${regions}${meta.events.length} events hold ${number(totals.regionRows || totals.keptRows)} entries`
+    + `${several ? ' (a result in several lists counts in each)' : ''}. Newest results: ${formatMedium(meta.lastResultDay)}.`
     + (waiting ? ` ${waiting}` : '');
 }
 
@@ -647,7 +647,7 @@ function setPlayingUi() {
   // The button is named after what it does next ("Play" / "Pause"); no pressed state on top of that.
   dom.play.classList.toggle('is-playing', playing);
   dom.playLabel.textContent = playing ? 'Pause' : 'Play';
-  dom.play.title = playing ? 'Pause the playback' : 'Play history forward from the selected date';
+  dom.play.title = playing ? 'Pause playback' : 'Play history from the chosen date';
 }
 
 function stopPlaying() {
@@ -765,7 +765,7 @@ function refreshTimeline(eventMeta, region, table, topN) {
     rising = true;
     if (mixed) lastPlaceCharted = false;
     if (mixed) charted = (value) => !isOld(value);
-    unitText = mixed ? ', in points (old- and new-style results are mixed here: only new-style No. 1 results are charted)'
+    unitText = mixed ? ', in points (old-style results are not charted)'
       : allOld ? ', in cubes solved' : ', in points (cubes solved minus cubes missed)';
   } else if (format === 'number') {
     toUnits = kind === 'average' ? (value) => value / 100 : (value) => value;
@@ -881,11 +881,11 @@ function renderTimelineTable() {
     // The first year of a run is the one in which the values became what they are (or the list began): it gets a
     // dated row of its own. Only the years after it saw no change; they share a row, which leads to their last day.
     const quiet = run.year - run.fromYear;
-    if (quiet > 0) addRow(run, endOf(run.year), quiet === 1 ? formatMedium(endOf(run.year)) : `${run.fromYear + 1} – ${run.year}, no change`);
+    if (quiet > 0) addRow(run, endOf(run.year), quiet === 1 ? formatMedium(endOf(run.year)) : `${run.fromYear + 1} to ${run.year}, no change`);
     addRow(run, endOf(run.fromYear), formatMedium(endOf(run.fromYear)));
   }
   const place = `${nth(info.topN)} place`;
-  dom.timelineTable.innerHTML = '<p class="notice">The values at the end of each year, newest first.'
+  dom.timelineTable.innerHTML = '<p class="notice">Year-end values, newest first.'
     + `${lastPlaceToo ? ` ${esc(place)} is the last place while fewer are ranked.` : ''}</p>`
     + '<table class="data-table mini-table"><thead><tr><th scope="col">Date</th><th scope="col">No. 1</th>'
     + (lastPlaceToo ? `<th scope="col">${esc(place)}</th><th scope="col">Places filled</th>` : '')
@@ -960,7 +960,7 @@ function tagKey(seen) {
     .map((marker) => `<span class="tag ${tagClass(marker)}">${esc(marker)}</span> ${esc(RECORD_NAMES[marker] || 'continental record')}`);
 }
 
-const KEY_DROPPED = '<span class="key-symbol">( )</span> best and worst solve, not counted in the average';
+const KEY_DROPPED = '<span class="key-symbol">( )</span> best and worst solve, not counted';
 const keyMark = (text) => `<span class="key-mark" aria-hidden="true"></span>${esc(text)}`;
 
 /**
@@ -1051,7 +1051,7 @@ function firstResultsNote(eventMeta, region, firstDay, who) {
   if (firstDay == null) {
     const whose = region.level === 'world' ? '' : region.level === 'continent' ? ` from ${esc(region.name)}` : ` representing ${esc(region.name)}`;
     return `<p class="empty-title">No ${esc(eventMeta.name)} ${kind}s for ${esc(region.name)}</p>`
-      + `<p>The WCA results hold no official ${kind} in this event by anybody${whose}.</p>`;
+      + `<p>No one${whose} has an official ${kind} in this event.</p>`;
   }
   return `<p class="empty-title">No official ${esc(eventMeta.name)} ${kind}s ${esc(who)}yet</p>`
     + `<p>The first one is from ${esc(formatMedium(firstDay))}.</p>`
@@ -1249,14 +1249,14 @@ function recordMargin(value, best, format, kind) {
   return '';
 }
 
-/** The parts of one sentence. A line breaks between two parts; inside a part only when it is wider than the line. */
+/** The parts of one sentence, or with '.' as the separator short sentences. A line breaks between two parts; inside a part only when it is wider than the line. */
 const sentenceOf = (items, separator) => items
   .map((item, i) => `<span class="lookup-item">${i ? item : item[0].toUpperCase() + item.slice(1)}${i < items.length - 1 ? separator : '.'}</span>`)
   .join(' ');
 
 /** A place in a few words, for the regions around the chosen one. */
 function shortStanding(place, now) {
-  if (!place.total) return `nobody ${now ? 'has' : 'had'} a result yet`;
+  if (!place.total) return `no one ${now ? 'has' : 'had'} a result yet`;
   if (place.better >= place.total) return place.total === 1 ? 'behind the only person with a result' : `behind all ${number(place.total)}`;
   return `${nth(place.better + 1)} of ${number(place.total)}${place.equal ? ` (shared with ${number(place.equal)})` : ''}`;
 }
@@ -1304,12 +1304,12 @@ function renderLookup(ctx) {
   const shown = `<strong>${esc(lookup.shown)}</strong>`;
   const entry = everyoneFile();
   if (entry.status === 'loading') {
-    show(`<p class="lookup-more">Loading the data to rank ${shown}…</p>`, '');
+    show('<p class="lookup-more">Loading…</p>', '');
     return null;
   }
   if (entry.status === 'error') {
     const reason = String(entry.error?.message || 'network error').replace(/\?v=[^\s)]*/, '');
-    const text = `The data to rank ${lookup.shown} could not be loaded (${reason}).`;
+    const text = `Could not rank ${lookup.shown} (${reason}).`;
     show(`<p class="lookup-more">${esc(text).replace(esc(lookup.shown), shown)} `
       + '<button type="button" class="link-button lookup-action" data-lookup-retry>Try again</button></p>', text);
     return null;
@@ -1329,7 +1329,7 @@ function renderLookup(ctx) {
   let sentence;
   let caption = '';
   if (!here.total) {
-    sentence = `Nobody ${where} ${now ? 'has' : 'had'} a result yet: there ${now ? 'is' : 'was'} nothing to rank ${shown} against.`;
+    sentence = `No one ${where} ${now ? 'has' : 'had'} a result yet.`;
   } else if (last) {
     sentence = `${shown} ${ranks} <strong>last</strong> ${where}, `
       + `behind ${here.total === 1 ? 'the only person with a result' : `all ${people(here.total)}`}.`;
@@ -1341,8 +1341,8 @@ function renderLookup(ctx) {
       const record = recordOf(region);
       const best = table && ctx.ranking.length ? table.v[ctx.ranking[0].row] : 0;
       const margin = here.equal || !best ? '' : recordMargin(value, best, format, kind);
-      sentence += here.equal ? `: level with ${record}` : `: ${record}${margin ? ` by ${esc(margin)}` : ''}`;
-      caption = here.equal ? `${now ? 'would equal' : 'would have equalled'} ${record}` : `${now ? 'would be' : 'would have been'} ${record}`;
+      sentence += here.equal ? `: tied with ${record}` : `: ${record}${margin ? ` by ${esc(margin)}` : ''}`;
+      caption = here.equal ? `${now ? 'would tie' : 'would have tied'} ${record}` : `${now ? 'would be' : 'would have been'} ${record}`;
     } else {
       caption = here.equal ? `${now ? 'would share' : 'would have shared'} ${nth(place)} place` : `${ranks} ${nth(place)}`;
     }
@@ -1380,20 +1380,20 @@ function renderLookup(ctx) {
   // Until when: these dates do not depend on the chosen date. Left out where nobody ever had a result.
   if (table && table.n) {
     const list = milestones(entry, region.key, value, table.d[0]);
-    const name = (n) => (n === 1 ? 'No. 1' : `top ${number(n)}`);
+    const name = (n) => (n === 1 ? 'No. 1' : `Top ${number(n)}`);
     const dateButton = (day) => `<button type="button" class="link-button" data-day="${day}">${esc(formatMedium(day))}</button>`;
     // Nothing is said twice: of several "never" only the widest, of several "still" only the narrowest.
     const never = list.filter((item) => item.day === -1).pop();
     const still = list.find((item) => item.day === null);
     const parts = [];
-    if (never) parts.push(never.n === 1 ? 'never No. 1' : `never in the top ${number(never.n)}`);
+    if (never) parts.push(never.n === 1 ? 'Never No. 1' : `Never in the top ${number(never.n)}`);
     for (const item of list) {
       if (item.day !== null && item.day !== -1) parts.push(`${name(item.n)} until ${dateButton(item.day)}`);
     }
-    if (still) parts.push(still.n === 1 ? 'still No. 1' : `still in the top ${number(still.n)}`);
+    if (still) parts.push(still.n === 1 ? 'Still No. 1' : `Still in the top ${number(still.n)}`);
     // The region is named once, with the first part.
     parts[0] = parts[0].includes(' until ') ? parts[0].replace(' until ', ` ${where} until `) : `${parts[0]} ${where}`;
-    html += `<p class="lookup-more">${sentenceOf(parts, ';')}</p>`;
+    html += `<p class="lookup-more">${sentenceOf(parts, '.')}</p>`;
   }
   show(html, spoken);
   return { inList, caption, place, before };
@@ -1428,7 +1428,7 @@ function markerRow(ctx, look) {
     width: ctx.eventMeta.format === 'multi' ? 0 : lookup.shown.length,
     html: '<tr class="marker-row" id="lookup-row" tabindex="-1"><td class="col-rank"></td>'
       + (showMove ? `<td class="col-move">${move}</td>` : '')
-      + `<td class="col-name"><span class="visually-hidden">The result entered: </span>${esc(look.caption)}</td>`
+      + `<td class="col-name"><span class="visually-hidden">Your result: </span>${esc(look.caption)}</td>`
       + `<td class="col-result"><span class="value">${esc(lookup.shown)}</span></td>`
       + `<td class="c-wide" colspan="${rest}"></td></tr>`,
   };
@@ -1542,7 +1542,7 @@ function buildRanking(ctx) {
   }
   if (eventMeta.retired && ranking.length) {
     notes.push(() => (state.day > eventMeta.lastResultDay
-      ? `${eventMeta.name} is no longer an official event; this ranking has been frozen since ${formatMedium(eventMeta.lastResultDay)}.`
+      ? `${eventMeta.name} is retired. This ranking has not changed since ${formatMedium(eventMeta.lastResultDay)}.`
       : ''));
   }
   const key = tagKey(tags);
@@ -1574,7 +1574,7 @@ function buildRanking(ctx) {
     status: () => {
       if (!ranking.length) return 'no results yet.';
       const leader = file.persons[table.p[ranking[0].row]][1];
-      return `${people(ranking.length)} listed. Number 1: ${leader}, ${formatResult(table.v[ranking[0].row], format, kind)}.`;
+      return `${people(ranking.length)} listed. No. 1: ${leader}, ${formatResult(table.v[ranking[0].row], format, kind)}.`;
     },
   };
 }
@@ -1610,7 +1610,7 @@ function buildRecords(ctx) {
     const stood = (beatenOn ?? state.day) - step.day;
     const standing = beatenOn === null;
     let gain = '<span class="muted">first result</span>';
-    if (step.tie) gain = '<span class="muted">equalled</span>';
+    if (step.tie) gain = '<span class="muted">tied</span>';
     else if (i > 0) gain = esc(describeChange(step.value, steps[i - 1].value, format, kind)?.text || 'better');
     for (const row of step.rows) {
       const personIndex = table.p[row];
@@ -1643,7 +1643,7 @@ function buildRecords(ctx) {
   if (rows.length) {
     const beaten = steps.filter((step) => !step.tie).length;
     notes.push(`The record was set ${beaten === 1 ? 'once' : `${number(beaten)} times`} by ${people(holders.size)}`
-      + `${rows.length > beaten ? `, counting records that were equalled or shared: ${number(rows.length)} entries` : ''}.`);
+      + `${rows.length > beaten ? ` (${number(rows.length)} entries with ties)` : ''}.`);
   }
   const key = [keyMark('the record on the chosen date'), ...tagKey(tags)];
   if (measure.dropped) key.push(KEY_DROPPED);
@@ -1734,10 +1734,10 @@ function buildLeaders(ctx) {
   if (rows.length) {
     // The chosen day is not named here (the heading does that): a note whose length changed from day to day
     // would now and then need another line, and the table under it would hop while history plays.
-    notes.push('Counted from the day a record counts until the day a better one does, up to the chosen date. '
-      + 'People who share a record are all number one.');
+    notes.push('Days from a record until a better one, up to the chosen date. '
+      + 'Everyone who shares a record is No. 1.');
     if (eventMeta.retired && state.day > eventMeta.lastResultDay) {
-      notes.push(`${eventMeta.name} is no longer an official event: the last record stands for good, and its days keep counting.`);
+      notes.push(`${eventMeta.name} is retired. The last record stands, and its days keep counting.`);
     }
   }
   return {
@@ -1745,13 +1745,13 @@ function buildLeaders(ctx) {
     head,
     rows,
     notes,
-    key: board.some((entry) => entry.current) ? [keyMark('number one on the chosen date')] : [],
+    key: board.some((entry) => entry.current) ? [keyMark('No. 1 on the chosen date')] : [],
     measure,
     noun: 'people',
     competitions: false,
     empty: firstResultsNote(eventMeta, region, table && table.n ? table.d[0] : null, regionWho(region)),
     status: () => (board.length
-      ? `${peopleHave(board.length)} been number one.${mostDaysText(board, (entry) => file.persons[entry.person][1])}`
+      ? `${peopleHave(board.length)} been No. 1.${mostDaysText(board, (entry) => file.persons[entry.person][1])}`
       : 'no results yet.'),
   };
 }
@@ -1826,15 +1826,15 @@ function buildTenure(ctx) {
       // A list that is not full holds everybody who has a result. One that is exactly full may not: somebody slower
       // than all of them would not be in the data, so that sentence speaks of the list only.
       notes.push(`${everybody.length < topN ? `Fewer than ${number(topN)} people have a result here` : `Exactly ${peopleHave(topN)} been in this list`}, `
-        + `so nobody has dropped out: the days run from each person's first result.`);
+        + `so days run from each person’s first result.`);
     } else {
       // (The chosen day is not named: see the note of buildLeaders.)
-      notes.push(`Days are counted from the day a result puts somebody into the ${top} until the day they drop out, `
-        + `up to the chosen date. A tie for ${nth(topN)} place counts as in; coming back starts a new stretch.`);
+      notes.push(`Days from entering the ${top} until dropping out, up to the chosen date. `
+        + `A tie for ${nth(topN)} place counts as in. Coming back starts a new stretch.`);
     }
     if (only) {
-      notes.push(`Only the people who are in the ${top} on this date are listed (${number(board.length)} of ${number(everybody.length)}), `
-        + 'and the places are counted among them.');
+      notes.push(`Only people in the ${top} on this date: ${number(board.length)} of ${number(everybody.length)}. `
+        + 'Places are counted among them.');
     }
     // Spells without a single new result, in whole calendar years: one that is over (the longest), and one that
     // is still running on the chosen day. An event that is no longer held has a sentence of its own for the latter.
@@ -1842,18 +1842,18 @@ function buildTenure(ctx) {
     const quiet = longestGap(table, state.day);
     const quietYears = quiet ? wholeYears(quiet.from, quiet.to) : 0;
     if (quietYears >= QUIET_YEARS) {
-      notes.push(`Nothing new reached the ${top} between ${formatMedium(quiet.from)} and ${formatMedium(quiet.to)}, `
-        + `so everybody in it kept their place for those ${quietYears} years.`);
+      notes.push(`Nothing new reached the ${top} between ${formatMedium(quiet.from)} and ${formatMedium(quiet.to)}. `
+        + `Everyone in it kept their place for those ${quietYears} years.`);
     }
     const retired = Boolean(eventMeta.retired) && state.day > eventMeta.lastResultDay;
     const latest = table.d[countThrough(table.d, state.day) - 1];
     const idleYears = wholeYears(latest, state.day);
     if (idleYears >= QUIET_YEARS && !retired) {
-      notes.push(`Nothing new has reached the ${top} since ${formatMedium(latest)}, `
-        + `so everybody in it has kept their place for ${idleYears} years.`);
+      notes.push(`Nothing new has reached the ${top} since ${formatMedium(latest)}. `
+        + `Everyone in it has kept their place for ${idleYears} years.`);
     }
     if (retired) {
-      notes.push(`${eventMeta.name} is no longer an official event: its last ${top} stands for good, and the days of those in it keep counting.`);
+      notes.push(`${eventMeta.name} is retired. Its last ${top} stands, and the days keep counting.`);
     }
   }
   const nameOf = (entry) => file.persons[entry.person][1];
@@ -1873,7 +1873,7 @@ function buildTenure(ctx) {
     status: () => {
       if (!board.length) return 'no results yet.';
       return only
-        ? `Only the people who are in the ${top} on this date are listed: ${number(board.length)} of ${number(everybody.length)}.${mostDaysText(board, nameOf)}`
+        ? `Only people in the ${top} on this date: ${number(board.length)} of ${number(everybody.length)}.${mostDaysText(board, nameOf)}`
         : `${peopleHave(board.length)} been in the ${top}.${mostDaysText(board, nameOf)}`;
     },
   };
@@ -2015,12 +2015,12 @@ function buildCountries(ctx, sources) {
   if (rows.length) {
     // (Sorted by the people in the list, the numbering already says what that column counts: it is said once.)
     const numbering = state.sort === 'count'
-      ? `Numbered by the people they have in the ${listName} ${top}.`
-      : `Numbered by record; the ${top} column counts the people each one has in the ${listName} ${top}.`;
+      ? `Numbered by people in the ${listName} ${top}.`
+      : `Numbered by record. The ${top} column counts people in the ${listName} ${top}.`;
     // (The chosen day is not named: see the note of buildLeaders.)
     notes.push(`${plural(countries.length, 'country', 'countries')} had an official ${kindWord(kind)} by the chosen date. ${numbering}`);
     // An invitation that nobody can follow on paper: it is for the screen only (see applyView).
-    notes.push({ screenOnly: `Pick a region to open its own ${top}.` });
+    notes.push({ screenOnly: `Pick a region to open its ${top}.` });
   }
   // The empty state speaks about the list that is shown: a continent's own list begins on the day its first country has a record.
   const firstDay = recordsTable && recordsTable.n && scopeTable && scopeTable.n ? scopeTable.d[0] : null;
@@ -2091,7 +2091,7 @@ function renderFigures(ctx) {
   let lastChange = change(valueOf(lastEntry), previousLast ? valueOf(previousLast) : 0);
   if (compare && previous && !previousLast) {
     // No such mark to compare with: say how long the list was instead, without calling it better or worse.
-    lastChange = { text: `${previous.length ? people(previous.length) : 'nobody'} ranked ${compare.label}`, better: null };
+    lastChange = { text: `${previous.length ? people(previous.length) : 'no one'} ranked ${compare.label}`, better: null };
   }
 
   const items = [
@@ -2217,7 +2217,7 @@ function showFailure(entry) {
   dom.tableWrap.hidden = true;
   dom.notice.hidden = true;
   dom.key.hidden = true;
-  setHtml(dom.empty, '<p class="empty-title">This part of the data could not be loaded</p>');
+  setHtml(dom.empty, '<p class="empty-title">Could not load this list</p>');
   dom.empty.hidden = false;
   // The answer to "Rank a result" was about the list that is gone: it goes with it (the field keeps its text).
   if (dom.lookupOut?.contains(document.activeElement)) dom.lookup.focus({ preventScroll: true });
@@ -2303,7 +2303,7 @@ function render(lazy = false) {
     console.error(error);
     stopPlaying();
     setBusy(false);
-    showPageAlert(`This view could not be drawn (${error?.message || error}).`, () => location.reload());
+    showPageAlert(`Could not show this view (${error?.message || error}).`, () => location.reload());
   }
 }
 
@@ -2352,7 +2352,7 @@ function renderNow() {
   if (mainEntry.status === 'error') {
     // The chart on screen belongs to another list as well: take it away rather than leave it under the new heading.
     timelineKey = '';
-    clearTimeline(`${region.name}: the data for this chart could not be loaded`);
+    clearTimeline(`${region.name}: could not load this chart`);
     setHtml(dom.legend, '');
     showFigures(false);
     showFailure(mainEntry);
@@ -2629,8 +2629,8 @@ function applyView(result, eventMeta, marker = null) {
   if (!result.rows.length) {
     emptyHtml = result.empty;
   } else if (shown === 0) {
-    emptyHtml = `<p class="empty-title">Nothing in this list matches “${esc(state.query)}”</p>`
-      + '<p><button type="button" class="btn" data-clear-search>Clear the filter</button></p>';
+    emptyHtml = `<p class="empty-title">No match for “${esc(state.query)}”</p>`
+      + '<p><button type="button" class="btn" data-clear-search>Clear filter</button></p>';
   }
   setHtml(dom.empty, emptyHtml);
   dom.empty.hidden = !emptyHtml;
@@ -2649,7 +2649,7 @@ function applyView(result, eventMeta, marker = null) {
       if (text) notes.push(esc(text));
     }
     // Nothing is still to come for an event that is no longer held.
-    const waiting = eventMeta.retired ? null : pendingCompetitions(meta.pending, state.day, ', so what is shown for this day can still change');
+    const waiting = eventMeta.retired ? null : pendingCompetitions(meta.pending, state.day, '. This list can still change');
     if (waiting) notes.push(esc(waiting));
   }
   const noteHtml = notes.join(' ');
@@ -2683,13 +2683,13 @@ function scheduleStatus({ eventMeta, region, kind, day, query, answer = '' }, re
     const noun = nounOf(result);
     let filtered = '';
     if (query && result.rows.length) {
-      if (!shown) filtered = ` Filter “${query}”: nothing matches.`;
-      else if (matched > shown) filtered = ` Filter “${query}”: ${number(matched)} of ${total} ${noun} match; the first ${shown} are shown.`;
+      if (!shown) filtered = ` Filter “${query}”: no match.`;
+      else if (matched > shown) filtered = ` Filter “${query}”: ${number(matched)} of ${total} ${noun} match. Showing the first ${shown}.`;
       else filtered = ` Filter “${query}”: ${number(shown)} of ${total} ${noun} shown.`;
     } else if (matched > shown) {
-      filtered = ` The first ${shown} are shown.`;
+      filtered = ` Showing the first ${shown}.`;
     } else if (full) {
-      filtered = ` All ${total} are shown.`;       // after "show all": the sentence before it has not changed
+      filtered = ` Showing all ${total}.`;       // after "show all": the sentence before it has not changed
     }
     // The answer to "Rank a result" comes first; what the list says follows it as a sentence of its own.
     let rest = result.status();
@@ -3040,7 +3040,7 @@ function wireControls() {
     if (done) {
       clearTimeout(statusTimer);
       setText(dom.status, '');
-      setText(dom.status, 'A link to this view was copied to the clipboard.');
+      setText(dom.status, 'Link copied.');
     }
     setTimeout(() => {
       dom.shareLabel.textContent = 'Copy link';

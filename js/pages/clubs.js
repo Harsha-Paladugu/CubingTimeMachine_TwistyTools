@@ -44,16 +44,15 @@ start(async (meta) => {
     const show = (value) => formatResult(value, event.format, kind);
     const inRegion = belongs(region);
     const rows = timesUnder(fast, barrier.value, day, times, (person) => inRegion(fast.persons[person][2]));
-    $('lead').textContent = `On ${formatLong(day)}, ${people(rows.length)} in ${regionName(meta, region)} had at least ${number(times)} `
+    $('lead').textContent = `On ${formatLong(day)}, ${people(rows.length)} in ${regionName(meta, region)} had ${number(times)} or more `
       + `${event.name} ${kind}s under ${barrier.text}.`
       + (rows.length ? ` ${fast.persons[rows[0].person][1].split(' (')[0]} had the most: ${number(rows[0].count)}.` : '');
-    note((kind === 'single' ? 'Every solve counts, not only the best of a round. ' : 'Every average of a round counts. ')
-      + (rows.length > SHOWN ? `The ${number(SHOWN)} with the most are listed.` : ''));
+    note(rows.length > SHOWN ? `Showing the ${number(SHOWN)} with the most.` : '');
     const reached = Int32Array.from(rows.map((row) => row.reached)).sort();
     drawChart($('chart'), { series: [{ name: `${number(times)} under ${barrier.text}`, points: clubGrowth(reached, day) }], step: true, yWhole: true,
-      yFormat: number, until: day, label: `People with ${number(times)} results under ${barrier.text} through time` });
+      yFormat: number, until: day, label: `People with ${number(times)} or more results under ${barrier.text} over time` });
     showTable('<tr><th scope="col" class="col-rank">#</th><th scope="col" class="col-name">Name</th><th scope="col">Country</th>'
-      + `<th scope="col" class="col-num">Under ${esc(barrier.text)}</th><th scope="col" class="col-num">Best</th><th scope="col">The ${nth(times)} on</th></tr>`,
+      + `<th scope="col" class="col-num">Under ${esc(barrier.text)}</th><th scope="col" class="col-num">Best</th><th scope="col">${nth(times)} result</th></tr>`,
     rows.slice(0, SHOWN).map((row, i) => {
       const [id, name, country] = fast.persons[row.person];
       return `<tr><td class="col-rank">${number(i + 1)}</td><td class="col-name">${personLink(id, name)}</td><td>${esc(countryName(meta, country))}</td>`
@@ -68,16 +67,16 @@ start(async (meta) => {
     if (!file.members.has(region)) file.members.set(region, membersOf(file.everyone, meta, region));
     const crossing = crossingDays(file.everyone, file.members.get(region), barrier.value);
     const count = countThrough(crossing, day);
-    const marks = [1, 10, 100, 1000, 10000].filter((place) => place <= count).map((place) => `the ${nth(place)} on ${formatMedium(crossing[place - 1])}`);
+    const marks = [1, 10, 100, 1000, 10000].filter((place) => place <= count).map((place) => `${nth(place)} on ${formatMedium(crossing[place - 1])}`);
     $('lead').textContent = `On ${formatLong(day)}, ${people(count)} in ${regionName(meta, region)} had a ${event.name} ${kind} under ${barrier.text}.`
-      + (marks.length ? ` The club got its members like this: ${marks.join(', ')}.` : '');
+      + (marks.length ? ` Members: ${marks.join(', ')}.` : '');
     drawChart($('chart'), { series: [{ name: `Under ${barrier.text}`, points: clubGrowth(crossing, day) }], step: true, yWhole: true,
-      yFormat: number, until: day, label: `People under ${barrier.text} through time` });
+      yFormat: number, until: day, label: `People under ${barrier.text} over time` });
 
     // The first members by name, from the longest ranking the site has for the region.
     const name = listFile(meta, event, region, largestTop(meta));
     if (!fileListed(event, name)) {
-      note(`${regionName(meta, region)} has no ranking of its own in this event, so the members cannot be named.`);
+      note(`No member list: ${regionName(meta, region)} has no ranking in this event.`);
       return;
     }
     const ranking = await loadRanking(event.id, name);
@@ -87,8 +86,8 @@ start(async (meta) => {
     // How often each of them was under the barrier, where the fast file reaches that far.
     const often = fast && fastCovers(fast, barrier.value)
       ? new Map(timesUnder(fast, barrier.value, day, 1).map((item) => [fast.persons[item.person][0], item.count])) : null;
-    note(rows.length < count ? `The first ${number(Math.min(rows.length, SHOWN))} of ${number(count)} members are listed.`
-      : rows.length > SHOWN ? `The first ${number(SHOWN)} of ${number(count)} members are listed.` : '');
+    note(rows.length < count ? `Showing the first ${number(Math.min(rows.length, SHOWN))} of ${number(count)} members.`
+      : rows.length > SHOWN ? `Showing the first ${number(SHOWN)} of ${number(count)} members.` : '');
     showTable('<tr><th scope="col" class="col-rank">#</th><th scope="col" class="col-name">Name</th><th scope="col">Country</th>'
       + '<th scope="col" class="col-num">Got in with</th><th scope="col">Date</th><th scope="col">Competition</th>'
       + (often ? `<th scope="col" class="col-num">Times under ${esc(barrier.text)}</th>` : '') + '</tr>',
@@ -119,7 +118,7 @@ start(async (meta) => {
     $('chart').innerHTML = '';
     showTable('', '');
     if (!barrier || barrier.error) {
-      $('lead').textContent = `Type a barrier: ${hint.expected}.`;
+      $('lead').textContent = `Barrier needed. ${hint.expected}`;
       note('');
       return;
     }
@@ -136,13 +135,13 @@ start(async (meta) => {
       } else {
         // Counting needs every result under the barrier, and the data only keeps the fastest of each event.
         $('lead').textContent = fast
-          ? `How often somebody was under a barrier can only be counted among the fastest results of an event: for ${event.name} ${kind}s `
-            + `that is up to ${formatResult(fast.limit, event.format, kind)}. Pick a barrier there, or ask for once.`
-          : 'This copy of the data cannot count how often somebody was under a barrier.';
+          ? `Only the fastest ${event.name} ${kind}s are counted, up to ${formatResult(fast.limit, event.format, kind)}. `
+            + 'Pick a barrier within that, or set the times to 1.'
+          : 'This copy of the data cannot count how often a person was under a barrier.';
         note('');
       }
     } catch (error) {
-      if (mine === token) note(`This could not be loaded (${reasonOf(error)}).`);
+      if (mine === token) note(`Could not load this (${reasonOf(error)}).`);
     }
   }
 

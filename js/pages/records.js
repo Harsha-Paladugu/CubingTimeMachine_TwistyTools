@@ -5,6 +5,7 @@ import {
 } from '../ui/kit.js';
 import { recordsAt, regionKeysOfCountry } from '../core/stats.js';
 import { formatResult } from '../core/format.js';
+import { plural } from '../core/text.js';
 import { isoToDay, dayToISO, formatLong, formatMedium, wholeYears } from '../core/dates.js';
 import { beatenAfter } from '../core/statlib.js';
 
@@ -49,11 +50,11 @@ start(async (meta) => {
         }
       });
       found.sort((x, y) => x.record.since - y.record.since || x.event.rank - y.event.rank);
-      const what = { country: 'national', continent: 'continental', world: 'world' }[level];
-      $('lead').textContent = found.length === 0 ? `There was no ${what} record yet on ${formatLong(day)}.`
-        : `On ${formatLong(day)} there were ${number(found.length)} ${what} records standing. The oldest had stood for `
-          + `${number(day - found[0].record.since)} days, since ${formatMedium(found[0].record.since)}.`;
-      note(found.length > SHOWN ? `The ${SHOWN} oldest are listed.` : '');
+      const what = { country: 'National', continent: 'Continental', world: 'World' }[level];
+      $('lead').textContent = found.length === 0 ? `${what} records on ${formatLong(day)}: none.`
+        : `${what} records on ${formatLong(day)}: ${number(found.length)}. The oldest had stood for `
+          + `${plural(day - found[0].record.since, 'day')}, since ${formatMedium(found[0].record.since)}.`;
+      note(found.length > SHOWN ? `Showing the ${SHOWN} oldest.` : '');
       showTable('<tr><th scope="col" class="col-rank">#</th><th scope="col" class="col-name">Record</th><th scope="col">Of</th>'
         + '<th scope="col" class="col-num">Result</th><th scope="col">Held by</th><th scope="col">Since</th><th scope="col" class="col-num">Stood for</th>'
         + '<th scope="col">Beaten</th></tr>',
@@ -64,11 +65,11 @@ start(async (meta) => {
         return `<tr><td class="col-rank">${i + 1}</td><td class="col-name">${esc(item.event.name)} <span class="quiet">${item.kind}</span></td>`
           + `<td>${esc(names.get(item.key) || item.key)}</td><td class="col-num"><strong>${esc(formatResult(record.value, item.event.format, item.kind))}</strong></td>`
           + `<td class="wrap-cell">${holders}</td><td>${esc(formatMedium(record.since))}</td>`
-          + `<td class="col-num">${number(day - record.since)} days${years >= 1 ? ` <span class="quiet">(${years} y)</span>` : ''}</td>`
-          + `<td>${item.beaten ? `${esc(formatMedium(item.beaten))} <span class="quiet">after ${number(item.beaten - record.since)} days</span>` : 'still standing'}</td></tr>`;
+          + `<td class="col-num">${plural(day - record.since, 'day')}${years >= 1 ? ` <span class="quiet">(${years} y)</span>` : ''}</td>`
+          + `<td>${item.beaten ? `${esc(formatMedium(item.beaten))} <span class="quiet">after ${plural(item.beaten - record.since, 'day')}</span>` : 'still standing'}</td></tr>`;
       }).join(''));
     } catch (error) {
-      if (mine === token) note(`This could not be loaded (${reasonOf(error)}).`);
+      if (mine === token) note(`Could not load this (${reasonOf(error)}).`);
     }
   }
 

@@ -6,9 +6,9 @@
   <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
   <title>Cubing Time Machine – oldest standing records</title>
-  <meta name="description" content="The records that had stood the longest on any day, and how long each of them lasted in the end.">
+  <meta name="description" content="The longest-standing records on any date, and how long each one lasted.">
   <meta property="og:title" content="Cubing Time Machine – oldest standing records">
-  <meta property="og:description" content="The records that had stood the longest on any day, and how long each of them lasted in the end.">
+  <meta property="og:description" content="The longest-standing records on any date, and how long each one lasted.">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -47,13 +47,13 @@
       <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
       <nav class="menu" id="menu" aria-label="Site"></nav>
       <script src="js/ui/menu.js"></script>
-      <p class="tagline">The records that had stood the longest on any day, and how long each of them lasted in the end.</p>
+      <p class="tagline">The longest-standing records on any date.</p>
     </div>
   </header>
 
 
   <main class="wrap psych person stat">
-    <noscript><div class="alert">This page needs JavaScript to work the numbers out in your browser.</div></noscript>
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
     <div id="alert" class="alert" role="alert" hidden></div>
 
     <section id="controls" class="controls stat-controls" aria-label="What to show">
@@ -95,9 +95,9 @@
     <section class="about" aria-labelledby="about-title">
       <h2 id="about-title">How to read this</h2>
       <ul>
-        <li><strong>Standing</strong> on a day is the best result of a country, a continent or the world by the end of that day.</li>
-        <li><strong>Stood for</strong> counts the days from the day the record was set to the chosen day. <strong>Beaten</strong> says when it finally fell - or that it still stands on the newest day of the data.</li>
-        <li>A record that was equalled is still the older one's.</li>
+        <li><strong>Stood for</strong>: days from the record to the chosen date. <strong>Beaten</strong>: when it fell, if it has.</li>
+        <li><strong>A tied record</strong> counts from the first result.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
       </ul>
     </section>
   </main>

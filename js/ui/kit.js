@@ -158,7 +158,7 @@ export function personPicker(input, list, meta, onPick) {
     const lead = words.find((word) => word.length >= 2);
     rows = [];
     if (!prefix && !lead) {
-      draw(text ? 'Type at least two letters of a name, or a WCA ID.' : '');
+      draw(text ? 'Type at least 2 letters of a name, or a WCA ID.' : '');
       return;
     }
     try {
@@ -171,11 +171,11 @@ export function personPicker(input, list, meta, onPick) {
       }
     } catch (error) {
       if (mine === token && error.status !== 404) {
-        draw(`The names could not be loaded (${reasonOf(error)}).`);
+        draw(`Could not load the names (${reasonOf(error)}).`);
         return;
       }
     }
-    if (mine === token) draw(rows.length ? '' : `Nobody found for “${text}”.`);
+    if (mine === token) draw(rows.length ? '' : `No one found for “${text}”.`);
   };
   const pick = (row) => {
     token++;
