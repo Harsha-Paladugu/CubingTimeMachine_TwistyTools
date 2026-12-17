@@ -662,13 +662,6 @@ the single attempts; next to them who was at which competition and for which
 country (`visits.bin`), the names (`people.bin`), the delegates, the organizers
 and where the competitions were. A statistic asks for the parts it reads and
 nothing else.
-
-The export says of a delegate or an organizer the name and nothing else. A
-name is linked to a profile where exactly one competitor has it. Organizers
-can be organizations: one with the name of a competitor or of a delegate is
-a person, and the others are told apart by the words of their names
-(`organization()` of `scripts/stat_columns.py`), which is right for most and
-not for all. The build log says how many it took for organizations.
 A row has room for five attempts. The head-to-head finals that began in 2026
 have more: all of them are counted as solves and DNFs, and the first five
 are kept.
@@ -686,6 +679,13 @@ keeps what it has read. A file is one line of JSON that names its
 columns, followed by the columns; `js/core/columns.js` reads it, and
 `js/stats/data.js` turns the columns into the view of a day that a statistic
 is given.
+
+The export says of a delegate or an organizer the name and nothing else. A
+name is linked to a profile where exactly one competitor has it. Organizers
+can be organizations: one with the name of a competitor or of a delegate is
+a person, and the others are told apart by the words of their names
+(`organization()` of `scripts/stat_columns.py`), which is right for most and
+not for all. The build log says how many it took for organizations.
 
 ### Dual rounds
 

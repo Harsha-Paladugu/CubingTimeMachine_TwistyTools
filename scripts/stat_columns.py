@@ -298,8 +298,10 @@ def organization(name: str, known) -> bool:
     teachers who never competed. It is a guess from the name, right for most and not for all. `known` holds
     the words of the competitors' names (plain()). A word that is in somebody's name tells nothing: "Jakub"
     is no cube. A word of three to six capitals that is in nobody's name ("NTNUI") is an organization's,
-    unless the whole name is in capitals and could be a person's.
+    unless the whole name is in capitals and could be a person's. The name is read with its accents joined
+    to their letters (NFC), so that it reads the same however it was typed.
     """
+    name = unicodedata.normalize("NFC", name)
     if NO_NAME.search(name):
         return True
     words = words_of(name)

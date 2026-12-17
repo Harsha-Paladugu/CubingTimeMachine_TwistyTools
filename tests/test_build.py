@@ -6043,7 +6043,7 @@ class StatisticsFiles(BuildCase):
         self.assertEqual(columns.notes, ["2 of the 11 organizers are taken for organizations, and 3 have been delegates"])
 
     def test_an_organization_is_told_from_a_person_by_the_name(self) -> None:
-        known = {"jakub", "kowalski", "ashok", "kumar", "john", "milburn", "iii", "adrian", "the", "sandra", "de"}
+        known = {"jakub", "kowalski", "ashok", "kumar", "john", "milburn", "iii", "adrian", "the", "sandra", "de", "resat", "kaya"}
         for name in ("Speedcubing Australia", "SveKub", "Swisscubing", "Cubo Mágico Bahia", "Cubo Ma\u0301gico Bahia", "Rubik Klub Slovenija",
                      "JRCA関西支部", "美团魔方俱乐部", "Town of East Fremantle", "europe.cubing.net", "Tribox Inc.",
                      "Bandung Open 2015 Organizer", "Cubers@Amrita", "NTNUI", "The LOFT", "FIGHT Peru", "Kids America",
@@ -6051,7 +6051,9 @@ class StatisticsFiles(BuildCase):
             self.assertTrue(stat_columns.organization(name, known), name)
         # A word that is in a competitor's name tells nothing, and neither do capitals that could be a person's.
         for name in ("Jakub Kowalski", "Sandra de Geeter", "Pat Parent", "ASHOK KUMAR JAKKULA", "John Milburn III", "Adrian The",
-                     "Joseph EGBOLUCHE", "Eisbell M. Joves M.", "Reuben Lang'at", "Dr. Kiran Saini", "杨畅", "Sundarakannan"):
+                     "Joseph EGBOLUCHE", "Eisbell M. Joves M.", "Reuben Lang'at", "Dr. Kiran Saini", "杨畅", "Sundarakannan",
+                     # An accent typed as a sign of its own does not end a word: "Reşat" has no "at", "Käthe" no "the".
+                     "Reşat Kaya", "Res\u0327at Kaya", "Käthe Müller", "Ka\u0308the Mu\u0308ller", "Be\u0301at Dupont"):
             self.assertFalse(stat_columns.organization(name, known), name)
         self.assertTrue(stat_columns.organization("Jakub Kowalski", set()))         # were nobody called Jakub
 
