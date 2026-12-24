@@ -637,6 +637,18 @@ test('where somebody competed: countries and cities, and which of them for the f
     ],
   });
   assert.deepEqual([tallyOf(kim, ...EVER, real).countries, tallyOf(kim, ...EVER, real).cities], [2, 2]);
+  // So does one that was held in several cities of its country, however that is spelled.
+  const spread = career([
+    [held('FMCSpain2022', '2022-03-05', '2022-03-05', 'Multiple cities', 'Spain'), [[round('333', '1', 9, 2000, 2200), [0, 0, 0, 0, 0]]]],
+    [held('FMCSpain2023', '2023-03-04', '2023-03-04', ' Multiple Cities ', 'Spain'), [[round('333', '1', 9, 2000, 2200), [0, 0, 0, 0, 0]]]],
+    [held('MadridOpen2023', '2023-04-01', '2023-04-01', 'Madrid', 'Spain'), [[round('333', '1', 9, 2000, 2200), [0, 0, 0, 0, 0]]]],
+  ]);
+  assert.deepEqual(placesIn(spread, ...year(2023), real), {
+    before: true,
+    countries: [{ id: 'Spain', name: 'Spain', competitions: 2, isNew: false }],
+    cities: [{ city: 'Madrid', country: 'Spain', countryName: 'Spain', competitions: 1, isNew: true }],
+  });
+  assert.deepEqual([tallyOf(spread, ...EVER, real).countries, tallyOf(spread, ...EVER, real).cities], [1, 1]);
   // A city goes with its country: Toledo in Spain is not Toledo in the United States, and Madrid can be a first
   // time in a country that is none.
   const solves = [0, 0, 0, 0, 0];

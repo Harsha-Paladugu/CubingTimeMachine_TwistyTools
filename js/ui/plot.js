@@ -94,7 +94,8 @@ export function valueAt(points, day) {
  *   from      the day the axis begins with, where the first point is later
  *   until     the day the axis ends with, where the last point is earlier: the lines of a step chart are drawn up
  *             to it (the last day of the data)
- *   legend    true: the names stand under the chart where they do not stand at the ends of the lines
+ *   legend    true: the names stand under the chart where they do not stand at the ends of the lines;
+ *             'only': they stand under the chart and never at the lines, for lines that end close together
  */
 export function drawChart(box, options) {
   const valued = (item) => item.points.some((point) => point[1] !== null);
@@ -109,7 +110,7 @@ export function drawChart(box, options) {
     }
     const width = Math.max(300, box.clientWidth || 700);
     const height = width < 520 ? 230 : 320;
-    const labelled = series.length <= 4 && width >= 560;
+    const labelled = options.legend !== 'only' && series.length <= 4 && width >= 560;
     const frame = { left: 54, right: labelled ? 128 : 12, top: 10, bottom: 26 };
     const days = series.flatMap((item) => item.points.map((point) => point[0]));
     const values = series.flatMap((item) => item.points.map((point) => point[1])).filter((value) => value !== null);

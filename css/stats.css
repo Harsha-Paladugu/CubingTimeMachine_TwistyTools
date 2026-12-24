@@ -163,6 +163,11 @@
   stroke-width: 2;
 }
 
+/* A value that stands alone is a small dot: the ring in the colour of the paper would cover it. */
+.plot-dot[r="2"] {
+  stroke: none;
+}
+
 .plot-line.s1 { stroke: var(--s1); }
 .plot-line.s2 { stroke: var(--s2); }
 .plot-line.s3 { stroke: var(--s3); }

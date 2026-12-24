@@ -143,6 +143,13 @@ test('the names stand under the chart when it is asked to, where they do not sta
   const five = Array.from({ length: 5 }, (_, at) => ({ name: `N${at + 1}`, points: [[0, at], [100, at + 1]] }));
   assert.ok(draw(1000, { series: five, legend: true }).endsWith(`</svg><div class="stat-legend">${legendHtml(['N1', 'N2', 'N3', 'N4', 'N5'])}</div><div class="plot-tip" hidden></div>`));
   assert.deepEqual(labels(draw(1000, { series: five, legend: true })), []);
+  // A chart whose lines end close together asks for the names under it alone, and its lines get the room.
+  const under = draw(700, { series, legend: 'only' });
+  assert.ok(under.endsWith(`</svg>${legend}<div class="plot-tip" hidden></div>`));
+  assert.deepEqual(labels(under), []);
+  assert.deepEqual(lines(under).map((line) => /L(\S+) \S+$/.exec(line)[1]), ['688.0', '688.0']);
+  assert.deepEqual(lines(wide).map((line) => /L(\S+) \S+$/.exec(line)[1]), ['572.0', '572.0']);
+  assert.ok(draw(375, { series, legend: 'only' }).endsWith(`</svg>${legend}<div class="plot-tip" hidden></div>`));
   // A chart that was not asked to leaves the legend to its page.
   for (const width of [375, 700]) assert.ok(draw(width, { series }).endsWith(END));
   assert.ok(draw(1000, { series: five }).endsWith(END));

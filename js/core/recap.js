@@ -6,7 +6,8 @@
 // oldest first, every round with its marks for a personal best and a first result. A span is two days, both
 // counted, and a competition lies in it when its last day does; -Infinity and Infinity leave an end open.
 // `real(country id)` says whether a country is one of the countries of meta.json: a competition held in several
-// countries at once is in none of them, and counts for no country and no city. `kind` is 'single' or 'average'.
+// countries at once is in none of them, and counts for no country and no city. One held in several cities of a
+// country ("Multiple cities") counts for the country and for no city. `kind` is 'single' or 'average'.
 // Every list comes in the order of the career, the single of a round before its average.
 
 import { yearOf, startOfYear, addMonths, isoToDay, dayToISO } from './dates.js';
@@ -26,6 +27,12 @@ const startOfMonth = (day) => isoToDay(`${dayToISO(day).slice(0, 7)}-01`);
 
 /** The visits of a career that lie in a span. */
 const visitsIn = (visits, from, to) => visits.filter((visit) => visit.competition.end >= from && visit.competition.end <= to);
+
+/** The city a competition names: none where it names none, or says that it was held in several ("Multiple cities"). */
+const cityOf = (competition) => {
+  const city = competition.city.trim();
+  return /^multiple cities$/i.test(city) ? '' : city;
+};
 
 /** Whether a round is a podium: one of the first three places in a final, with a result (as podiumsOf of js/core/history.js). */
 const isPodium = (round) => round.final && round.best > 0 && round.place >= 1 && round.place <= 3;
@@ -156,7 +163,7 @@ export function tallyOf(visits, from, to, real) {
     tally.lastDay = competition.end;
     if (real(competition.country)) {
       countries.add(competition.country);
-      const city = competition.city.trim();
+      const city = cityOf(competition);
       if (city) cities.add(`${competition.country}\n${city}`);
     }
     const last = new Map();     // event -> the last round of it here
@@ -257,7 +264,7 @@ export function placesIn(visits, from, to, real) {
     if (early) before = true;
     if (!real(competition.country)) continue;
     const { country, countryName } = competition;
-    const city = competition.city.trim();
+    const city = cityOf(competition);
     const place = `${country}\n${city}`;
     if (early) {
       earlier.add(country).add(place);
