@@ -43,7 +43,8 @@ A .bin file is a line of JSON, a line feed, and then one piece per column:
            bytes of small numbers are all alike, and alike bytes side by side pack well
   delta    planes of the differences from the number before (the first: from 0), each written as
            twice the difference, or as twice its negative less one: 0, 1, 2 ... for 0, -1, 1 ...
-and by `type` a number is u8, u16 or i32.
+and by `type` a number is u8, u16 or i32. The solves of everybody's rounds (persons/<...>.solves.bin) are
+files of this form too: scripts/person_history.py makes them with encode() and coded(), and describes them.
 
 The columns:
   visits      comp, count        one pair per competition: the competition and how many people it had
@@ -263,6 +264,15 @@ class Attempts:
             solved[row] = min(255, solved[row] + more_solved)
             failed[row] = min(255, failed[row] + more_failed)
         return solved, failed
+
+
+def coded(values, bests) -> array.array:
+    """Attempts as the files write them, `values` and `bests` side by side: every attempt next to the best
+    single of its row (see `attempts` at the top of this module). An attempt that is further from it than
+    32 bits have room for is an OverflowError.
+    """
+    return array.array("I", [3 + (far << 1 ^ far >> 31) if value > 0 else -value
+                             for value, far in ((value, value - best) for value, best in zip(values, bests))])
 
 
 # --------------------------------------------------------------------------
@@ -552,12 +562,9 @@ class Columns:
         yield "average", [("average", "i32", "delta", average)]
         if self.attempts is not None:
             try:
-                yield "attempts", [
-                    (f"a{number + 1}", "i32", "planes", array.array("I", [
-                        3 + (far << 1 ^ far >> 31) if value > 0 else -value
-                        for value, far in ((value, value - single)
-                                           for value, single in zip(map(self.attempts.slot(number).__getitem__, rows), best))]))
-                    for number in range(SLOTS)]
+                yield "attempts", [(f"a{number + 1}", "i32", "planes",
+                                    coded(map(self.attempts.slot(number).__getitem__, rows), best))
+                                   for number in range(SLOTS)]
             except OverflowError:
                 raise SystemExit("An attempt is further from the best single of its row than the files of the "
                                  "statistics have room for. The export may have changed.") from None

@@ -1,4 +1,5 @@
-// Cubing Time Machine – statistics about taking part: how many competitions, where, how often.
+// Cubing Time Machine – statistics about taking part: how many competitions, where, how often. And for one
+// person in a span of days: who they met (metBy) and where their number of competitions stands (standingIn).
 // js/stats/index.js says what a statistic is, data.js what it is given and lib.js what helps.
 
 import { MS_PER_DAY } from '../core/dates.js';
@@ -14,6 +15,18 @@ const visitsByPerson = (d) => groupRows(d.visits.person, d.visits.rows, d.people
 
 /** Per country: 1 for a real one, 0 for "Multiple Countries (...)", where a competition is held in several at once. */
 const realCountries = (d) => Uint8Array.from(d.countries, (country) => (country.key ? 1 : 0));
+
+/** Per person: how many competitions they were at whose last day is one of `from` .. `to`, `to` itself not counted. */
+function countsIn(d, from, to) {
+  const { person, comps } = d.visits;
+  const counts = new Int32Array(d.people);
+  for (let j = 0; j < comps.count; j++) {
+    const end = d.comps.end[comps.comp[j]];
+    if (end < from || end >= to) continue;
+    for (let i = comps.from[j]; i < comps.from[j + 1]; i++) counts[person[i]]++;
+  }
+  return counts;
+}
 
 /** Per person: in how many different places they have competed. `placeOf[c]` is the place of competition c, -1 for none. */
 function placesVisited(d, placeOf, places) {
@@ -81,6 +94,68 @@ function partsOf(name) {
   return parts;
 }
 
+/**
+ * Who somebody met at their competitions whose last day is one of `first` .. `last`, both counted, as
+ * { competitions, people, countries, fresh, again, most }: how many competitions those are, how many different
+ * others were at them, how many different countries these stood for there, how many of them were at none of the
+ * person's earlier competitions, how many were at two or more of the span, and the `limit` met most often as rows
+ * { rank, person, count, fresh } of top() (needs 'visits').
+ */
+export function metBy(d, person, first, last, limit = 10) {
+  const { person: who, country, comps } = d.visits;
+  const earlier = new Uint8Array(d.people);            // 1 for who was at a competition of the person before the span
+  const count = new Int32Array(d.people);              // at how many competitions of the span somebody was met
+  const stood = new Uint8Array(d.countries.length);    // 1 for a country somebody stood for where they were met
+  let competitions = 0;
+  for (let j = 0; j < comps.count; j++) {
+    const end = d.comps.end[comps.comp[j]];
+    const from = comps.from[j];
+    const to = comps.from[j + 1];
+    if (end > last || !who.subarray(from, to).includes(person)) continue;
+    if (end < first) {
+      for (let i = from; i < to; i++) earlier[who[i]] = 1;
+      continue;
+    }
+    competitions++;
+    for (let i = from; i < to; i++) {
+      if (who[i] === person) continue;
+      count[who[i]]++;
+      stood[country[i]] = 1;
+    }
+  }
+  const rows = [];
+  let fresh = 0;
+  let again = 0;
+  for (let other = 0; other < d.people; other++) {
+    if (count[other] === 0) continue;
+    rows.push({ person: other, count: count[other], fresh: earlier[other] === 0 });
+    if (earlier[other] === 0) fresh++;
+    if (count[other] > 1) again++;
+  }
+  const most = top(rows, { by: ['-count'], then: (a, b) => a.person - b.person, limit });
+  return { competitions, people: rows.length, countries: stood.reduce((sum, one) => sum + one, 0), fresh, again, most };
+}
+
+/**
+ * Where somebody stands by the number of their competitions whose last day is one of `first` .. `last`, both
+ * counted, as { competitions, more, same, people }: that number, how many people had more, how many others had as
+ * many, and how many had one at all (needs 'visits').
+ */
+export function standingIn(d, person, first, last) {
+  const counts = countsIn(d, first, last + 1);
+  const competitions = counts[person];
+  let more = 0;
+  let same = 0;
+  let people = 0;
+  for (let other = 0; other < d.people; other++) {
+    if (counts[other] === 0) continue;
+    people++;
+    if (counts[other] > competitions) more++;
+    else if (counts[other] === competitions && other !== person) same++;
+  }
+  return { competitions, more, same, people };
+}
+
 export default [
   {
     id: 'most-competitions',
@@ -97,17 +172,7 @@ export default [
     ],
     notes: ['A competition counts for everyone with a result there, successful or not.',
       'A competition belongs to the year of its last day.'],
-    run(d, o) {
-      const counts = new Int32Array(d.people);
-      const { person, comps } = d.visits;
-      const [from, to] = yearSpan(o.year);
-      for (let j = 0; j < comps.count; j++) {
-        const end = d.comps.end[comps.comp[j]];
-        if (end < from || end >= to) continue;
-        for (let i = comps.from[j]; i < comps.from[j + 1]; i++) counts[person[i]]++;
-      }
-      return topPeople(d, counts, o);
-    },
+    run: (d, o) => topPeople(d, countsIn(d, ...yearSpan(o.year)), o),
   },
   {
     id: 'most-countries',

@@ -6,6 +6,8 @@
 //   d.day                 the day (days since 1970-01-01), d.year its year
 //   d.people              how many people the data has. A person is a number below that, the same on every day
 //   d.personId(p), d.personName(p)                       (needs 'names')
+//   hub.numberOf(id)      the other way round, for a page that knows somebody by their WCA id: their number,
+//                         or -1 when the statistics have nobody of that id   (needs 'names')
 //   d.comps               the competitions, by number: .count, .id[c], .name[c], .city[c], .country[c] (a
 //                         position in d.countries), .start[c] and .end[c] (days)
 //   d.order, d.held       the competitions by last day, and how many of them were over by the day:
@@ -71,7 +73,7 @@
 //                         .organization[n]: 1 when it is taken for an organization's and not a person's, and
 //                         .delegate[n]: 1 when they had delegated a competition by the day
 
-import { readColumns, countUpTo } from '../core/columns.js';
+import { readColumns, countUpTo, attemptOf } from '../core/columns.js';
 import { yearOf } from '../core/dates.js';
 
 const EVENT_PARTS = ['rounds', 'person', 'best', 'average', 'attempts'];
@@ -155,13 +157,9 @@ class EventTable {
   async load_attempts() {
     const [found] = await Promise.all([this.hub.read(`${this.event}.attempts`), this.load('best')]);
     const { best } = this;
-    // 0 none, 1 DNF, 2 DNS; a solved attempt is 3 plus its distance from the best single of the row, written
-    // as twice the distance (or twice its negative less one).
+    // The file writes a solved attempt as its distance from the best single of the row.
     this.attempts = [found.a1, found.a2, found.a3, found.a4, found.a5].map((slot) => {
-      for (let i = 0; i < slot.length; i++) {
-        const coded = slot[i] >>> 0;
-        slot[i] = coded < 3 ? -coded : (best[i] + (((coded - 3) >>> 1) ^ -((coded - 3) & 1))) | 0;
-      }
+      for (let i = 0; i < slot.length; i++) slot[i] = attemptOf(slot[i], best[i]);
       return slot;
     });
   }
@@ -374,6 +372,20 @@ export class Hub {
   /** The data as it was at the end of `day`. `events` are the ids of the tables the statistic reads, in its order. */
   at(day, events = []) {
     return new View(this, day, events);
+  }
+
+  /** The number of the person with a WCA id among the people of the statistics; -1 when nobody has it (needs 'names'). */
+  numberOf(id) {
+    const { ids } = this;
+    if (!ids) throw new Error("The statistic did not ask for the names ('names')");
+    let low = 0;                // the ids ascend: the first one that is not below `id`
+    let high = ids.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (ids.at(middle) < id) low = middle + 1;
+      else high = middle;
+    }
+    return low < ids.length && ids.at(low) === id ? low : -1;
   }
 }
 

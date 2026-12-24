@@ -1,7 +1,9 @@
-// The statistics about taking part (js/stats/participation.js), on a small world worked out by hand.
+// The statistics about taking part (js/stats/participation.js) and what the file says of one person, on a
+// small world worked out by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import family from '../js/stats/participation.js';
+import family, { metBy, standingIn } from '../js/stats/participation.js';
+import { isoToDay } from '../js/core/dates.js';
 import { fixture, run } from './stats-fixture.mjs';
 
 const find = (id) => family.find((statistic) => statistic.id === id);
@@ -168,4 +170,104 @@ test('the parts of the names, and where the people are from on the day', async (
   assert.deepEqual(await table(hub, 'most-name-parts', { date: '2010-12-31' }), [[undefined, '1', '1', 'Germany (100.00%)'],
     [undefined, '2', '3', 'United States (66.67%), Canada (33.33%)'], [undefined, '3', '1', 'Germany (100.00%)']]);
   assert.deepEqual(await table(hub, 'most-name-parts', { date: '2010-01-13', region: 'US' }), [[undefined, '2', '2', 'United States (100.00%)']]);
+});
+
+// For what the file says of one person: the view of a day (the newest without a date), the five people as their
+// numbers, and spans of days, both counted: a year, some days of 2010, and all days.
+async function view(hub, date = null) {
+  await hub.need(['names', 'visits']);
+  return hub.at(date ? isoToDay(date) : hub.lastDay);
+}
+const five = (hub) => [ANN, BOB, CY, DEE, EVE].map((id) => hub.person(id));
+const year = (number) => [isoToDay(`${number}-01-01`), isoToDay(`${number}-12-31`)];
+const days = (first, last) => [isoToDay(`2010-${first}`), isoToDay(`2010-${last}`)];
+const EVER = [-Infinity, Infinity];
+
+test('the people somebody met in a span of days: how many, for how many countries, who was new and who was met again', async () => {
+  const hub = world();
+  const d = await view(hub);
+  const [ann, bob, , dee, eve] = five(hub);
+  const numbers = ({ most, ...rest }) => rest;
+  const listed = (most) => most.map((row) => [row.rank, d.personName(row.person), row.count, row.fresh]);
+  // Ann's six of 2010: Bob was at Alpha, Beta and Delta, Cy at Alpha, Gamma and Euro, Dee at Beta and Zeta, both
+  // times for Canada, and Eve at Gamma and Euro. Ann had no competition before them: all four are new.
+  const whole = metBy(d, ann, ...year(2010));
+  assert.deepEqual(numbers(whole), { competitions: 6, people: 4, countries: 3, fresh: 4, again: 4 });
+  assert.deepEqual(listed(whole.most), [[1, 'Bob Beta', 3, true], [1, 'Cy Cyan Castro', 3, true], [3, 'Dee Delta', 2, true], [3, 'Eve', 2, true]]);
+  assert.equal(whole.most.tied, 0);
+  // Theta is her only one of 2011: Bob and Dee, who stands for the USA by then. She knew both.
+  const second = metBy(d, ann, ...year(2011));
+  assert.deepEqual(numbers(second), { competitions: 1, people: 2, countries: 1, fresh: 0, again: 0 });
+  assert.deepEqual(listed(second.most), [[1, 'Bob Beta', 1, false], [1, 'Dee Delta', 1, false]]);
+  // Eve's February is Euro, where her result was a DNF: Ann and Cy, both known from Gamma.
+  assert.deepEqual(numbers(metBy(d, eve, ...days('02-01', '02-28'))), { competitions: 1, people: 2, countries: 2, fresh: 0, again: 0 });
+  // A span without a competition of hers has nobody.
+  const none = metBy(d, eve, ...year(2011));
+  assert.deepEqual(numbers(none), { competitions: 0, people: 0, countries: 0, fresh: 0, again: 0 });
+  assert.deepEqual([[...none.most], none.most.tied], [[], 0]);
+  // A competition is of the day it ends on, and Delta ends on 1 February: Ann met Bob twice in January, and in
+  // February all four once, each of them known by then.
+  assert.deepEqual(numbers(metBy(d, ann, ...days('01-01', '01-31'))), { competitions: 3, people: 4, countries: 3, fresh: 4, again: 2 });
+  assert.deepEqual(numbers(metBy(d, ann, ...days('02-01', '02-28'))), { competitions: 3, people: 4, countries: 3, fresh: 0, again: 0 });
+  // Both days of a span count: Alpha ends on 10 January and Beta is on the 13th.
+  assert.deepEqual(numbers(metBy(d, ann, ...days('01-10', '01-13'))), { competitions: 2, people: 3, countries: 3, fresh: 3, again: 1 });
+  assert.deepEqual(numbers(metBy(d, ann, ...days('01-11', '01-12'))), { competitions: 0, people: 0, countries: 0, fresh: 0, again: 0 });
+  // New is who was at none of the competitions before the span: from Beta on, Bob and Cy are known from Alpha.
+  const later = metBy(d, ann, ...days('01-13', '02-28'));
+  assert.deepEqual(numbers(later), { competitions: 5, people: 4, countries: 3, fresh: 2, again: 4 });
+  assert.deepEqual(listed(later.most), [[1, 'Bob Beta', 2, false], [1, 'Cy Cyan Castro', 2, false], [1, 'Dee Delta', 2, true], [1, 'Eve', 2, true]]);
+  // Asked for one row: the two who share the first place both stay. Four who share it are over twice the list.
+  const one = metBy(d, ann, ...year(2010), 1).most;
+  assert.deepEqual([listed(one), one.tied], [[[1, 'Bob Beta', 3, true], [1, 'Cy Cyan Castro', 3, true]], 0]);
+  const cut = metBy(d, ann, ...days('01-13', '02-28'), 1).most;
+  assert.deepEqual([listed(cut), cut.tied], [[[1, 'Bob Beta', 2, false]], 3]);
+  // The countries are those the others stood for there: Bob met Dee for Canada at Beta and for the USA at Theta.
+  // Eta, where he was alone, is a competition of his and adds nobody.
+  const all = metBy(d, bob, ...EVER);
+  assert.deepEqual(numbers(all), { competitions: 5, people: 3, countries: 3, fresh: 3, again: 2 });
+  assert.deepEqual(listed(all.most), [[1, 'Ann Alpha', 4, true], [2, 'Dee Delta', 2, true], [3, 'Cy Cyan Castro', 1, true]]);
+  assert.deepEqual(numbers(metBy(d, bob, ...year(2011))), { competitions: 2, people: 2, countries: 1, fresh: 0, again: 0 });
+  // The own country is not one of them: Dee, for Canada in 2010, met Ann at Beta and Zeta and Bob at Beta.
+  assert.deepEqual(numbers(metBy(d, dee, ...year(2010))), { competitions: 2, people: 2, countries: 1, fresh: 2, again: 1 });
+  // Over all days these are the numbers of the list of the people met.
+  assert.deepEqual(five(hub).map((who) => metBy(d, who, ...EVER).people), [4, 3, 3, 2, 2]);
+  for (const row of (await run(hub, find('most-people-met'))).rows) {
+    const found = metBy(d, row.person, ...EVER);
+    assert.deepEqual([found.people, found.competitions], [row.count, row.comps]);
+  }
+  // On 10 January 2010 only Alpha was over.
+  const early = await view(hub, '2010-01-10');
+  assert.deepEqual(five(hub).map((who) => metBy(early, who, ...EVER).people), [2, 2, 2, 0, 0]);
+  assert.deepEqual(numbers(metBy(early, ann, ...year(2010))), { competitions: 1, people: 2, countries: 2, fresh: 2, again: 0 });
+  // Who was where is all it reads.
+  const bare = world();
+  await bare.need(['visits']);
+  assert.equal(metBy(bare.at(bare.lastDay), bare.person(ANN), ...EVER).people, 4);
+});
+
+test('where somebody stands by their competitions of a span of days: who had more and who as many', async () => {
+  const hub = world();
+  const d = await view(hub);
+  const [ann, bob, cy, dee, eve] = five(hub);
+  // 2010: Ann 6, Bob and Cy 3, Dee and Eve 2.
+  assert.deepEqual(standingIn(d, ann, ...year(2010)), { competitions: 6, more: 0, same: 0, people: 5 });
+  assert.deepEqual(standingIn(d, bob, ...year(2010)), { competitions: 3, more: 1, same: 1, people: 5 });
+  assert.deepEqual(standingIn(d, dee, ...year(2010)), { competitions: 2, more: 3, same: 1, people: 5 });
+  // 2011: Bob 2, Ann and Dee 1. Eve had none: everybody who had one had more.
+  assert.deepEqual(standingIn(d, bob, ...year(2011)), { competitions: 2, more: 0, same: 0, people: 3 });
+  assert.deepEqual(standingIn(d, eve, ...year(2011)), { competitions: 0, more: 3, same: 0, people: 3 });
+  // All days: Ann 7, Bob 5, Cy and Dee 3, Eve 2.
+  assert.deepEqual(standingIn(d, cy, ...EVER), { competitions: 3, more: 2, same: 1, people: 5 });
+  // Both days of a span count: Alpha ends on 10 January and Beta is on the 13th.
+  assert.deepEqual(standingIn(d, ann, ...days('01-10', '01-13')), { competitions: 2, more: 0, same: 1, people: 4 });
+  assert.deepEqual(standingIn(d, ann, ...days('01-10', '01-12')), { competitions: 1, more: 0, same: 2, people: 3 });
+  assert.deepEqual(standingIn(d, ann, ...days('01-11', '01-12')), { competitions: 0, more: 0, same: 0, people: 0 });
+  // A place in the list of a year is one more than the people who had more.
+  for (const row of (await run(hub, find('most-competitions'), { year: '2010' })).rows) {
+    const found = standingIn(d, row.person, ...year(2010));
+    assert.deepEqual([found.competitions, found.more + 1], [row.count, row.rank]);
+  }
+  // By 17 January 2010 there were Alpha, Beta and Gamma: Ann 3, Bob and Cy 2, Dee and Eve 1. Before Alpha, nobody.
+  assert.deepEqual(standingIn(await view(hub, '2010-01-17'), bob, ...year(2010)), { competitions: 2, more: 1, same: 1, people: 5 });
+  assert.deepEqual(standingIn(await view(hub, '2009-12-31'), bob, ...year(2010)), { competitions: 0, more: 0, same: 0, people: 0 });
 });

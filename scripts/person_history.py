@@ -1,5 +1,6 @@
-"""What every competitor did, round by round: the list of competitions on a profile is made of these files.
-scripts/build_data.py calls this, js/core/history.js reads what it writes.
+"""What every competitor did, round by round, with the solves of every round: the list of competitions on
+a profile and the yearly recap are made of these files. scripts/build_data.py calls this,
+js/core/history.js reads what it writes.
 
   persons/<the first six characters of a WCA id>.history.json        e.g. persons/2009ZE.history.json
       {"schema":2,"persons":"2009ZE.history","competitions":18398,"ids":[WCA id, ...],"rows":[text, ...]}
@@ -7,14 +8,31 @@ scripts/build_data.py calls this, js/core/history.js reads what it writes.
       "competitions" is how many competitions competitions/index.json of the same build lists: a text
       names a competition by its position there, so it can only be read together with that very list.
 
+  persons/<the same six characters>.solves.bin                        e.g. persons/2009ZE.solves.bin
+      The solves of those rounds, a row per round: the rounds of rows[0] in their order, then those of
+      rows[1], and so on. The file is written like one of the statistics (scripts/stat_columns.py says
+      how) and begins with the line {"schema":2,"stats":"2009ZE.solves","columns":[...]}. Its columns:
+        from        the row that the rounds of ids[i] begin with, and one number more at the end, the
+                    number of rows: the rounds of ids[i] end before the row from[i + 1]
+        attempts    five per row, the attempts 1 to 5: 0 for no attempt, 1 for a DNF, 2 for a DNS; a
+                    solved attempt is 3 plus its distance from the best single that the text has for
+                    that round, written as twice the distance, or as twice its negative less one
+        apart       one per row: 1 for a head-to-head final, else 0. Such a final has as many attempts
+                    as its matches took, and its best single may be a later one than the fifth
+        more        [[row, solved, DNFs], ...] for the rows with a solved attempt or a DNF beyond the
+                    fifth, in ascending order: how many of ALL attempts of the row were solved, and
+                    how many were DNFs
+      An export without a table of the attempts gives no such files.
+
   meta.json, under "history"
       {"events":[event id, ...],"rounds":[[round type id, name, final], ...],"markers":["", "WR", ...],
-       "files":...,"people":...,"results":...,"bytes":...}
+       "files":...,"people":...,"results":...,"bytes":...,"solves":{"files":...,"bytes":...}}
       What the numbers of a text stand for: the events in the order of the site, the round types in the
       order in which they follow each other at a competition (round_types.rank; `final` is 1 for a
       round that the medals are won in), then a second entry for some of them (see dual rounds below),
       and the markers of a record as the WCA spells them. "results"
-      counts the rounds that all the texts list together.
+      counts the rounds that all the texts list together, "files" and "bytes" the files of the texts.
+      "solves" is only there when the files of the solves are: how many they are and what they take.
 
 A text is a row of whole numbers, written with the 64 characters of ALPHABET: five bits to a character,
 the lowest five first, and every character of a number but its last has 32 added. A number below 32
@@ -31,10 +49,10 @@ after competition in the order of the index:
           only where `marked` is 1: the marker of the single and the marker of the average, as
           positions in "markers" (0: none)
 
-Listed are all rounds - those without a successful result too - of the competitions that somebody has a
-successful result at. These are the competitions their profile counts (scripts/person_profiles.py), so
-the two always agree. A competition without a line in the index (see scripts/psych_sheets.py) is left
-out, and so is a round of an event that the site does not have.
+Listed are all rounds of everybody with a profile, those without a successful result too. The profile
+counts the same competitions (scripts/person_profiles.py), so the two always agree. A competition without
+a line in the index (see scripts/psych_sheets.py) is left out, and so is a round of an event that the
+site does not have.
 
 Now and then the export has a round under the id of another one - the first round of an event as a second
 final, say - so that somebody has the same round of an event twice at a competition. Both are listed, in
@@ -53,7 +71,11 @@ import array
 import json
 import random
 
+import dual_rounds
+import stat_columns
+
 ENDING = ".history"         # persons/2009ZE.history.json
+SOLVES = ".solves"          # persons/2009ZE.solves.bin
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 ROUND_ROOM = 16             # the round types a text has room for (the export knows eleven)
 EVENT_ROOM = 256            # ... and the events
@@ -107,7 +129,7 @@ class Rounds:
         self.best = array.array("q")        # the best single of the round: -1 DNF, -2 DNS, 0 none
         self.average = array.array("q")     # the average of the round, in the same way
         self.marked = {}                    # row -> (marker of the single, of the average): positions in markers
-        self.format = array.array("b")      # a position in format_ids: how the round was held (the statistics ask)
+        self.format = array.array("b")      # a position in format_ids: how it was held (the statistics and the solves ask)
         self.dual = None                    # the dual rounds among the rows, once build_data.py has looked for them
         self.person_ids, self.event_ids, self.round_ids, self.markers, self.format_ids = [], [], [], [""], []
         self.add = self._adder(comp_index)
@@ -201,6 +223,8 @@ class History:
         self.markers = list(rounds.markers)
         self.texts = {}             # WCA id -> text, for everybody with at least one round
         self.results = 0            # the rounds that the texts list
+        self.order = array.array("i")       # the rows of those rounds, person after person, as the texts list them
+        self.first = array.array("i")       # a position in person_ids -> where the rows of that person begin in `order`
         if len(self.rounds) > ROUND_ROOM or len(self.events) > EVENT_ROOM:
             self.problems.append(f"the export has {len(self.rounds)} round types and the site {len(self.events)} events; "
                                  f"the files of the competitors' rounds have room for {ROUND_ROOM} and {EVENT_ROOM}")
@@ -238,17 +262,15 @@ class History:
         return listed_as
 
     def _pack(self) -> None:
-        """Put the rounds in order and write everybody's text."""
+        """Put the rounds in order and write everybody's text. The order stays until release(): solves() goes by it."""
         rounds, position = self.source, self.position
         listed, event_of, round_of, listed_as = self.listed, self.event_of, self.round_of, self.listed_as
         # Row -> what the rows are ordered by: person, competition (as its position in the index), event
         # and round in one number. -1 for a row that is not listed.
         keys = array.array("q", [-1]) * len(rounds)
-        counted = set()         # person << SHIFT | position: somebody has a successful result there
         strange = {}            # round type that is missing from the round_types table -> rows
         row = -1
-        for person, comp, event, round_number, best, average in zip(rounds.person, rounds.comp, rounds.event,
-                                                                    rounds.round, rounds.best, rounds.average):
+        for person, comp, event, round_number in zip(rounds.person, rounds.comp, rounds.event, rounds.round):
             row += 1
             if not listed[person]:
                 continue
@@ -260,20 +282,18 @@ class History:
             if number < 0:
                 strange[rounds.round_ids[round_number]] = strange.get(rounds.round_ids[round_number], 0) + 1
                 continue
-            pair = person << SHIFT | where
-            if best > 0 or average > 0:
-                counted.add(pair)
-            keys[row] = (pair << 8 | site) << 4 | number
+            keys[row] = ((person << SHIFT | where) << 8 | site) << 4 | number
         if strange:
             self.problems.append(f"{sum(strange.values()):,} round(s) of a round type that is missing from the round_types "
                                  f"table, e.g. {sorted(strange)[:5]}: the list of somebody's competitions cannot say "
                                  "which round it was and leaves them out")
-        chosen = [row for row, key in enumerate(keys) if key >= 0 and key >> 12 in counted]
-        del counted
+        chosen = [row for row, key in enumerate(keys) if key >= 0]
         chosen.sort(key=keys.__getitem__)
+        self.order = chosen = array.array("i", chosen)      # seven million numbers: a list of them takes ten times the room
         self.results = len(chosen)
 
         ids, texts, mask = rounds.person_ids, self.texts, (1 << SHIFT) - 1
+        self.first = first = array.array("i", [0]) * (len(ids) + 1)
         places, bests, averages, marked = rounds.place, rounds.best, rounds.average, rounds.marked
         packed, table = PACKED, TABLE
         odd = 0                 # results below -2: there is no such thing
@@ -290,6 +310,7 @@ class History:
                 if current >= 0:
                     texts[ids[current]] = "".join(parts)
                 current, parts, before = person, [], 0
+            first[person + 1] = stop        # where the rows of this person end, as far as they are known
             parts.append(packed[where - before] if where - before < table else pack(where - before))
             parts.append(packed[stop - start] if stop - start < table else pack(stop - start))
             before = where
@@ -315,6 +336,9 @@ class History:
             start = stop
         if current >= 0:
             texts[ids[current]] = "".join(parts)
+        for person in range(len(ids)):      # the rows come person after person: without any, somebody begins and
+            if first[person + 1] < first[person]:       # ends where the one before them ends
+                first[person + 1] = first[person]
         if odd:
             self.problems.append(f"{odd:,} result(s) below -2 (DNS), which stands for nothing: the list of somebody's "
                                  "competitions would show them as rounds without a result")
@@ -333,17 +357,59 @@ class History:
             yield key + ENDING, (f'{{"schema":{self.schema},"persons":"{key}{ENDING}","competitions":{len(self.position)},'
                                  f'"ids":{json.dumps(ids, separators=(",", ":"))},"rows":[{rows}]}}')
 
+    def solves(self, attempts):
+        """(name, bytes) of the file of solves beside every file of files(); the name is what stands
+        between "persons/" and ".bin".
+
+        `attempts` has the attempts of every row of the results table (stat_columns.Attempts), a row under
+        the number it has here. To be called before release().
+        """
+        rounds, order, first = self.source, self.order, self.first
+        person_of = {wca_id: person for person, wca_id in enumerate(rounds.person_ids)} if len(first) else {}
+        slots, values, beyond = stat_columns.SLOTS, attempts.values, attempts.more
+        bests, held_as = rounds.best, rounds.format
+        by_matches = [format_id in dual_rounds.BY_MATCHES for format_id in rounds.format_ids]
+        for key in sorted(self.buckets):
+            rows, begins = array.array("i"), array.array("i", [0])
+            for wca_id in self.buckets[key]:
+                person = person_of.get(wca_id)
+                if person is not None:
+                    rows.extend(order[first[person]:first[person + 1]])
+                begins.append(len(rows))
+            tried, more = array.array("i"), []
+            for at, row in enumerate(rows):
+                five = values[row * slots:(row + 1) * slots]
+                tried.extend(five)
+                if row in beyond:       # a head-to-head final that took more attempts: all of them are counted
+                    solved, failed = beyond[row]
+                    more.append([at, solved + sum(value > 0 for value in five),
+                                 failed + sum(value == -1 for value in five)])
+            # An attempt is written by its distance from the best single of its round, as the text has that one.
+            best = [single if single >= -OFFSET else 0 for single in map(bests.__getitem__, rows) for _slot in range(slots)]
+            name = key + SOLVES
+            try:
+                data = stat_columns.encode(name, self.schema, [
+                    ("from", "i32", "delta", begins), ("attempts", "i32", "planes", stat_columns.coded(tried, best)),
+                    ("apart", "u8", "plain", bytes(by_matches[kind] for kind in map(held_as.__getitem__, rows))),
+                    ("more", "json", "plain", more)])
+            except OverflowError:
+                raise SystemExit("An attempt is further from the best single of its round than the files of the "
+                                 "solves have room for. The export may have changed.") from None
+            yield name, data
+
     def summary(self) -> dict:
-        """What meta.json says under "history" (the size of the files is added by the caller)."""
+        """What meta.json says under "history" (the caller adds the size of the files, and what there is of the solves)."""
         return {"events": self.events, "rounds": self.rounds, "markers": self.markers,
                 "files": len(self.buckets), "people": len(self.texts), "results": self.results}
 
-    def samples(self, seed: int, count: int = 16) -> list:
+    def samples(self, seed: int, count: int = 16, result_ids=None) -> list:
         """The rounds of some people, worked out a second time straight from the rows: for tests/check_engine.mjs.
 
         `count` people picked at random; an entry is {"id": WCA id, "rounds": [...]} with every round as
           [competition id, event id, round type id, place, best single, average, marker of the single, of the average]
-        and the rounds in ascending order of these lists.
+        and the rounds in ascending order of these lists. With `result_ids`, results.id of every row, a round
+        has two more entries: 1 for a head-to-head final (0 for any other round), and results.id of its row,
+        by which build_data.py finds its attempts.
         """
         rounds = self.source
         if rounds is None or not self.texts:
@@ -355,22 +421,24 @@ class History:
         for row, person in enumerate(rounds.person):
             if person in mine:
                 mine[person].append(row)
+        by_matches = [format_id in dual_rounds.BY_MATCHES for format_id in rounds.format_ids]
         samples = []
         for person in sorted(chosen, key=rounds.person_ids.__getitem__):
-            rows = [row for row in mine[person]
-                    if self.event_of[rounds.event[row]] >= 0 and self.round_of[rounds.round[row]] >= 0
-                    and rounds.comp[row] in self.position]
-            counted = {rounds.comp[row] for row in rows if rounds.best[row] > 0 or rounds.average[row] > 0}
             listed = []
-            for row in rows:
-                if rounds.comp[row] in counted:
-                    single, mean = rounds.marked.get(row, (0, 0))
-                    listed.append([self.comp_ids[rounds.comp[row]], rounds.event_ids[rounds.event[row]],
-                                   rounds.round_ids[rounds.round[row]], rounds.place[row], rounds.best[row],
-                                   rounds.average[row], rounds.markers[single], rounds.markers[mean]])
+            for row in mine[person]:
+                if (self.event_of[rounds.event[row]] < 0 or self.round_of[rounds.round[row]] < 0
+                        or rounds.comp[row] not in self.position):
+                    continue
+                single, mean = rounds.marked.get(row, (0, 0))
+                listed.append([self.comp_ids[rounds.comp[row]], rounds.event_ids[rounds.event[row]],
+                               rounds.round_ids[rounds.round[row]], rounds.place[row], rounds.best[row],
+                               rounds.average[row], rounds.markers[single], rounds.markers[mean]])
+                if result_ids is not None:
+                    listed[-1] += [int(by_matches[rounds.format[row]]), result_ids[row]]
             samples.append({"id": rounds.person_ids[person], "rounds": sorted(listed)})
         return samples
 
     def release(self) -> None:
-        """Let go of the rows: once the samples are drawn, only the texts are needed."""
-        self.source = None
+        """Let go of the rows and of their order: once the samples are drawn and the solves are made, only
+        the texts are needed."""
+        self.source = self.order = self.first = None

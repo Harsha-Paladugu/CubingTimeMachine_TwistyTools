@@ -1,5 +1,7 @@
-// Cubing Time Machine – the files the statistics are worked out from: reads data/stats/<name>.bin.
-// scripts/stat_columns.py writes these files and describes them. No DOM access.
+// Cubing Time Machine – the files the statistics are worked out from: reads data/stats/<name>.bin, and the
+// files of the solves of everybody's rounds (data/persons/<…>.solves.bin), which are written the same way.
+// scripts/stat_columns.py writes these files and describes them; scripts/person_history.py says what a file
+// of solves holds. No DOM access.
 //
 // A file is a line of JSON, a line feed, and one zlib stream per column:
 //   {"schema":2,"stats":"333.rounds","columns":[{"name":"pos","type":"u16","code":"planes","count":…,"bytes":…}, …]}
@@ -67,7 +69,7 @@ export async function readColumns(buffer, name, wanted) {
   } catch {
     fail(name, 'a first line that is not JSON');
   }
-  if (!header || header.stats !== name || !Array.isArray(header.columns)) fail(name, 'not this file of the statistics');
+  if (!header || header.stats !== name || !Array.isArray(header.columns)) fail(name, 'not this file');
   const found = {};
   const pending = [];
   let start = end + 1;
@@ -82,6 +84,14 @@ export async function readColumns(buffer, name, wanted) {
   }
   await Promise.all(pending);
   return found;
+}
+
+/** An attempt as the files write it, back as a raw value: `best` is the best single of its row. */
+export function attemptOf(coded, best) {
+  // 0 none, 1 DNF, 2 DNS; a solved attempt is 3 plus its distance from the best single of the row, written
+  // as twice the distance (or twice its negative less one).
+  const c = coded >>> 0;
+  return c < 3 ? 0 - c : (best + (((c - 3) >>> 1) ^ -((c - 3) & 1))) | 0;      // 0, never -0
 }
 
 /** How many of the ascending numbers values[from .. to) are at most `limit`: where the first larger one is, counted from `from`. */

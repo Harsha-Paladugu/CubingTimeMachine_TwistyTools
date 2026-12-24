@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { formatCentiseconds, formatSeconds, decodeMulti, formatResult, formatAttempts, describeChange } from '../js/core/format.js';
 import {
   isoToDay, dayToISO, readTypedDate, addMonths, addStep, startOfYear, yearOf, wholeYears,
-  formatLong, formatDate, formatMedium, formatMonth, formatRange,
+  formatLong, formatDate, formatMedium, formatMonth, formatMonthName, formatRange,
 } from '../js/core/dates.js';
 import {
   countThrough, lowerBound, prepareFile, rankingAt, buildTimeline, timelineOf, timelineIndexAt, nextChangeAfter,
@@ -232,9 +232,11 @@ test('dates are written out without the time zone shifting the day', () => {
   assert.match(tidy(formatDate(day)), /^(March 14, 2015|14 March 2015)$/);
   assert.match(tidy(formatLong(day)), /^Saturday,? (March 14, 2015|14 March 2015)$/);
   assert.match(tidy(formatMonth(day)), /^Mar 2015$/);
+  assert.equal(formatMonthName(day), 'Mar');
   // Day 0 is 1 January 1970 everywhere, also west of Greenwich where a careless program says 31 December 1969.
   // (Some kinds of English write a day of one digit with a zero in front: "01 Jan 1970" in South Africa.)
   assert.match(tidy(formatMedium(0)), /^(Jan 1, 1970|0?1 Jan 1970)$/);
+  assert.equal(formatMonthName(0), 'Jan');
   assert.match(tidy(formatMedium(isoToDay('2024-02-29'))), /^(Feb 29, 2024|29 Feb 2024)$/);
   assert.match(tidy(formatLong(isoToDay('1982-06-05'))), /^Saturday,? (June 5, 1982|5 June 1982)$/);
 

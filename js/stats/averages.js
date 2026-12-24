@@ -1,76 +1,78 @@
 // Cubing Time Machine – statistics about averages of many solves: the best run of consecutive attempts, the
-// recent form, and what single attempts were worth. js/stats/index.js says what a statistic is, data.js what
-// it is given and lib.js what helps.
+// recent form, and what single attempts were worth. And for one person: where their best average of so many
+// attempts stands among everybody's (ranksOf). js/stats/index.js says what a statistic is, data.js what it is
+// given and lib.js what helps.
 
 import { formatResult } from '../core/format.js';
-import { top, topPeople, smallestRows, groupRows, personalBests, ATTEMPT_ORDER } from './lib.js';
+import { DNF, bestWindow, scaleOf, averageOf } from '../core/rolling.js';
+import { top, topPeople, smallestRows, attemptLines, personalBests, ATTEMPT_ORDER } from './lib.js';
 
 const GROUP = 'Averages of many solves';
 const SIZES = [5, 12, 25, 50, 100];
-const DNF = 0x40000000;           // a DNF among the attempts of a window: worse than any result
 const FADE = 0.8;                 // the weight of an average in a moving average, next to the one after it
 const ENOUGH = 5;                 // averages somebody needs for a moving average
 const BLIND = ['333bf', '444bf', '555bf', '333mbf'];
 const NO_AVERAGE_OF_5 = ['666', '777', '333fm', '333bf', '444bf', '555bf', '333mbf', '333mbo'];
 
-/** How many of the best and of the worst attempts of a window of n do not count: 5% each, rounded up. */
-const dropped = (n) => Math.ceil(n / 20);
-
 /** The positions below `count` with the smallest values above 0 that can make a list of `limit`. */
 const smallest = (values, count, limit) => smallestRows(count, (i) => (values[i] > 0 ? values[i] : NaN), limit);
 
 /**
- * The best average of n consecutive attempts among the first `count` of `solves` (DNF for a DNF): `found.sum`
- * is the sum of the attempts that count in it and `found.start` where it begins, -1 when there is none.
- * `sorted` has room for n numbers: the attempts of the window in order, kept so from one window to the next.
+ * Per person: their best average of n consecutive attempts in a table by its day, as the list average-of-n has
+ * it, and 0 for those who have none. `lines` is attemptLines() of the table.
  */
-function bestWindow(solves, count, n, sorted, found) {
-  const drop = dropped(n);
-  found.start = -1;
-  found.sum = Infinity;
-  if (count < n) return;
-  let sum = 0;                    // of the solved attempts of the window
-  let failed = 0;
-  for (let i = 0; i < n; i++) {
-    sorted[i] = solves[i];
-    if (solves[i] === DNF) failed++;
-    else sum += solves[i];
+function bestAverages(d, t, lines, n) {
+  const scale = scaleOf(t.info.format);
+  const { from } = lines;
+  const values = new Int32Array(d.people);
+  const sorted = new Int32Array(n);
+  const found = { sum: 0, start: -1 };
+  const line = { solves: new Int32Array(1024), count: 0 };
+  for (let person = 0; person < d.people; person++) {
+    if (5 * (from[person + 1] - from[person]) < n) continue;
+    lines.fill(person, line);
+    bestWindow(line.solves, line.count, n, sorted, found);
+    if (found.start >= 0) values[person] = averageOf(found.sum, n, scale);
   }
-  sorted.sort();
-  for (let start = 0; ; start++) {
-    if (failed <= drop) {
-      let counting = sum;
-      for (let i = 0; i < drop; i++) counting -= sorted[i];
-      for (let i = n - drop; i < n - failed; i++) counting -= sorted[i];
-      if (counting < found.sum) {
-        found.sum = counting;
-        found.start = start;
-      }
+  return values;
+}
+
+/**
+ * Where somebody's best average of n consecutive attempts stands among everybody's by the day of the view:
+ *   { value, world: { rank, count }, continent: { key, rank, count }, country: { key, rank, count } }
+ * or null when they have no such average. `value` is the average, as the list average-of-n has it; `rank` one
+ * more than the people of the region with a smaller one, so that equal averages share a place; `count` how many
+ * people of the region have one. The continent and the country are those of the country of the person's latest
+ * competition by the day (d.countryOf), by which that list counts people too, each with the key of its region
+ * and null where the country has no such key.
+ * `t` is d.table() of an event that is not Multi-Blind and `person` a number below d.people. Everybody's
+ * averages of a size are worked out when it is first asked for and kept with the view: a call is for one size,
+ * and the next person costs little. Needs 'person' and 'attempts'.
+ */
+export function ranksOf(d, t, person, n) {
+  const kept = d.once(`average ranks ${t.event}`, () => ({ lines: attemptLines(d, t), sizes: new Map() }));
+  if (!kept.sizes.has(n)) kept.sizes.set(n, bestAverages(d, t, kept.lines, n));
+  const values = kept.sizes.get(n);
+  const value = values[person];
+  if (!value) return null;
+  const placeIn = (key) => {
+    const mask = d.inRegion(key);
+    let rank = 1;
+    let count = 0;
+    for (let other = 0; other < d.people; other++) {
+      if (values[other] === 0 || (mask && !mask[other])) continue;
+      count++;
+      if (values[other] < value) rank++;
     }
-    if (start + n >= count) return;
-    const leaves = solves[start];
-    const comes = solves[start + n];
-    if (leaves === comes) continue;
-    if (leaves === DNF) failed--;
-    else sum -= leaves;
-    if (comes === DNF) failed++;
-    else sum += comes;
-    // Take the one that leaves out of the order and move the ones between to make room for the one that comes.
-    let low = 0;
-    let high = n - 1;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (sorted[middle] < leaves) low = middle + 1;
-      else high = middle;
-    }
-    let at = low;
-    if (comes > leaves) {
-      for (; at + 1 < n && sorted[at + 1] < comes; at++) sorted[at] = sorted[at + 1];
-    } else {
-      for (; at > 0 && sorted[at - 1] > comes; at--) sorted[at] = sorted[at - 1];
-    }
-    sorted[at] = comes;
-  }
+    return { rank, count };
+  };
+  const { continent, key } = d.countries[d.countryOf[person]];
+  return {
+    value,
+    world: placeIn('world'),
+    continent: continent ? { key: continent, ...placeIn(continent) } : null,
+    country: key ? { key, ...placeIn(key) } : null,
+  };
 }
 
 export default [
@@ -96,15 +98,11 @@ export default [
     run(d, o) {
       const t = d.table(o.event);
       const { n } = o;
-      const scale = t.info.format === 'number' ? 100 : 1;         // an average of moves is written in hundredths
-      const counted = n - 2 * dropped(n);
+      const scale = scaleOf(t.info.format);
       const mask = d.inRegion(o.region);
       const bests = personalBests(d, t);
-      const { order, from } = groupRows(t.person, t.rows, d.people);
-      const apart = new Uint8Array(t.rows);                       // 1 for the rows of a head-to-head final
-      for (let r = 0; r < t.rounds.count; r++) {
-        if (d.formats[t.rounds.format[r]].id === 'h') apart.fill(1, t.rounds.from[r], t.rounds.from[r + 1]);
-      }
+      const lines = attemptLines(d, t);
+      const { from } = lines;
       // The people by their best single: no average is better than that, so the search can end early.
       const queue = new Float64Array(d.people);
       let waiting = 0;
@@ -114,27 +112,19 @@ export default [
       queue.subarray(0, waiting).sort();
       const sorted = new Int32Array(n);
       const found = { sum: 0, start: -1 };
-      let solves = new Int32Array(1024);
+      const line = { solves: new Int32Array(1024), count: 0 };
       let rows = [];
       let cut = Infinity;         // the average in the last place of the list so far
       let full = 2 * o.limit;
       for (let q = 0; q < waiting; q++) {
         const person = queue[q] % d.people;
         if (bests[person] * scale > cut) break;
-        if (solves.length < 5 * (from[person + 1] - from[person])) solves = new Int32Array(10 * (from[person + 1] - from[person]));
-        let count = 0;
-        for (let at = from[person]; at < from[person + 1]; at++) {
-          if (apart[order[at]]) continue;
-          for (let k = 0; k < 5; k++) {
-            const value = t.attempts[k][order[at]];
-            if (value > 0 || value === -1) solves[count++] = value > 0 ? value : DNF;
-          }
-        }
-        bestWindow(solves, count, n, sorted, found);
+        lines.fill(person, line);
+        bestWindow(line.solves, line.count, n, sorted, found);
         if (found.start < 0) continue;
-        const value = Math.round((found.sum * scale) / counted);
+        const value = averageOf(found.sum, n, scale);
         if (value > cut) continue;
-        rows.push({ person, value, sum: found.sum, times: Array.from(solves.subarray(found.start, found.start + n)) });
+        rows.push({ person, value, sum: found.sum, times: Array.from(line.solves.subarray(found.start, found.start + n)) });
         if (rows.length < full) continue;
         rows.sort((a, b) => a.value - b.value);
         cut = rows[o.limit - 1].value;

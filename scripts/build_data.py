@@ -115,7 +115,7 @@ Output
                                         and world ranks they had before it began
     data/persons/...                    the competitor profiles (scripts/person_profiles.py describes
                                         them) and what everybody did at their competitions, round by
-                                        round (scripts/person_history.py)
+                                        round with every solve (scripts/person_history.py)
     data/stats/...                      the rows of the results table, column by column, for the
                                         statistics that are worked out in the browser for any day
                                         (scripts/stat_columns.py describes them)
@@ -247,6 +247,7 @@ GENERATED_FILE = re.compile(r"(meta|manifest)\.json"
                             r"|(?!competitions/)[0-9a-z]+/everyone\.(single|average)\.json"
                             r"|competitions/[0-9A-Za-z]+\.json"
                             r"|persons/([0-9]{4}[A-Z]{2}(\.history)?|find-[0-9a-z_]{2}|ids)\.json"
+                            r"|persons/[0-9]{4}[A-Z]{2}\.solves\.bin"
                             r"|(?!competitions/)[0-9a-z]+/(owners|fast)\.(single|average)\.json"
                             r"|stats/(index\.json|[0-9a-z]+(\.[a-z]+)?\.bin)")
 LEGACY_FILE = re.compile(r"[0-9a-z]+\.json")
@@ -503,9 +504,11 @@ class Export:
                  with_stats: bool = False) -> None:
         """`with_competitions` also sets aside what only the competition files need: where every
         competition took place and every row of the results table, successful or not. `with_history`
-        sets every row aside once more, with its results: what somebody did round by round.
-        `with_stats` does the same for the files of the statistics, and keeps results.id of every row.
+        sets every row aside once more, with its results: what somebody did round by round. It keeps
+        results.id of every row too: the solves of a round are found by it. `with_stats` does both for
+        the files of the statistics.
         """
+        self.with_history = with_history
         self.with_stats = with_stats
         self.result_ids = None      # results.id of the rows of round_rows, once the psych sheets are made
         self.zf = zf
@@ -691,6 +694,9 @@ class Export:
                    r_pos)
 
         self.rows = {}              # event_id -> EventRows
+        # event_id -> (person, competition) of its rows without a successful result, as two arrays side by
+        # side: a competition counts for somebody with any row. Only for the people of person_index.
+        self.unsuccessful = {}
         self.person_index = {}
         self.person_ids = []
         self.fallback_name = {}     # for ids missing from the persons table
@@ -703,6 +709,7 @@ class Export:
         self.result_comps = set()   # ids of the competitions that have at least one result row
         dropped = {}                # competition id -> successful results that cannot be dated
         unknown_rounds = {}         # round type missing from the round_types table -> successful results of it
+        failed = {}                 # event_id -> ([WCA id], competitions) of the rows without a successful result
         malformed = 0
 
         rows = self.rows
@@ -734,9 +741,15 @@ class Export:
                 avg = int(f[r_avg])
                 if keep is not None:            # every row again, this time with what was achieved
                     keep(comp_id, f[r_event], f[r_pid], f[r_round], f[r_pos], best, avg, f[r_rs], f[r_ra], f[r_format])
-                if best <= 0 and avg <= 0:
-                    continue
                 comp = comp_index.get(comp_id)
+                if best <= 0 and avg <= 0:
+                    if comp is not None:        # no result to rank, but somebody was at a competition
+                        noted = failed.get(f[r_event])
+                        if noted is None:
+                            noted = failed[f[r_event]] = ([], array.array("i"))
+                        noted[0].append(f[r_pid])
+                        noted[1].append(comp)
+                    continue
                 if comp is None:
                     dropped[comp_id] = dropped.get(comp_id, 0) + 1
                     continue
@@ -788,6 +801,17 @@ class Export:
         for ev in rows.values():
             if len(ev):
                 self.last_result_day = max(self.last_result_day, max(ev.eday))
+        # Whose rows those without a successful result are is only known here: somebody gets their number with
+        # their first successful result, which may come after such a row. Whoever has none has no number.
+        for event_id, (owners, comps) in failed.items():
+            people, places = array.array("i"), array.array("i")
+            for pid, comp in zip(owners, comps):
+                person = person_index.get(pid)
+                if person is not None:
+                    people.append(person)
+                    places.append(comp)
+            self.unsuccessful[event_id] = (people, places)
+        del failed
         if malformed:
             log(f"WARNING: skipped {malformed} malformed line(s) of the results table")
         # Results that cannot be dated are missing from every ranking between their day and the day
@@ -2306,6 +2330,11 @@ def reference_averages(export: Export, reference: dict) -> set[int]:
             for _rank, row in sample[-1]}
 
 
+def reference_rounds(reference: dict) -> set[int]:
+    """Result ids of the rounds among the self-test's reference rows (their attempts go into the fixtures)."""
+    return {row[9] for sample in reference.get("histories", ()) for row in sample["rounds"] if len(row) > 9}
+
+
 def fixtures_payload(export: Export, reference: dict, attempts: dict, top_n: int, seed: int, deep_n: int = 0) -> dict:
     """The --fixtures file: the brute-force answers of the self-test, for tests/check_engine.mjs.
 
@@ -2314,7 +2343,10 @@ def fixtures_payload(export: Export, reference: dict, attempts: dict, top_n: int
     and null for the rows of a single ranking, as in the data files. "deepRankings" are rankings
     of a larger size, each with its size as "top"; "places" and "crossings" are what the lookup in
     the everyone files has to answer (see selftest_lookups). "sheets" are psych sheets (see
-    selftest_sheets); the key is only there for a build with competition files.
+    selftest_sheets); the key is only there for a build with competition files. "profiles" and
+    "histories" are what Profiles.samples() and History.samples() say they are; a round of
+    "histories" that comes with the id of its result gets all of its attempts in place of the id, in
+    their order ([] where the attempts table has none).
     """
     def rows_of(event_id: str, kind: str, ranking: list) -> list:
         ev = export.rows[event_id]
@@ -2338,7 +2370,9 @@ def fixtures_payload(export: Export, reference: dict, attempts: dict, top_n: int
     if "profiles" in reference:
         payload["profiles"] = reference["profiles"]
     if "histories" in reference:
-        payload["histories"] = reference["histories"]
+        payload["histories"] = [{**sample, "rounds": [row[:9] + [attempts.get(row[9], [])] if len(row) > 9 else row
+                                                      for row in sample["rounds"]]}
+                                for sample in reference["histories"]]
     return payload
 
 
@@ -2454,7 +2488,7 @@ class OutputFiles:
         return self.write(relative, dump_text, text)
 
     def add_bytes(self, relative: str, data: bytes) -> int:
-        """The same for a file that is no text (the columns of the statistics)."""
+        """The same for a file that is no text (the columns of the statistics, and the solves of everybody's rounds)."""
         return self.write(relative, dump_bytes, data)
 
     def write(self, relative: str, dump, content) -> int:
@@ -2632,8 +2666,8 @@ def is_own_file(path: str, relative: str) -> bool:
         start = f'"stats":"{name}",'
     elif event == psych_sheets.FOLDER:
         start = '"events":[' if name == psych_sheets.INDEX_NAME else f'"id":"{name}",'
-    elif event == person_profiles.FOLDER:
-        start = f'"persons":"{name}",'
+    elif event == person_profiles.FOLDER:           # the solves of everybody's rounds are written like the statistics
+        start = f'"stats":"{name}",' if relative.endswith(stat_columns.ENDING) else f'"persons":"{name}",'
     elif name.startswith(("everyone.", "owners.", "fast.")):
         start = f'"event":"{event}","kind":"{name.partition(".")[2]}",'
     else:
@@ -2820,6 +2854,8 @@ def read_previous_meta(path: str) -> dict | None:
         block = meta.get(key)
         if isinstance(block, dict):
             further += count(block.get("files")) or 0
+            if key == "history" and isinstance(block.get("solves"), dict):     # ... and of the solves of these rounds
+                further += count(block["solves"].get("files")) or 0
     size["files"] = files - further if files is not None and files >= further else None
     size["regionLevels"] = levels if isinstance(levels, str) and levels in ("all", "continents", "world") else None
     size["maxTopN"] = count(meta.get("maxTopN"))
@@ -2928,8 +2964,9 @@ def competition_sheets(export: Export, events: list) -> psych_sheets.Sheets:
     """
     sheets = psych_sheets.Sheets(export.taking_part, events, export.comp_ids, export.comp_start, export.comp_end,
                                  export.round_rank, export.person_index)
-    if export.with_stats:
-        export.result_ids = export.taking_part.result       # the statistics look up the attempts of every row by it
+    if export.with_stats or export.with_history:
+        # The attempts of every row are looked up by it, for the statistics and for the solves of everybody's rounds.
+        export.result_ids = export.taking_part.result
     export.taking_part = None           # seven million rows that nothing else needs
     for position, event_id in enumerate(events):
         ev = export.rows[event_id]
@@ -3018,8 +3055,9 @@ def main(argv: list[str] | None = None) -> int:
                              "without names: what the place of any result on any day is worked out from)")
     parser.add_argument("--no-persons", action="store_true",
                         help="do not write the files of the competitor profiles (everybody's personal bests "
-                             "through time, the lists a name is looked up in and what everybody did at their "
-                             "competitions round by round; the last of these needs the competition files too)")
+                             "through time, the lists a name is looked up in and, in a build that has the "
+                             "competition files too, what everybody did at their competitions round by round "
+                             "with every solve)")
     parser.add_argument("--no-stats", action="store_true",
                         help="do not write the files the statistics are worked out from (every row of the "
                              "results table as columns, see scripts/stat_columns.py; they need the competition "
@@ -3273,19 +3311,30 @@ def main(argv: list[str] | None = None) -> int:
             problems += history.problems
             for note in history.notes:
                 log(f"NOTE: {note}")
+        # ---- the attempts of every row ------------------------------------------
+        # The table is read once: the solves of everybody's rounds and the statistics are made of the same attempts.
+        with_stats = (sheets is not None and export.round_rows is not None and export.result_ids is not None
+                      and not args.no_stats)
+        tried = None
+        if ((history is not None or with_stats) and export.result_ids is not None
+                and find_member(zf, "result_attempts") is not None):
+            log("Reading the attempts of every row of the results table")
+            text, index = open_table(zf, "result_attempts")
+            columns(index, "result_attempts", "value", "attempt_number", "result_id")
+            with text:
+                tried = stat_columns.Attempts(text, index, export.result_ids)
+        solves = []         # (name, bytes) of the files of the solves of everybody's rounds
+        if history is not None:
             if reference is not None:
-                reference["histories"] = history.samples(seed)
+                reference["histories"] = history.samples(seed, result_ids=export.result_ids if tried is not None else None)
+            if tried is not None:
+                log("Putting together the solves of everybody's rounds")
+                solves = list(history.solves(tried))
             history.release()
         # ---- the rows the statistics are worked out from -----------------------
         stats = None
-        if sheets is not None and export.round_rows is not None and export.result_ids is not None and not args.no_stats:
+        if with_stats:
             log("Putting the rows of the results table in order for the statistics")
-            tried = None
-            if find_member(zf, "result_attempts") is not None:
-                text, index = open_table(zf, "result_attempts")
-                columns(index, "result_attempts", "value", "attempt_number", "result_id")
-                with text:
-                    tried = stat_columns.Attempts(text, index, export.result_ids)
             championships = {}
             if find_member(zf, "championships") is not None:
                 for comp_id, kind in read_small_table(zf, "championships", "competition_id", "championship_type"):
@@ -3302,6 +3351,7 @@ def main(argv: list[str] | None = None) -> int:
             if tried is not None and tried.more:
                 log(f"  {len(tried.more):,} row(s) have more than {stat_columns.SLOTS} attempts, as head-to-head finals do: "
                     f"all of them are counted, the first {stat_columns.SLOTS} are kept")
+        tried = None                    # the statistics hold on to the attempts until their files are written
         export.result_ids = None
         export.round_rows = None        # seven million rows that nothing needs from here on
         report(problems)
@@ -3323,7 +3373,7 @@ def main(argv: list[str] | None = None) -> int:
         log(f"Looking up the solves of {len(expected_solves):,} averages")
         wanted = set(expected_solves)
         if reference is not None:
-            wanted |= reference_averages(export, reference)
+            wanted |= reference_averages(export, reference) | reference_rounds(reference)
         # The fastest results of every event, solve by solve, come out of the same pass over that table.
         fastest = None
         if profiles is not None:
@@ -3342,7 +3392,7 @@ def main(argv: list[str] | None = None) -> int:
         # Everything goes to temporary files first (see OutputFiles); they are swapped in further down.
         before = previous_files(args.out)
         sizes = {name: [0, 0] for name in ("standard", "deeper", "records", "everyone", "competitions",
-                                           "persons", "history", "stats")}                # [files, bytes]
+                                           "persons", "history", "solves", "stats")}      # [files, bytes]
 
         def count(name: str, file_bytes: int) -> int:
             sizes[name][0] += 1
@@ -3427,6 +3477,9 @@ def main(argv: list[str] | None = None) -> int:
         if history is not None:
             for name, text in history.files():
                 count("history", files.add_text(f"{person_profiles.FOLDER}/{name}.json", text))
+            for name, data in solves:
+                count("solves", files.add_bytes(f"{person_profiles.FOLDER}/{name}{stat_columns.ENDING}", data))
+            del solves
         if stats is not None:
             log("Writing the rows the statistics are worked out from")
             for name, content in stats.files():
@@ -3482,8 +3535,11 @@ def main(argv: list[str] | None = None) -> int:
         if history is not None:
             # Only there in a build with these files: what the numbers in them stand for (see
             # scripts/person_history.py), how many files there are, how many people and rounds they
-            # list, and what they take.
+            # list, and what they take. "solves" says the same of the files of the solves of those
+            # rounds, and is only there in a build that read the attempts: the pages tell by it.
             meta["history"] = {**history.summary(), "bytes": sizes["history"][1]}
+            if sizes["solves"][0]:
+                meta["history"]["solves"] = {"files": sizes["solves"][0], "bytes": sizes["solves"][1]}
         if stats is not None:
             # The rows the statistics of stats.html are worked out from (scripts/stat_columns.py):
             # how many files they take, and how many rows of the results table are in them.
@@ -3536,6 +3592,7 @@ def main(argv: list[str] | None = None) -> int:
              "competitions": "competition files, their index among them",
              "persons": "files of the competitor profiles, the lists for looking up a name among them",
              "history": "files of what the competitors did at their competitions, round by round",
+             "solves": "files of the solves of those rounds",
              "stats": "files of the rows the statistics are worked out from"}
     for name, (number, taken) in sizes.items():
         if number:

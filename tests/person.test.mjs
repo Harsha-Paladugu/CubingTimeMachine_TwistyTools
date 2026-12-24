@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   WCA_ID, bucketOf, wordsOf, nameWords, wordKey, idPrefix, prepareBucket, prepareFind, searchFind,
-  countryAt, competitionsBy, bestAt, profileAt,
+  countryAt, competitionsBy, firstResultDay, bestAt, profileAt,
 } from '../js/core/person.js';
 
 const bucket = () => ({
@@ -68,6 +68,28 @@ test('the bests, the country and the competitions of a day', () => {
   assert.equal(countryAt(lukasz, 119), 'Poland');
   assert.equal(countryAt(lukasz, 120), 'Germany');
   assert.equal(countryAt(feliks, 120), 'Australia');
+});
+
+test('a competition counts without a successful result, and the first result may come later', () => {
+  // Dana had nothing but DNFs on day 80. Her first results are of day 100, in the event that is listed second,
+  // and on day 150 she had none again.
+  const dana = prepareBucket({ schema: 2, persons: '2009ZE', rows: [
+    ['2009ZEDN01', 'Dana Zednik', ['Poland'], [80, 20, 30, 20], { 222: [[130, 400], [130, 500]], 333: [[100, 1500, 130, 1400], []] }],
+  ] }, '2009ZE').get('2009ZEDN01');
+  assert.deepEqual(dana.competitions, [80, 100, 130, 150]);
+  // Not competed yet; competed, and no successful result; results.
+  assert.deepEqual([competitionsBy(dana, 79), profileAt(dana, 79, ['333', '222'])], [0, []]);
+  assert.deepEqual([competitionsBy(dana, 80), profileAt(dana, 80, ['333', '222'])], [1, []]);
+  assert.deepEqual([competitionsBy(dana, 99), profileAt(dana, 99, ['333', '222'])], [1, []]);
+  assert.deepEqual([competitionsBy(dana, 100), profileAt(dana, 100, ['333', '222'])],
+    [2, [{ event: '333', single: { day: 100, value: 1500 }, average: null }]]);
+  assert.deepEqual([competitionsBy(dana, 150), profileAt(dana, 150, ['333', '222']).map((row) => row.event)], [4, ['333', '222']]);
+  assert.equal(firstResultDay(dana), 100);
+  const people = prepareBucket(bucket(), '2009ZE');
+  assert.deepEqual([firstResultDay(people.get('2009ZEMD01')), firstResultDay(people.get('2009ZEAB01'))], [100, 90]);
+  assert.equal(firstResultDay({ bests: { 333: [[120, 900], [110, 1000]] } }), 110);         // whichever list has it
+  assert.equal(firstResultDay({ bests: {} }), null);
+  assert.equal(firstResultDay({ bests: { 333: [[], []] } }), null);
 });
 
 test('a list of names and the search in it', () => {

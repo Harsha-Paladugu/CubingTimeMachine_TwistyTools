@@ -7,9 +7,9 @@ Everything lies in the folder "persons", in two kinds of file:
       One row for everybody whose WCA id begins that way, ordered by id.
         countries      [country id] for somebody who always represented the same country, otherwise
                        [country id, day, country id, ...]: from that day on it is the next country
-        competitions   the last day of every competition the person has a successful result at,
-                       oldest first: the first as a day number, every other one as the number of
-                       days since the one before it
+        competitions   the last day of every competition the person has a result at, successful or
+                       not, oldest first: the first as a day number, every other one as the number
+                       of days since the one before it
         bests          {event id: [singles, averages]} with each list as day, value, day, value, ...:
                        every improvement of the personal best and the day it counts from (the last
                        day of its competition), oldest first
@@ -85,7 +85,8 @@ class Profiles:
         people = len(export.person_ids)
         country = array.array("h", [-1]) * people       # the country of a result of that person
         moved = set()                                    # who has results for several countries
-        pairs = set()                                    # person << SHIFT | competition
+        pairs = set()                                    # person << SHIFT | competition: a successful result there
+        others = set()                                   # the same for the rows without a successful result
         parts = [None] * people                          # person -> the texts of their events
         for event_id in self.event_ids:
             ev = export.rows[event_id]
@@ -96,6 +97,8 @@ class Profiles:
                         country[person] = land
                     else:
                         moved.add(person)
+            for person, where in zip(*export.unsuccessful.get(event_id, ((), ()))):
+                others.add(person << SHIFT | where)
             self._bests(event_id, ev, parts)
 
         ends, mask = export.comp_end, (1 << SHIFT) - 1
@@ -106,7 +109,19 @@ class Profiles:
                 days[person] = [ends[pair & mask]]
             else:
                 days[person].append(ends[pair & mask])
-        del pairs
+        # A competition counts with any row, successful or not. Whoever has one that was over before the
+        # first one they have a successful result at competed before they had a result.
+        early, began = set(), {}                         # began: person -> the day of their first successful result
+        for pair in others - pairs:
+            person, day = pair >> SHIFT, ends[pair & mask]
+            if days[person] is None:                     # no successful result in an event of the site: no profile
+                continue
+            if person not in began:
+                began[person] = min(days[person])
+            if day < began[person]:
+                early.add(person)
+            days[person].append(day)
+        del pairs, others, began
         trail = {person: set() for person in moved}      # person -> {(day, country)} of every result
         if trail:
             for event_id in self.event_ids:
@@ -144,6 +159,7 @@ class Profiles:
             self.included.append(person)
         self.count = len(self.included)
         self.moved = sorted(moved & set(self.included))
+        self.early = sorted(early & set(self.included))  # who competed before their first successful result
 
     def _bests(self, event_id: str, ev, parts: list) -> None:
         """Add everybody's improvements in one event to `parts`."""
@@ -217,12 +233,13 @@ class Profiles:
     def samples(self, seed: int, last_day: int, count: int = 24) -> list:
         """Profiles worked out a second time, straight from the rows of the results: for tests/check_engine.mjs.
 
-        `count` people picked at random (two of them with results for several countries, where there
-        are such), each on the last day of the data, on a day in the middle of their career and on the
-        day before their first competition. An entry is
+        `count` people picked at random (two of them with results for several countries and two who
+        competed before their first successful result, where there are such), each on the last day of
+        the data, on a day in the middle of their career, on the day before their first successful
+        result and on the day before their first competition. An entry is
           {"id", "day", "country", "competitions", "bests": {event id: [single, its day, average, its day]}}
-        with 0, 0 where there is no result yet; "country" is null where the rows do not settle it (two
-        countries on the same day).
+        with 0, 0 where there is no result yet; "competitions" counts those with any row, successful or
+        not; "country" is null where the rows do not settle it (two countries on the same day).
         """
         export = self.export
         rng = random.Random(seed)
@@ -230,20 +247,28 @@ class Profiles:
         if not known:
             return []
         chosen = set(rng.sample(self.moved, min(2, len(self.moved))))
+        chosen.update(rng.sample(self.early, min(2, len(self.early))))
         while len(chosen) < min(count, len(known)):
             chosen.add(rng.choice(known))
         mine = {person: [] for person in chosen}
+        without = {person: set() for person in chosen}   # person -> where they have rows without a successful result
         for event_id in self.event_ids:
             ev = export.rows[event_id]
             for row, person in enumerate(ev.person):
                 if person in mine:
                     mine[person].append((ev.eday[row], event_id, ev.best[row], ev.avg[row], ev.ctry[row], ev.comp[row]))
+            for person, where in zip(*export.unsuccessful.get(event_id, ((), ()))):
+                if person in without:
+                    without[person].add(where)
+        ends = export.comp_end
         samples = []
         for person in sorted(chosen):
             rows = mine[person]
             first = min(row[0] for row in rows)
-            for day in sorted({last_day, rng.randint(first, last_day), first - 1}):
+            opened = min([first] + [ends[where] for where in without[person]])
+            for day in sorted({last_day, rng.randint(first, last_day), first - 1, opened - 1}):
                 by_then = [row for row in rows if row[0] <= day]
+                took = {row[5] for row in by_then} | {where for where in without[person] if ends[where] <= day}
                 bests = {}
                 for event_id in self.event_ids:
                     entry = []
@@ -256,7 +281,7 @@ class Profiles:
                 lands = {row[4] for row in rows if row[0] == newest}
                 samples.append({"id": export.person_ids[person], "day": day,
                                 "country": export.country_ids[lands.pop()] if len(lands) == 1 else None,
-                                "competitions": len({row[5] for row in by_then}), "bests": bests})
+                                "competitions": len(took), "bests": bests})
         return samples
 
 

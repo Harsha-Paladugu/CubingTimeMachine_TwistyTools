@@ -34,6 +34,10 @@
 // What everybody did round by round stands next to the profiles (persons/<…>.history.json) and is read with
 // js/core/history.js: for everybody the competitions of those rounds have to be the competitions that their
 // profile counts, and the reference lists of the fixtures file ("histories") have to come out of the files.
+// Where the build read the attempts, the solves of those rounds stand next to them (persons/<…>.solves.bin):
+// one file per file of rounds with one row per round, read the same way and set on the rounds. The best single
+// of a round has to be one of its attempts (but for a head-to-head final, which may have had more of them than
+// the five of the file), and the reference lists have the attempts of every round as well.
 //
 // The rows the statistics of stats.html are worked out from (stats/) are read with js/core/columns.js: every
 // file has to unpack, every event has to have its files, and the rows have to add up to what meta.json says.
@@ -63,7 +67,7 @@ import { prepareIndex, prepareCompetition, sheetOf } from '../js/core/psych.js';
 import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/core/lookup.js';
 import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/core/person.js';
 import { bestsOf, prepareFast } from '../js/core/statlib.js';
-import { prepareHistory, roundsOf, careerOf } from '../js/core/history.js';
+import { prepareHistory, roundsOf, careerOf, prepareSolves, withSolves } from '../js/core/history.js';
 import { readColumns } from '../js/core/columns.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -177,8 +181,8 @@ const withCompetitions = announced !== undefined;
 if (withCompetitions) filesAnnounced += (Number.isInteger(announced?.count) ? announced.count : 0) + 1;
 // ... and, under "persons", the files of the competitor profiles and the lists a name is looked up in.
 if (meta.persons) filesAnnounced += meta.persons.files + meta.persons.lists + (meta.persons.identities || 0) + (meta.persons.fast || 0);
-// ... and, under "history", the files of what everybody did round by round.
-if (meta.history) filesAnnounced += meta.history.files;
+// ... and, under "history", the files of what everybody did round by round, and those of the solves of these rounds.
+if (meta.history) filesAnnounced += meta.history.files + (meta.history.solves ? meta.history.solves.files : 0);
 // ... and, under "stats", the files of the rows the statistics are worked out from.
 if (meta.stats) filesAnnounced += meta.stats.files;
 const manifest = existsSync(join(dataDir, 'manifest.json')) ? readJson(join(dataDir, 'manifest.json')) : null;
@@ -530,14 +534,19 @@ let peopleChecked = 0;
 let profilesChecked = 0;
 let ownersChecked = 0;
 const HISTORY = '.history';
+const SOLVES = '.solves.bin';
 const histories = new Map();        // the six characters of a file of rounds -> what prepareHistory makes of it
 const historySamples = Array.isArray(fixtures.histories) ? fixtures.histories : [];
 let historyPeople = 0;
 let historyRounds = 0;
 let historiesChecked = 0;
+let solvesRead = 0;                 // the files of solves that can be read, and the rows they have together
+let solvesRows = 0;
 if (personsMeta) {
   const folder = join(dataDir, 'persons');
-  const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
+  const inFolder = readdirSync(folder);
+  const names = inFolder.filter((name) => name.endsWith('.json'));
+  const solveKeys = new Set(inFolder.filter((name) => name.endsWith(SOLVES)).map((name) => name.slice(0, -SOLVES.length)));
   const people = new Map();
   const bucketIds = new Map();      // the six characters of a file of profiles -> the ids in it, in its order
   const lists = new Map();          // the two characters of a list -> the ids in it
@@ -644,6 +653,14 @@ if (personsMeta) {
   // What everybody did round by round. The files name a competition by its place in the list of competitions:
   // the competitions somebody has rounds at have to be the ones that their profile counts, day by day.
   const tables = meta.history;
+  // The solves of those rounds, where meta.json says that the data has them: a file next to every file of rounds.
+  const solvesMeta = tables ? tables.solves : undefined;
+  if (!solvesMeta && solveKeys.size) fail(`persons/ has ${solveKeys.size} files of solves that meta.json does not announce`);
+  /** One of them, read the way the pages read it: together with the file of rounds it stands next to. */
+  const readSolves = async (key) => {
+    const file = readFileSync(join(folder, `${key}${SOLVES}`));
+    return prepareSolves(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), key, histories.get(key));
+  };
   if (tables || histories.size) {
     let index = null;
     try {
@@ -652,6 +669,13 @@ if (personsMeta) {
       fail(`the files of everybody's rounds need ${COMPETITIONS}/index.json, which cannot be used: ${error.message}`);
     }
     if (!tables) fail(`persons/ has ${histories.size} files of rounds that meta.json does not announce`);
+    if (solvesMeta) {
+      const bytes = Array.from(solveKeys).reduce((sum, key) => sum + statSync(join(folder, `${key}${SOLVES}`)).size, 0);
+      if (solveKeys.size !== solvesMeta.files || bytes !== solvesMeta.bytes) {
+        fail(`meta.json announces ${JSON.stringify(solvesMeta.files)} files of solves of ${JSON.stringify(solvesMeta.bytes)} bytes, persons/ has ${solveKeys.size} of ${bytes}`);
+      }
+      if (!sameSet(solveKeys, new Set(histories.keys()))) fail(`the ${solveKeys.size} files of solves do not stand next to the ${histories.size} files of rounds, one to each`);
+    }
     // When a round is held: a round type may be listed a second time, for dual rounds (scripts/person_history.py),
     // and the first place of its id is the one that says it.
     const order = new Map();
@@ -661,6 +685,17 @@ if (personsMeta) {
     for (const [key, file] of index && tables ? histories : []) {
       if (file.competitions !== index.count) fail(`persons/${key}.history.json goes with a list of ${file.competitions} competitions, the list has ${index.count}`);
       if (!sameList(Array.from(file.people.keys()), bucketIds.get(key) || [])) stray = stray || `persons/${key}.history.json lists other people than persons/${key}.json`;
+      let solves = null;
+      if (solvesMeta && solveKeys.has(key)) {
+        try {
+          solves = await readSolves(key);
+          solvesRead++;
+          solvesRows += solves.rows;
+        } catch (error) {
+          // To a page, two files that do not go together are of different builds; here they are of one, which is wrong.
+          fail(`persons/${key}${SOLVES} cannot be used: ${error.stale ? `it has another number of people than persons/${key}${HISTORY}.json` : error.message}`);
+        }
+      }
       for (const [id, text] of file.people) {
         const person = people.get(id);
         if (!person) continue;
@@ -678,8 +713,20 @@ if (personsMeta) {
           }
           historyRounds += rounds.length;
           if (rounds.length) historyPeople++;
+          if (!solves) continue;
+          withSolves(rounds, solves, id);
+          // The best single of a round is one of its attempts, and a round without one has no solved attempt. Only
+          // a head-to-head final, and a row with more attempts than five, may have it among those the file leaves out.
+          const first = solves.from[solves.people.get(id)];
+          const odd = rounds.find((round, at) => (round.best > 0
+            ? !round.apart && !solves.more.has(first + at) && !round.attempts.includes(round.best) : round.solved !== 0));
+          if (odd) {
+            stray = stray || `the solves of ${id} in ${odd.event} at ${index.competitions[odd.competition].id}: `
+              + (odd.best > 0 ? 'the best single of a round is none of its attempts' : 'a round without a best single has a solved attempt');
+          }
         } catch (error) {
-          stray = stray || `the rounds of ${id} cannot be read: ${error.message}`;
+          stray = stray || (error.stale ? `persons/${key}${SOLVES} has another number of rounds for ${id} than persons/${key}${HISTORY}.json`
+            : `the rounds of ${id} cannot be read: ${error.message}`);
         }
       }
     }
@@ -690,20 +737,43 @@ if (personsMeta) {
         if (index && tables[name] !== found[name]) fail(`meta.json says the files of everybody's rounds have ${name} ${JSON.stringify(tables[name])}, they have ${found[name]}`);
       }
       if (histories.size !== personsMeta.files) fail(`${histories.size} files of rounds stand next to ${personsMeta.files} files of profiles`);
+      if (solvesMeta && index && solvesRows !== tables.results) {
+        fail(`the files of solves have ${solvesRows} rows, meta.json says that everybody's rounds are ${JSON.stringify(tables.results)}`);
+      }
     }
-    // The reference lists: every round of somebody, in any order.
+    // The reference lists: every round of somebody, in any order. Where the build read the attempts, a round
+    // has two more entries: whether it was held head to head, and all of its attempts. The files have the
+    // first five of them, and how many of all were solved and how many were DNFs.
     const lines = (rows) => rows.map((row) => JSON.stringify(row)).sort().join('\n');
+    const counted = (row) => (row.length === 10 && Array.isArray(row[9])
+      ? [...row.slice(0, 9), [0, 1, 2, 3, 4].map((slot) => row[9][slot] || 0), row[9].filter((value) => value > 0).length,
+        row[9].filter((value) => value === -1).length] : row);
     for (const sample of index && tables ? historySamples : []) {
-      const text = histories.get(bucketOf(sample.id))?.people.get(sample.id);
+      const key = bucketOf(sample.id);
+      const text = histories.get(key)?.people.get(sample.id);
       if (text === undefined) {
         fail(`the rounds of ${sample.id}: the files have nobody with that id`);
         continue;
       }
-      const got = roundsOf(text, tables).map((round) => [index.competitions[round.competition].id, round.event, round.round,
+      const rounds = roundsOf(text, tables);
+      const got = rounds.map((round) => [index.competitions[round.competition].id, round.event, round.round,
         round.place, round.best, round.average, round.singleRecord, round.averageRecord]);
-      if (lines(got) !== lines(sample.rounds)) {
+      if (lines(got) !== lines(sample.rounds.map((row) => row.slice(0, 8)))) {
         fail(`the rounds of ${sample.id}: the results table has ${sample.rounds.length}, js/core/history.js reads ${got.length} (or other ones)`);
-      } else historiesChecked++;
+        continue;
+      }
+      if (sample.rounds.some((row) => row.length > 8)) {
+        try {
+          withSolves(rounds, await readSolves(key), sample.id);
+        } catch { /* the rounds are without solves then, and that is what is said below */ }
+        const mine = rounds.map((round, at) => [...got[at], round.apart ? 1 : 0, round.attempts, round.solved, round.dnf]);
+        if (lines(mine) !== lines(sample.rounds.map(counted))) {
+          fail(`the solves of ${sample.id}: the attempts table has other attempts for some of the ${got.length} rounds than `
+            + `js/core/history.js reads from persons/${key}${SOLVES}, or the file has none`);
+          continue;
+        }
+      }
+      historiesChecked++;
     }
   }
 }
@@ -817,7 +887,8 @@ if (personsMeta) {
 }
 if (meta.history) {
   console.log(`${historyRounds} rounds of ${historyPeople} competitors are at the competitions that their profiles count; `
-    + `${historiesChecked} of ${historySamples.length} reference lists of rounds reproduced with js/core/history.js`);
+    + `${historiesChecked} of ${historySamples.length} reference lists of rounds reproduced with js/core/history.js`
+    + (meta.history.solves ? `; the solves of ${solvesRows} rounds read from ${solvesRead} files` : ''));
 }
 if (fastChecked) console.log(`${fastChecked} files of the fastest results are in order and begin with the world's best`);
 if (meta.stats) console.log(`${statsChecked} files of the statistics unpack with js/core/columns.js and hold ${statsRows} rows`);

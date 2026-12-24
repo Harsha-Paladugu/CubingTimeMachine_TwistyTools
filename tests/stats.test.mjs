@@ -82,7 +82,7 @@ test('a file of the statistics is read back, whatever its columns are written as
   assert.deepEqual([...found.results], [-2, -1, 0, 1234, 999999999, 2 ** 31 - 1, -(2 ** 31)]);
   assert.deepEqual([...found.days], [14618, 14618, 14673, 15095, -5, 2 ** 31 - 1, -(2 ** 31), 0]);
   assert.deepEqual(Object.keys(await readColumns(buffer, 'sample.rounds', ['places'])), ['places']);
-  await assert.rejects(readColumns(buffer, 'another.name'), /Unexpected content in the file another\.name\.bin/);
+  await assert.rejects(readColumns(buffer, 'another.name'), /Unexpected content in the file another\.name\.bin \(not this file\)/);
   await assert.rejects(readColumns(buffer.slice(0, 40), 'sample.rounds'), /Unexpected content/);
 });
 
@@ -170,6 +170,26 @@ test('the view of a day has what was over by then, and nothing else', async () =
   assert.throws(() => bare.at(bare.lastDay, ['333']).delegates, /did not ask for the delegates \('delegates'\)/);
   assert.throws(() => bare.at(bare.lastDay, ['333']).organizers, /did not ask for the organizers \('organizers'\)/);
   await assert.rejects(bare.need(['everything'], []), /asks for everything/);
+});
+
+test('somebody is found among the people of the statistics by their WCA id', async () => {
+  const hub = world();
+  assert.throws(() => hub.numberOf(ANN), /did not ask for the names \('names'\)/);
+  await hub.need(['names']);
+  const d = hub.at(hub.lastDay, []);
+  for (const id of [ANN, BOB, CY, DEE]) {
+    assert.equal(hub.numberOf(id), hub.person(id));
+    assert.equal(d.personId(hub.numberOf(id)), id);
+  }
+  // Nobody has an id that is before all of them, after all of them, between two of them or a part of one.
+  assert.deepEqual(['2009AAAA01', '2010ZZZZ99', '2010BOBB00', '2010BOBB02', '2010ANNA0', '2010ANNA011', ''].map((id) => hub.numberOf(id)),
+    [-1, -1, -1, -1, -1, -1, -1]);
+  const alone = fixture({
+    competitions: [['Solo2010', 'USA', '2010-01-09', '2010-01-10']],
+    results: [['Solo2010', '333', 'f', 'a', 1, ANN, 'USA', 900, 1000, [900, 1000, 1100, 1000, 1000]]],
+  });
+  await alone.need(['names']);
+  assert.deepEqual([alone.numberOf(ANN), alone.numberOf(BOB), alone.numberOf('2009AAAA01'), alone.numberOf('')], [0, -1, -1, -1]);
 });
 
 test('what the statistics share: records, championships, personal bests, ranks and first competitions', async () => {

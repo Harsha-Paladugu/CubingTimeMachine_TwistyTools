@@ -556,6 +556,21 @@ def crossings_in(data_dir: str, event: str, kind: str, region: str, value: int) 
     return sorted(first.values())
 
 
+def solves_of(data_dir: str, key: str) -> dict:
+    """persons/<key>.solves.bin with its columns as plain lists, the attempts in fives: a row to a round."""
+    with open(os.path.join(data_dir, "persons", key + ".solves.bin"), "rb") as handle:
+        columns = stat_columns.decode(handle.read())
+    tried = list(columns["attempts"])
+    return {"from": list(columns["from"]), "attempts": [tried[at:at + 5] for at in range(0, len(tried), 5)],
+            "apart": list(columns["apart"]), "more": columns["more"]}
+
+
+def attempt_of(coded: int, best: int) -> int:
+    """An attempt of such a file as the results table has it: 0, -1 and -2 are written as 0, 1 and 2, a solved
+    one as 3 plus its distance from the best single of its round, folded to be small."""
+    return -coded if coded < 3 else best + ((coded - 3) >> 1 ^ -((coded - 3) & 1))
+
+
 # --------------------------------------------------------------------------
 # What has to come out (written by hand, see the story at the top)
 # --------------------------------------------------------------------------
@@ -1597,8 +1612,9 @@ class StandardBuild(unittest.TestCase):
         self.assertEqual(persons["count"], plain["totals"]["persons"])
         listed = read_json(out, "manifest.json")["files"]
         rounds = sorted(name for name in listed if name.endswith(".history.json"))
+        solved = sorted(name for name in listed if name.endswith(".solves.bin"))
         names = sorted(name for name in listed
-                       if name.startswith("persons/") and name != "persons/ids.json" and name not in rounds)
+                       if name.startswith("persons/") and name != "persons/ids.json" and name not in rounds + solved)
         self.assertEqual(len(names), persons["files"] + persons["lists"])
         # Who the parts of the everyone files belong to: the list of everybody and one file per everyone file.
         identities = ["persons/ids.json"] + sorted(name for name in listed if "/owners." in name)
@@ -1648,19 +1664,22 @@ class StandardBuild(unittest.TestCase):
                         mine.append([index["ids"][position], history["events"][what >> 5], history["rounds"][what >> 1 & 15][0],
                                      place, best - 2, average - 2, history["markers"][tags[0]], history["markers"][tags[1]]])
                 found[wca_id] = mine
-        # The same straight from the table: every round - Fay's average that was a DNF too - at the competitions
-        # somebody has a successful result at. Cy's only round at Eta Open was a DNF: the competition is not his.
+        # The same straight from the table: every round of everybody, Fay's average that was a DNF too. Cy's only
+        # round at Eta Open was a DNF, and the competition is his all the same: in the list of his rounds, on his
+        # profile and in the lists his name is looked up in.
         rows = [dict(zip(RESULTS[0], row)) for row in RESULTS[1:]]
-        counted = {(row["person_id"], row["competition_id"]) for row in rows if row["best"] > 0 or row["average"] > 0}
         expected = {}
         for row in rows:
-            if (row["person_id"], row["competition_id"]) in counted:
-                expected.setdefault(row["person_id"], []).append(
-                    [row["competition_id"], row["event_id"], row["round_type_id"], row["pos"], row["best"], row["average"]]
-                    + [marker.replace("NULL", "") for marker in (row["regional_single_record"], row["regional_average_record"])])
+            expected.setdefault(row["person_id"], []).append(
+                [row["competition_id"], row["event_id"], row["round_type_id"], row["pos"], row["best"], row["average"]]
+                + [marker.replace("NULL", "") for marker in (row["regional_single_record"], row["regional_average_record"])])
         self.assertEqual({wca_id: sorted(mine) for wca_id, mine in found.items()},
                          {wca_id: sorted(mine) for wca_id, mine in expected.items()})
-        self.assertNotIn("EtaOpen2011", [mine[0] for mine in found[CY]])
+        self.assertEqual(found[CY], [["BetaCup2010", "333", "0", 2, 1000, 1250, "NAR", "NAR"],
+                                     ["EtaOpen2011", "333", "1", 1, -1, -1, "", ""]])
+        self.assertEqual([competitions for wca_id, _name, _countries, competitions, _bests in people if wca_id == CY],
+                         [[day_of("2010-03-07"), day_of("2011-06-01") - day_of("2010-03-07")]])
+        self.assertIn([CY, "Cy Char", "USA", 2], read_json(out, "persons/find-cy.json")["rows"])
         self.assertIn(["GammaOpen2010", "333", "1", 1, 990, -1, "WR", ""], found[FAY])
         # In the order of the list of competitions, of the site's events and of the rounds as they were held:
         # Ann's first round at Alpha Open ("d", rank 20) stands before her second one ("2", rank 50).
@@ -1668,7 +1687,50 @@ class StandardBuild(unittest.TestCase):
                          [["AlphaOpen2010", "333", "d"], ["AlphaOpen2010", "333", "2"], ["AlphaOpen2010", "222", "1"]])
         self.assertEqual(history["people"], len(found))
         self.assertEqual(history["results"], sum(len(mine) for mine in found.values()))
-        self.assertEqual(len(read_json(fixtures)["histories"]), len(found))        # fewer people than a sample asks for
+        self.assertEqual((history["people"], history["results"]), (7, 21))          # everybody, and every row of the table
+        # The solves of those rounds: a file next to every file of rounds, with a row for every round in the order of
+        # the texts. It is written like a file of the statistics, and nothing stands between its parts or after them.
+        self.assertEqual([name.replace(".solves.bin", ".history.json") for name in solved], rounds)
+        self.assertEqual(history["solves"], {"files": len(solved), "bytes": sum(os.path.getsize(os.path.join(out, name))
+                                                                                for name in solved)})
+        result_of = {(row["person_id"], row["competition_id"], row["event_id"], row["round_type_id"]): row["id"] for row in rows}
+        for name in solved:
+            key = name[len("persons/"):-len(".solves.bin")]
+            beside = read_json(out, f"persons/{key}.history.json")
+            total = sum(len(found[wca_id]) for wca_id in beside["ids"])
+            with open(os.path.join(out, name), "rb") as handle:
+                data = handle.read()
+            head = json.loads(data[:data.index(b"\n")])
+            self.assertEqual(list(head), ["schema", "stats", "columns"])
+            self.assertEqual((head["schema"], head["stats"]), (beside["schema"], f"{key}.solves"))
+            self.assertEqual([[column[part] for part in ("name", "type", "code", "count")] for column in head["columns"]],
+                             [["from", "i32", "delta", len(beside["ids"]) + 1], ["attempts", "i32", "planes", 5 * total],
+                              ["apart", "u8", "plain", total], ["more", "json", "plain", 0]])
+            self.assertEqual(len(data), data.index(b"\n") + 1 + sum(column["bytes"] for column in head["columns"]))
+            columns = solves_of(out, key)
+            self.assertEqual(columns["from"], [sum(len(found[wca_id]) for wca_id in beside["ids"][:number])
+                                               for number in range(len(beside["ids"]) + 1)])
+            self.assertEqual((columns["apart"], columns["more"]), ([0] * total, []))    # no head-to-head final in the story
+            # Every round unfolds to the attempts the table has for it: all five, or the two of a round of two.
+            for wca_id, first in zip(beside["ids"], columns["from"]):
+                for mine, coded in zip(found[wca_id], columns["attempts"][first:]):
+                    self.assertEqual([attempt_of(code, mine[4]) for code in coded],
+                                     (SOLVES[result_of[(wca_id, *mine[:3])]] + [0] * 5)[:5], (wca_id, mine))
+        # Ann's first round at Alpha Open: 10.00 and four solves that were 1, 2, 3 and 4 seconds slower. Fay's 9.90 came
+        # with two DNFs, Cy has a round of five of them, and Gus's round had two attempts.
+        self.assertEqual(solves_of(out, ANN[:6])["attempts"][0], [3, 203, 403, 603, 803])
+        self.assertEqual(solves_of(out, FAY[:6])["attempts"][0], [3, 1, 1, 223, 423])
+        self.assertEqual(solves_of(out, CY[:6])["attempts"], [[603, 503, 3, 403, 703], [1, 1, 1, 1, 1]])
+        self.assertEqual(solves_of(out, GUS[:6])["attempts"], [[3, 43, 0, 0, 0]])
+        # The reference lists of the self-test: fewer people than a sample asks for, and every round with what tells
+        # the solves apart from the table - that it was no head-to-head final, and all the attempts of its row.
+        reference = {sample["id"]: sample["rounds"] for sample in read_json(fixtures)["histories"]}
+        self.assertEqual(sorted(reference), sorted(found))
+        self.assertEqual({wca_id: sorted(mine) for wca_id, mine in reference.items()},
+                         {wca_id: sorted(mine + [0, SOLVES[result_of[(wca_id, *mine[:3])]]] for mine in found[wca_id])
+                          for wca_id in found})
+        self.assertIn(["AlphaOpen2010", "333", "d", 1, 1000, 1200, "NR", "NR", 0, [1000, 1100, 1200, 1300, 1400]], reference[ANN])
+        self.assertIn(["BetaCup2010", "222", "1", 1, 300, 0, "AsR", "", 0, [300, 320]], reference[GUS])
         for numbers in ([0], [31], [32], [1023, 1024], [2, 0, 1, 32767, 32768, 2 ** 31 - 1]):
             self.assertEqual(person_history.unpack("".join(map(person_history.pack, numbers))), numbers)
         self.assertEqual([person_history.pack(number) for number in (0, 31, 32, 1023, 1024)], ["A", "f", "gB", "_f", "ggB"])
@@ -1686,7 +1748,9 @@ class StandardBuild(unittest.TestCase):
             self.assertIn(f"{persons['count']} competitor profiles are well-formed", done.stdout)
             self.assertIn(f"{len(samples)} of {len(samples)} reference profiles reproduced", done.stdout)
             self.assertIn(f"{history['results']} rounds of {len(found)} competitors are at the competitions that their "
-                          f"profiles count; {len(found)} of {len(found)} reference lists of rounds reproduced", done.stdout)
+                          f"profiles count; {len(found)} of {len(found)} reference lists of rounds reproduced with "
+                          f"js/core/history.js; the solves of {history['results']} rounds read from {len(solved)} files",
+                          done.stdout)
         # ... and the next build without them takes the files away again.
         code, output = run_build("--zip", self.zip, "--out", out, "--cache", os.path.join(self.tmp, "cache"), "--top", TOP)
         self.assertEqual(code, 0, output)
@@ -1715,17 +1779,104 @@ class StandardBuild(unittest.TestCase):
         first, record = meta["history"]["rounds"].index(["d", "First round", 0]), meta["history"]["markers"].index("NR")
         self.assertEqual(numbers[2:8], [first * 2 + 1, 1, 1000 + 2, 1200 + 2, record, record])
         self.assertEqual(numbers[8:12], [first * 2, 2, 1010 + 2, 1210 + 2])
+        # Their solves stand in the same order, the row that the export has first before the other: 10.00 with
+        # 11.00 to 14.00, then 10.10 with 12.00, 12.10, 12.20 and 15.00. Ann has seven rounds with the doubled one.
+        solves = solves_of(out, ANN[:6])
+        self.assertEqual(solves["from"], [0, 7])
+        self.assertEqual(solves["attempts"][:2], [[3, 203, 403, 603, 803], [3, 383, 403, 423, 983]])
+
+    def test_a_competition_without_a_successful_result_counts(self) -> None:
+        """A competition is somebody's with any row there. One with nothing but DNFs before the first result is the
+        first competition: on the profile, in the list of the rounds and among their solves."""
+        tables = standard_tables()
+        # Fay at Alpha Open, months before her 9.90 at Gamma Open: two DNFs and a third attempt she did not start.
+        # The row is the first of the table, so it is read before anything says that she will have a profile.
+        tables["results"].insert(1, [16, 4, -1, -1, "AlphaOpen2010", "d", "333", "Fay Fox", FAY, "a", "NULL", "NULL", "Poland"])
+        tables["result_attempts"] += [[-1, 1, 16], [-1, 2, 16], [-2, 3, 16]]
+        out, fixtures = os.path.join(self.tmp, "early"), os.path.join(self.tmp, "early.json")
+        code, output = run_build("--zip", write_export(os.path.join(self.tmp, "early.zip"), tables), "--out", out,
+                                 "--cache", os.path.join(self.tmp, "cache-early"), "--top", TOP, "--selftest", 60, "--seed", 7,
+                                 "--fixtures", fixtures, WITH_PERSONS)
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("CHECK FAILED", output)
+        alpha, gamma, epsilon = day_of("2010-03-07"), day_of("2010-07-01"), day_of("2011-05-14")
+        # The profile: three competitions, Alpha Open the first. Her bests begin at Gamma Open, as they did without it.
+        self.assertEqual(read_json(out, f"persons/{FAY[:6]}.json")["rows"], [
+            [FAY, "Fay Fox", ["Poland"], [alpha, gamma - alpha, epsilon - gamma],
+             {"333": [[gamma, 990], []], "magic": [[epsilon, 150], []]}]])
+        self.assertIn([FAY, "Fay Fox", "Poland", 3], read_json(out, "persons/find-fa.json")["rows"])
+        # Her rounds: the competitions 0, 2 and 5 of the list with one round each, and a result is written with 2 added.
+        history = read_json(out, "meta.json")["history"]
+        kinds, record = [kind[0] for kind in history["rounds"]], history["markers"].index("WR")
+        self.assertEqual((history["people"], history["results"]), (7, 22))
+        self.assertEqual(person_history.unpack(read_json(out, f"persons/{FAY[:6]}.history.json")["rows"][0]), [
+            0, 1, kinds.index("d") * 2, 4, 1, 1,                                        # place 4 with a DNF and no average
+            2, 1, kinds.index("1") * 2 + 1, 1, 992, 1, record, 0,                       # 9.90, a world record
+            3, 1, 2 * 32 + kinds.index("f") * 2 + 1, 1, 152, 2, record, 0])             # magic, the third event of the site
+        # ... and their solves: DNF, DNF, DNS and nothing more; 9.90 with two DNFs, 11.00 and 12.00; a DNF and 1.50.
+        self.assertEqual(solves_of(out, FAY[:6]), {"from": [0, 3], "apart": [0, 0, 0], "more": [],
+                                                   "attempts": [[1, 1, 2, 0, 0], [3, 1, 1, 223, 423], [1, 3, 0, 0, 0]]})
+        # The self-test looks at her on two days more than at the others: the day before Alpha Open ended, when she
+        # had not competed, and the day before her first result, with a competition and no best.
+        samples = [sample for sample in read_json(fixtures)["profiles"] if sample["id"] == FAY]
+        self.assertEqual(samples[:2], [{"id": FAY, "day": alpha - 1, "country": "Poland", "competitions": 0, "bests": {}},
+                                       {"id": FAY, "day": gamma - 1, "country": "Poland", "competitions": 1, "bests": {}}])
+        self.assertEqual(samples[-1], {"id": FAY, "day": day_of("2011-06-10"), "country": "Poland", "competitions": 3,
+                                       "bests": {"333": [990, gamma, 0, 0], "magic": [150, epsilon, 0, 0]}})
+        self.assertEqual([len([sample for sample in read_json(fixtures)["profiles"] if sample["id"] == wca_id]) <= 3
+                          for wca_id in (ANN, BOB, CY, DEE, EVE, GUS)], [True] * 6)
+        if NODE:
+            done = subprocess.run([NODE, CHECK_ENGINE, fixtures, out], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            count = len(read_json(fixtures)["profiles"])
+            self.assertIn(f"{count} of {count} reference profiles reproduced with js/core/person.js", done.stdout)
+            self.assertIn("22 rounds of 7 competitors are at the competitions that their profiles count; 7 of 7 reference lists "
+                          "of rounds reproduced with js/core/history.js; the solves of 22 rounds read from 7 files", done.stdout)
+
+    def test_the_solves_are_made_with_and_without_the_statistics(self) -> None:
+        """The attempts table is read once, for the solves of everybody's rounds and for the statistics, whichever
+        of the two a build has: the files of the solves are the same, byte for byte."""
+        solves = {}
+        for name, options, files in (("the rounds alone", (WITH_PERSONS,), 7), ("both", (WITH_PERSONS, WITH_STATS), 7),
+                                     ("the statistics alone", (WITH_STATS,), 0), ("neither", (), 0)):
+            with self.subTest(build_with=name):
+                out = os.path.join(self.tmp, "solves-" + name.replace(" ", "-"))
+                with mock.patch.object(stat_columns, "Attempts", wraps=stat_columns.Attempts) as read:
+                    code, output = run_build("--zip", self.zip, "--out", out, "--cache", os.path.join(self.tmp, "cache"),
+                                             "--top", TOP, *options)
+                self.assertEqual(code, 0, output)
+                self.assertEqual(read.call_count, 1 if options else 0)
+                self.assertEqual(output.count("Reading the attempts of every row of the results table"), 1 if options else 0)
+                self.assertEqual("Putting together the solves of everybody's rounds" in output, WITH_PERSONS in options)
+                meta = read_json(out, "meta.json")
+                self.assertEqual("stats" in meta, WITH_STATS in options)
+                solves[name] = {path: content for path, content in snapshot(out).items() if path.endswith(".solves.bin")}
+                self.assertEqual(len(solves[name]), files)
+                self.assertEqual(meta.get("history", {}).get("solves", {}).get("files", 0), files)
+        self.assertEqual(solves["the rounds alone"], solves["both"])
 
     def test_profiles_without_competition_files_have_no_rounds(self) -> None:
         """What everybody did round by round names a competition by its place in the list of competitions: no list, no rounds."""
-        out = os.path.join(self.tmp, "persons-only")
+        out, whole = os.path.join(self.tmp, "persons-only"), os.path.join(self.tmp, "persons-whole")
         code, output = run_build("--zip", self.zip, "--out", out, "--cache", os.path.join(self.tmp, "cache"), "--top", TOP,
                                  "--no-competitions", WITH_PERSONS)
         self.assertEqual(code, 0, output)
         meta = read_json(out, "meta.json")
         self.assertIn("persons", meta)
         self.assertNotIn("history", meta)
-        self.assertFalse([name for name in read_json(out, "manifest.json")["files"] if name.endswith(".history.json")])
+        files = read_json(out, "manifest.json")["files"]
+        self.assertFalse([name for name in files if name.endswith((".history.json", ".solves.bin"))])
+        # The profiles themselves are those of a build with competition files, byte for byte: which competitions
+        # are somebody's - Cy's Eta Open with nothing but a DNF among them - does not take those files.
+        code, output = run_build("--zip", self.zip, "--out", whole, "--cache", os.path.join(self.tmp, "cache"), "--top", TOP,
+                                 WITH_PERSONS)
+        self.assertEqual(code, 0, output)
+        profiles = [name for name in files if name.startswith("persons/")]
+        self.assertIn(f"persons/{CY[:6]}.json", profiles)
+        self.assertEqual({name: content for name, content in snapshot(out).items() if name in profiles},
+                         {name: content for name, content in snapshot(whole).items() if name in profiles})
+        self.assertEqual(read_json(out, f"persons/{CY[:6]}.json")["rows"][0][3],
+                         [day_of("2010-03-07"), day_of("2011-06-01") - day_of("2010-03-07")])
 
     @unittest.skipUnless(NODE, "node is not installed")
     def test_check_engine_rejects_empty_and_altered_fixtures(self) -> None:
@@ -2650,6 +2801,54 @@ class Attempts(BuildCase):
         self.assertNotIn("Nothing was written", output)
         world = [row for row in ranking_on(self.out, "333", "world", "average", "2011-06-10") if row[1] == BOB]
         self.assertEqual(world, [(1, BOB, 1190, "EpsilonOpen2011", "Germany", "WR", [980, 0, 1190, 1200, -1])])
+
+    def test_without_the_table_the_rounds_of_everybody_have_no_solves(self) -> None:
+        # The files of the solves of everybody's rounds are made of this table and of nothing else. A build that is
+        # written without it has the rounds, no solves and no word of them in meta.json - the pages tell by that -
+        # and takes away the files of the build before it.
+        fixtures = os.path.join(self.tmp, "fixtures.json")
+        code, output = self.build(self.export(), WITH_PERSONS)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(len([name for name in listing(self.out) if name.endswith(".solves.bin")]), 7)
+        self.assertEqual(read_json(self.out, "meta.json")["history"]["solves"]["files"], 7)
+        tables = standard_tables()
+        tables["result_attempts"] = None
+        bare = self.export(tables, name="bare.zip")
+        code, output = self.build(bare, WITH_PERSONS)
+        self.assertEqual(code, 1, output)
+        self.assertIn("Nothing was written", output)
+        self.assertEqual(len([name for name in listing(self.out) if name.endswith(".solves.bin")]), 7)
+        code, output = self.build(bare, WITH_PERSONS, "--allow-mismatch", "--selftest", 20, "--fixtures", fixtures)
+        self.assertEqual(code, 1, output)
+        self.assertIn("the export has no result_attempts table", output)
+        self.assertNotIn("Nothing was written", output)
+        history = read_json(self.out, "meta.json")["history"]
+        self.assertNotIn("solves", history)
+        self.assertEqual((history["files"], history["people"], history["results"]), (7, 7, 21))
+        names = listing(self.out)
+        self.assertEqual(len([name for name in names if name.endswith(".history.json")]), 7)
+        self.assertEqual([name for name in names if name.endswith(".bin")], [])
+        self.assertEqual(read_json(self.out, "manifest.json")["files"], names)
+        self.assertNotIn("obsolete", read_json(self.out, "manifest.json"))
+        self.assert_no_temporary_files()
+        # The reference rounds of the self-test come without attempts then: the eight entries of a round, and no more.
+        rounds = [row for sample in read_json(fixtures)["histories"] for row in sample["rounds"]]
+        self.assertEqual((len(rounds), {len(row) for row in rounds}), (21, {8}))
+
+    def test_an_attempt_too_far_from_the_best_single_ends_the_build(self) -> None:
+        # A solve of everybody's rounds is written by its distance from the best single of its round, which has to
+        # fit into 31 bits when it is folded. Twelve million seconds beside Ann's 3.50 do not, and neither does the
+        # largest number the table can hold beside Cy's DNF.
+        for result_id, number, value in ((72, 1, 1200000000), (61, 3, 2 ** 31 - 1)):
+            with self.subTest(result=result_id):
+                tables = standard_tables()
+                without(tables, "result_attempts", lambda row: (row["result_id"], row["attempt_number"]) != (result_id, number))
+                tables["result_attempts"].append([value, number, result_id])
+                code, output = self.build(self.export(tables), WITH_PERSONS)
+                self.assertEqual(code, 1, output)
+                self.assertIn("An attempt is further from the best single of its round than the files of the solves have room "
+                              "for. The export may have changed.", output)
+                self.assertFalse(os.path.exists(self.out))
 
     def test_without_a_formats_table_an_average_has_three_or_five_solves(self) -> None:
         tables = standard_tables()
@@ -3598,6 +3797,18 @@ class FailClosed(BuildCase):
         self.assertEqual(code, 2, output)
         self.assertIn("--previous-meta: there is no file", output)
         self.assertFalse(os.path.exists(self.out))
+        # The meta.json of a build with everything counts all of its files, and says of each further kind how many it
+        # has - seven of everybody's rounds, and seven of their solves. All of them are taken off again: the whole
+        # story without them is no smaller than that build, with its 19 files that every build has.
+        whole = os.path.join(self.tmp, "everything", "meta.json")
+        code, output = self.build(self.export(), WITH_PERSONS, WITH_STATS, out=os.path.dirname(whole))
+        self.assertEqual(code, 0, output)
+        history = read_json(whole)["history"]
+        self.assertEqual((history["files"], history["solves"]["files"]), (7, 7))
+        self.assertEqual(log_of(build_data.read_previous_meta, whole)[0]["files"], 19)
+        code, output = self.build(self.export(), "--previous-meta", whole)
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("SMALLER", output)
 
     def previous_builds(self) -> dict:
         """Build the story twice, elsewhere; returns {what kind of build: the path of its meta.json}.
@@ -5335,6 +5546,18 @@ class Pieces(BuildCase):
             ("333/everyone.single.json", '{"schema":2,"event":"333","kind":"single","countries":["Germany"]', True),
             ("333/everyone.average.json", '{"schema":2,"event":"333","kind":"average","countries":[]', True),
             ("333.json", '{"schema":1,"event":"333","single":null', True),
+            # The files of the competitors: a file of profiles and one of rounds begin alike, and the file of the solves
+            # of those rounds begins like a file of the statistics, which it is written as.
+            ("persons/2009ZE.json", '{"schema":2,"persons":"2009ZE","rows":[["2009ZEMD01"', True),
+            ("persons/2009ZE.history.json", '{"schema":2,"persons":"2009ZE.history","competitions":8,"ids":[', True),
+            ("persons/2009ZE.solves.bin", '{"schema":2,"stats":"2009ZE.solves","columns":[{"name":"from"', True),
+            ("stats/333.attempts.bin", '{"schema":2,"stats":"333.attempts","columns":[{"name":"a1"', True),
+            ("persons/2009ZE.solves.bin", '{"schema":2,"persons":"2009ZE.solves","rows":[', False),
+            ("persons/2009ZE.solves.bin", '{"schema":2,"stats":"2009ZE.history","columns":[', False),
+            ("persons/2009ZE.solves.bin", '{"schema":2,"stats":"2010ZE.solves","columns":[', False),
+            ("persons/2009ZE.solves.bin", '{"schema":2,"stats":"solves","columns":[', False),
+            ("persons/2009ZE.history.json", '{"schema":2,"stats":"2009ZE.history","columns":[', False),
+            ("persons/2009ZE.json", '{"schema":2,"persons":"2009ZE.history","competitions":8,"ids":[', False),
             ("333/world.deep.json", '{"schema":2,"event":"333","region":"world.deep","single":null', False),
             ("333/world.deep.json", '{"schema":2,"event":"333","region":"europe","single":null', False),
             ("333/world.deep.json", '{"schema":2,"event":"222","region":"world","single":null', False),
@@ -5361,7 +5584,10 @@ class Pieces(BuildCase):
         refused = ("333/everyone.both.json", "333/everyone.single.deep.json", "333/everyone..json", "333/everyone.Single.json",
                    "everyone.single.json", "333/world.deep.deep.json", "333/world.deeper.json", "333/world.DEEP.json",
                    "333/.deep.json", "333/WORLD.deep.json", "world.deep.json", "333/world.deep", "333/world.deep.json.tmp",
-                   "333/sub/world.deep.json", "../333/everyone.single.json")
+                   "333/sub/world.deep.json", "../333/everyone.single.json",
+                   # The solves of everybody's rounds stand next to the files of the profiles, and only there.
+                   "persons/2009ZE.solves.json", "persons/2009ZE.history.bin", "persons/find-ze.solves.bin",
+                   "persons/2009ZE.bin", "persons/2009ze.solves.bin", "persons/2009ZEMD01.solves.bin", "333/2009ZE.solves.bin")
         for name in refused:
             with self.subTest(file=name), build_data.OutputFiles(self.out) as files:
                 with self.assertRaises(SystemExit) as stop:
@@ -5369,13 +5595,106 @@ class Pieces(BuildCase):
                 self.assertIn("Refusing to write", str(stop.exception))
         self.assertFalse(os.path.exists(self.out))
         accepted = ["333/world.deep.json", "333/PL.deep.json", "333/north-america.deep.json", "333/everyone.single.json",
-                    "333bf/everyone.average.json"]
+                    "333bf/everyone.average.json", "persons/2009ZE.json", "persons/2009ZE.history.json",
+                    "persons/2009ZE.solves.bin"]
         with build_data.OutputFiles(self.out) as files:
             for name in accepted:
                 self.assertEqual(files.add_text(name, '{"ä":1}'), 8)        # bytes, not characters
             self.assertEqual(listing(self.out), sorted(name + ".tmp" for name in accepted))
             self.assertEqual(files.written, set(accepted))
         self.assertFalse(os.path.exists(self.out))      # nothing was swapped in: leaving the block takes it all away
+
+    def test_an_attempt_is_written_by_its_distance_from_the_best_single(self) -> None:
+        # No attempt, a DNF and a DNS are 0, 1 and 2. A solved attempt is 3 where it is the best single itself;
+        # a hundredth above it is 5 and one below 4, a second above 203 and a second below 202.
+        coded = stat_columns.coded
+        self.assertEqual(list(coded([0, -1, -2, 500, 501, 499, 600, 400], [500] * 8)), [0, 1, 2, 3, 5, 4, 203, 202])
+        # A row without a best single has a DNF, a DNS or nothing in its place, and a solve stands beside that too.
+        self.assertEqual(list(coded([700, 700, 700], [-1, -2, 0])), [1405, 1407, 1403])
+        for value, best in ((500, 500), (501, 500), (499, 500), (1, 2 ** 30 - 1), (2 ** 30 - 2, 0), (0, 500), (-1, 500), (-2, 0)):
+            with self.subTest(value=value, best=best):
+                self.assertEqual(attempt_of(coded([value], [best])[0], best), value)
+        # A number of a file has 31 bits. The furthest that fit, above and below the best single ...
+        data = stat_columns.encode("2009ZE.solves", 2, [("attempts", "i32", "planes", coded([2 ** 30 - 2, 2], [0, 2 ** 30]))])
+        self.assertEqual(list(stat_columns.decode(data)["attempts"]), [2 ** 31 - 1, 2 ** 31 - 2])
+        # ... and a hundredth further is no number of a file: encode() says so, and past 32 bits coded() does.
+        for value, best in ((2 ** 30 - 1, 0), (1, 2 ** 30)):
+            with self.subTest(value=value, best=best), self.assertRaises(OverflowError):
+                stat_columns.encode("2009ZE.solves", 2, [("attempts", "i32", "planes", coded([value], [best]))])
+        for value, best in ((2 ** 31 - 1, 0), (2 ** 31 - 1, -2), (1, 2 ** 31 + 1)):
+            with self.subTest(value=value, best=best), self.assertRaises(OverflowError):
+                coded([value], [best])
+
+    def test_the_solves_follow_the_rounds_of_the_file_beside_them(self) -> None:
+        # Three competitions; the index has the second before the first, and no line for the third. Abe was at
+        # both: his rounds stand in the order of the index, and the one of an event that the site does not have is
+        # left out. Bea's only competition is the one without a line, Dan has no row at all, and Zed no profile.
+        abe, bea, cal, dan, zed, lone = "2020AAAA01", "2020AAAB01", "2020AAAC01", "2020AAAD01", "2020AAAZ01", "2020ABCD01"
+        table = [       # competition, event, person, round type, format, best single, average, attempts
+            ("One2020", "333", abe, "f", "a", 1000, 1100, [1000, 1050, 1100, 1150, 1200]),
+            ("Gone2020", "333", bea, "1", "a", 900, 950, [900, 950, 960, 970, 980]),
+            ("Two2020", "333", cal, "1", "a", -1, -1, [-1, -1]),
+            ("Two2020", "333", abe, "1", "a", 1200, -1, [1200, -1, -1, -2]),
+            ("One2020", "444", abe, "f", "1", 5000, 0, [5000]),
+            ("One2020", "333", zed, "f", "a", 1300, 1400, [1300, 1400, 1500, 1600, 1700]),
+            ("One2020", "222", cal, "f", "h", 400, 0, [500, -1, 450, 600, -2, 400, -1]),
+            ("One2020", "222", abe, "1", "a", -5, 0, [700]),
+        ]
+        rounds = person_history.Rounds({"One2020": 0, "Two2020": 1, "Gone2020": 2})
+        for comp, event, person, kind, held_as, best, average, _tried in table:
+            rounds.add(comp, event, person, kind, "1", best, average, "", "", held_as)
+        history = person_history.History(
+            rounds, {"2020AA": [dan, cal, bea, abe], "2020AB": [lone]}, ["333", "222"], [1, 0],
+            ["One2020", "Two2020", "Gone2020"], {row[0]: (row[3], row[2], row[1]) for row in ROUND_TYPES[1:]}, 2)
+        ids = list(range(10, 10 + len(table)))          # results.id of the rows
+        lines = [f"{value}\t{number}\t{result}\n" for result, row in zip(ids, table) for number, value in enumerate(row[-1], 1)]
+        attempts = stat_columns.Attempts(lines, {"value": 0, "attempt_number": 1, "result_id": 2}, ids)
+        # A best single of -5 stands for nothing: a failed check of the build, and "no result" in the text and here.
+        self.assertEqual(len(history.problems), 1)
+        self.assertIn("1 result(s) below -2 (DNS), which stands for nothing", history.problems[0])
+        first, final = [kind[0] for kind in history.rounds].index("1"), [kind[0] for kind in history.rounds].index("f")
+        self.assertEqual(person_history.unpack(history.texts[abe]), [
+            0, 1, first * 2, 1, 1202, 1,                                    # the first competition of the index: Two2020
+            1, 2, final * 2, 1, 1002, 1102, 32 + first * 2, 1, 2, 2])       # One2020: 3x3x3, then 2x2x2
+        self.assertEqual(sorted(history.texts), [abe, cal])
+        files = dict(history.solves(attempts))
+        self.assertEqual(list(files), ["2020AA.solves", "2020AB.solves"])
+        found = stat_columns.decode(files["2020AA.solves"])
+        self.assertEqual(found["stats"], "2020AA.solves")
+        self.assertEqual(list(found["from"]), [0, 3, 3, 5, 5])             # Abe has three rounds, Bea none, Cal two, Dan none
+        self.assertEqual([list(found["attempts"][at:at + 5]) for at in range(0, len(found["attempts"]), 5)], [
+            [3, 1, 1, 2, 0],                # Abe at Two2020: 12.00, two DNFs, a DNS and no fifth attempt
+            [3, 103, 203, 303, 403],        # ... and at One2020: 10.00 and four solves, each half a second slower
+            [1403, 0, 0, 0, 0],             # 7.00 beside a best single that is written as none
+            [1, 1, 0, 0, 0],                # Cal's two DNFs
+            [203, 1, 103, 403, 2]])         # his head-to-head final, beside the 4.00 of its sixth attempt
+        self.assertEqual(list(found["apart"]), [0, 0, 0, 0, 1])
+        self.assertEqual(found["more"], [[4, 4, 2]])        # the row of the file, with all seven attempts: 4 solved, 2 DNFs
+        # A file whose people all have no round has the same four columns, and nothing in three of them.
+        head = json.loads(files["2020AB.solves"].partition(b"\n")[0])
+        self.assertEqual((head["schema"], head["stats"]), (2, "2020AB.solves"))
+        self.assertEqual([[column[part] for part in ("name", "type", "code", "count")] for column in head["columns"]],
+                         [["from", "i32", "delta", 2], ["attempts", "i32", "planes", 0], ["apart", "u8", "plain", 0],
+                          ["more", "json", "plain", 0]])
+        found = stat_columns.decode(files["2020AB.solves"])
+        self.assertEqual([list(found[column]) for column in ("from", "attempts", "apart", "more")], [[0, 0], [], [], []])
+        # The reference rounds of the self-test: as the table has them, and with the ids of the rows another two
+        # entries - whether it was a head-to-head final, and the id by which the build finds the attempts.
+        plain = {sample["id"]: sample["rounds"] for sample in history.samples(1)}
+        self.assertEqual(plain, {abe: [["One2020", "222", "1", 1, -5, 0, "", ""], ["One2020", "333", "f", 1, 1000, 1100, "", ""],
+                                       ["Two2020", "333", "1", 1, 1200, -1, "", ""]],
+                                 cal: [["One2020", "222", "f", 1, 400, 0, "", ""], ["Two2020", "333", "1", 1, -1, -1, "", ""]]})
+        with_ids = {sample["id"]: sample["rounds"] for sample in history.samples(1, result_ids=ids)}
+        self.assertEqual({wca_id: [row[8:] for row in mine] for wca_id, mine in with_ids.items()},
+                         {abe: [[0, 17], [0, 10], [0, 13]], cal: [[1, 16], [0, 12]]})
+        self.assertEqual({wca_id: [row[:8] for row in mine] for wca_id, mine in with_ids.items()}, plain)
+        self.assertEqual(build_data.reference_rounds({"histories": history.samples(1, result_ids=ids)}), {10, 12, 13, 16, 17})
+        self.assertEqual(build_data.reference_rounds({"histories": history.samples(1)}), set())
+        self.assertEqual(build_data.reference_rounds({}), set())
+        # Once the rows are let go of, the texts are all that is left: the files of the rounds are written from them.
+        history.release()
+        self.assertEqual((history.source, history.order, history.first), (None, None, None))
+        self.assertEqual([name for name, _text in history.files()], ["2020AA.history", "2020AB.history"])
 
     def test_megabytes(self) -> None:
         show = build_data.megabytes
@@ -5491,6 +5810,20 @@ class Pieces(BuildCase):
         self.assertNotIn("deeper files", output)
         self.assertNotIn("everyone files", output)
         self.assertNotIn("competition files", output)
+        # A build with everything has a line for each kind, in this order: the solves of everybody's rounds come
+        # after the rounds, seven small files each.
+        code, output = self.build(export, WITH_PERSONS, WITH_STATS)
+        self.assertEqual(code, 0, output)
+        lines = output.splitlines()
+        sizes = lines[[number for number, line in enumerate(lines) if "] Wrote " in line][0] + 1:]
+        self.assertEqual([line.partition("]   ")[2].partition(":")[0] for line in sizes if "]   " in line], [
+            "standard files (top 3)", "deeper files (top 1000)", "records files", "everyone files",
+            "competition files, their index among them",
+            "files of the competitor profiles, the lists for looking up a name among them",
+            "files of what the competitors did at their competitions, round by round",
+            "files of the solves of those rounds", "files of the rows the statistics are worked out from"])
+        self.assertIn("]   files of what the competitors did at their competitions, round by round: 7 with 0.0 MB\n", output)
+        self.assertIn("]   files of the solves of those rounds: 7 with 0.0 MB\n", output)
 
     def test_a_warning_before_the_data_outgrows_the_site(self) -> None:
         # GitHub Pages takes a site of 1 GB at most; from 900 MB on the log says that the limit is near.
@@ -5873,18 +6206,33 @@ class DualRounds(BuildCase):
             DEE: [("1", 1, 4, 2200)],
             EVE: [("1", 0, 1, -1), ("f", 1, 1, 2050)],
         })
+        # The solves of those rounds. Ann has six rounds in the story and five here, the head-to-head final of 2x2x2
+        # after her two of 3x3x3: it is marked, its first five attempts are kept (6.00, a DNF, 7.00, 6.50 and 6.20,
+        # written by their distance from the 5.00 of the sixth), and all seven are counted - five solved, two DNFs.
+        solves = solves_of(self.out, ANN[:6])
+        self.assertEqual(solves["from"], [0, 11])
+        self.assertEqual(solves["apart"], [0] * 8 + [1, 0, 0])
+        self.assertEqual(solves["more"], [[8, 5, 2]])
+        self.assertEqual(solves["attempts"][8], [203, 1, 403, 303, 243])
+        # Eve's first round here, after her four rounds of the story: two DNFs, and three attempts she did not start.
+        solves = solves_of(self.out, EVE[:6])
+        self.assertEqual((solves["attempts"][4], solves["apart"], solves["more"]), ([1, 1, 2, 2, 2], [0] * 7, []))
 
     @unittest.skipUnless(NODE, "node is not installed")
     def test_the_browser_code_reads_all_of_it(self) -> None:
         # The check of the deployment, on everything a build writes: the files of the statistics are counted and
         # unpacked, and the rounds of everybody are in order - the two of magic too - although the first round and
-        # the final are listed a second time, after the second round.
+        # the final are listed a second time, after the second round. Their solves are read as well, those of the
+        # head-to-head final with its seven attempts among them: the self-test gives all seven for it.
         fixtures = os.path.join(self.tmp, "fixtures.json")
         self.build_story(WITH_PERSONS, WITH_STATS, "--selftest", 60, "--seed", 1, "--fixtures", fixtures)
+        final = [row for sample in read_json(fixtures)["histories"] for row in sample["rounds"] if row[8]]
+        self.assertEqual(final, [["ThetaDual2026", "222", "f", 1, 500, 0, "", "", 1, [600, -1, 700, 650, 620, 500, -1]]])
         done = subprocess.run([NODE, CHECK_ENGINE, fixtures, self.out], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("files of the statistics unpack with js/core/columns.js and hold 34 rows", done.stdout)
-        self.assertIn("reference lists of rounds reproduced with js/core/history.js", done.stdout)
+        self.assertIn("7 of 7 reference lists of rounds reproduced with js/core/history.js; the solves of 34 rounds read "
+                      "from 7 files", done.stdout)
         self.assertIn("all reproduced", done.stdout)
 
     def test_the_rows_of_the_statistics(self) -> None:

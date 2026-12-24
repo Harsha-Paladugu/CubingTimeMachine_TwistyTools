@@ -1,7 +1,8 @@
-// Cubing Time Machine – what the statistics do over and over: lists with places, rows by person, weeks,
-// records. js/stats/data.js says what the view `d` of a day holds. No DOM access.
+// Cubing Time Machine – what the statistics do over and over: lists with places, rows by person, lines of
+// attempts, weeks, records. js/stats/data.js says what the view `d` of a day holds. No DOM access.
 
 import { MS_PER_DAY, startOfYear } from '../core/dates.js';
+import { DNF } from '../core/rolling.js';
 
 export const LIMIT = 100;         // how many rows a list has unless it is asked for more
 
@@ -112,6 +113,42 @@ export function groupRows(owner, rows, owners) {
   const order = new Int32Array(rows);
   for (let i = 0; i < rows; i++) order[next[owner[i]]++] = i;
   return { order, from };
+}
+
+/**
+ * The attempts of everybody in a table by its day, each person's in one line: { order, from, apart, fill }.
+ *   order, from          the rows by person (groupRows): those of person p are order[from[p] .. from[p + 1])
+ *   apart                per row: 1 in a head-to-head final, whose attempts are in no line
+ *   fill(person, line)   writes the line of a person into line.solves[0 .. line.count): their attempts in the
+ *                        order of their rows, attempt 1 to 5 - a solved one as its value, a DNF as DNF of
+ *                        js/core/rolling.js, and none for one that was not started (DNS) or is not there.
+ *                        `line` is { solves: an Int32Array, count } and serves one person after the other: a
+ *                        `solves` without room for five attempts per row gives way to one with room for ten
+ * Needs 'person' and 'attempts'.
+ */
+export function attemptLines(d, t) {
+  const { order, from } = groupRows(t.person, t.rows, d.people);
+  const apart = new Uint8Array(t.rows);
+  for (let r = 0; r < t.rounds.count; r++) {
+    if (d.formats[t.rounds.format[r]].id === 'h') apart.fill(1, t.rounds.from[r], t.rounds.from[r + 1]);
+  }
+  const { attempts } = t;
+  const fill = (person, line) => {
+    const rows = from[person + 1] - from[person];
+    if (line.solves.length < 5 * rows) line.solves = new Int32Array(10 * rows);
+    const { solves } = line;
+    let count = 0;
+    for (let at = from[person]; at < from[person + 1]; at++) {
+      const row = order[at];
+      if (apart[row]) continue;
+      for (let k = 0; k < 5; k++) {
+        const value = attempts[k][row];
+        if (value > 0 || value === -1) solves[count++] = value > 0 ? value : DNF;
+      }
+    }
+    line.count = count;
+  };
+  return { order, from, apart, fill };
 }
 
 /**

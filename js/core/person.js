@@ -40,7 +40,7 @@ const fail = (key, what) => {
  * Read one file of profiles. Returns a Map from WCA id to
  *   { id, name, countries, competitions, bests }
  *     countries      [country id] or [country id, day, country id, ...] (see countryAt)
- *     competitions   the last day of every competition the person has a result at, oldest first
+ *     competitions   the last day of every competition the person has a result at, successful or not, oldest first
  *     bests          { event id: [singles, averages] }, each list as day, value, day, value, ...
  */
 export function prepareBucket(raw, key) {
@@ -85,11 +85,20 @@ export function countryAt(person, day) {
   return country;
 }
 
-/** How many competitions somebody had a result at by the end of a day. */
+/** How many competitions somebody had a result at by the end of a day, successful or not. */
 export function competitionsBy(person, day) {
   let count = 0;
   while (count < person.competitions.length && person.competitions[count] <= day) count++;
   return count;
+}
+
+/** The day of somebody's first successful result: the earliest day in their bests; null when they have none. */
+export function firstResultDay(person) {
+  let first = null;
+  for (const lists of Object.values(person.bests)) {
+    for (const list of lists) if (list.length && (first === null || list[0] < first)) first = list[0];
+  }
+  return first;
 }
 
 /** The best of a list (day, value, day, value, ...) at the end of a day: { day, value }, or null before the first one. */

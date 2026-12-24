@@ -12,21 +12,12 @@ import { placeHistory } from '../core/statlib.js';
 import { formatResult, decodeMulti } from '../core/format.js';
 import { isoToDay, dayToISO, formatLong, formatMedium, yearOf, startOfYear } from '../core/dates.js';
 import { fileListed } from '../core/lists.js';
-import { drawChart, legendHtml, valueAt } from '../ui/plot.js';
+import { drawChart, legendHtml, valueAt, roundTimes } from '../ui/plot.js';
 
 const PLACES = [1, 10, 100];
 const OLD_STYLE = 1000000000;       // from here on a Multi-Blind result is one of the old kind: cubes solved, no points
 const MODERN = isoToDay('2003-01-01');      // the chart begins with the modern WCA era, as that of the rankings does;
                                             // the lone championship of 1982 is in the table
-// Round times for the axis, in seconds: 1, 2 and 5 times a power of ten would name 1:40 and 3:20.
-const ROUND_TIMES = [0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 420, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 14400];
-
-/** The round times between two ends of the axis, thinned out to seven at most. */
-function timeTicks(lowest, highest) {
-  let ticks = ROUND_TIMES.filter((seconds) => seconds >= lowest && seconds <= highest);
-  while (ticks.length > 7) ticks = ticks.filter((_tick, at) => at % 2 === 0);
-  return ticks;
-}
 
 start(async (meta) => {
   const query = params();
@@ -94,7 +85,7 @@ start(async (meta) => {
         name: line.name, points: since(line.points.filter((point) => charted(point[1]))).map(([when, value]) => [when, toAxis(value, line.kind)]),
       }));
       drawChart($('chart'), { series, step: true, until: day, yLog: event.format === 'time', yWhole: multi, yPad: 0.04, yFormat,
-        ...(event.format === 'time' ? { yTicks: timeTicks } : {}),
+        ...(event.format === 'time' ? { yTicks: roundTimes } : {}),
         label: `Results in places 1, 10 and 100 in ${event.name} in ${where} over time` });
       $('legend').innerHTML = legendHtml(series.map((item) => (item.points.length ? item.name : '')));
 
