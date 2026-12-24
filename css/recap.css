@@ -1,0 +1,31 @@
+/* Cubing Time Machine – yearly recap (recap.html): what the page adds to css/stats.css and css/person.css. */
+
+/* A sentence of a section stands a little apart from the table over or under it. */
+.year-line {
+  max-width: 90ch;
+  margin: 0 0 8px;
+}
+
+.year-line:not(:first-child) {
+  margin-top: 10px;
+}
+
+/* A note right under a table keeps the distance a key has. */
+.year-under {
+  margin-top: 10px;
+}
+
+/* The choice between places and shares, over the table of the personal bests. */
+#year-rank-mode {
+  margin-bottom: 8px;
+}
+
+/* The button that asks for the ranks of a short year, under that table. */
+#year-ranks-line {
+  margin-top: 10px;
+}
+
+/* The countries and the cities: two tables, one under the other. */
+#year-places-body .table-wrap + .table-wrap {
+  margin-top: 18px;
+}

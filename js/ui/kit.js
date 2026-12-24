@@ -1,11 +1,14 @@
-// Cubing Time Machine – what the pages of the further statistics share: how a page starts, how it gets its files,
-// its controls, its address and the field somebody is looked up in.
+// Cubing Time Machine – what the pages of the further statistics share: how a page starts, how it gets its files
+// (the rounds of a competitor among them), its controls, its address, the field somebody is looked up in and
+// how a text gets onto the clipboard.
 
 import { plural, splitName } from '../core/text.js';
 import { isoToDay, dayToISO } from '../core/dates.js';
 import { prepareEveryone } from '../core/lookup.js';
 import { prepareFile } from '../core/engine.js';
 import { prepareFast } from '../core/statlib.js';
+import { prepareIndex } from '../core/psych.js';
+import { prepareHistory, solvesUrl, careerFrom } from '../core/history.js';
 import { bucketOf, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind } from '../core/person.js';
 import {
   esc, loadIconFont, wireThemeSwitch, startPage, fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, fillExportDate,
@@ -50,9 +53,8 @@ export function load(path, prepare = (raw) => raw) {
   }
   return kept.get(path);
 }
-/** A file of the statistics (data/stats/<name>.bin) as its bytes; js/core/columns.js reads them. */
-export async function loadBytes(name) {
-  const url = `data/stats/${name}.bin?v=${version}`;
+/** A file as its bytes; an answer that is no success rejects with its HTTP status. */
+async function fetchBytes(url) {
   const response = await fetch(url);
   if (!response.ok) {
     const error = new Error(`HTTP ${response.status} for ${url}`);
@@ -60,6 +62,10 @@ export async function loadBytes(name) {
     throw error;
   }
   return response.arrayBuffer();
+}
+/** A file of the statistics (data/stats/<name>.bin) as its bytes; js/core/columns.js reads them. */
+export async function loadBytes(name) {
+  return fetchBytes(`data/stats/${name}.bin?v=${version}`);
 }
 export const loadEveryone = (event, kind) => load(`${event}/everyone.${kind}`, (raw) => ({ everyone: prepareEveryone(raw), members: new Map() }));
 export const loadRanking = (event, name) => load(`${event}/${name}`, prepareFile);
@@ -73,6 +79,47 @@ export async function loadPerson(id) {
     if (error.status === 404) return null;
     throw error;
   }
+}
+
+// The list of the competitions, as the file has it (`raw`) and as js/core/psych.js reads it (`index`). The file is
+// asked for as every page asks for it, without a `prepare`, and read once on top of that.
+let competitions = null;
+function loadCompetitions() {
+  if (!competitions) {
+    const promise = load('competitions/index').then((raw) => ({ raw, index: prepareIndex(raw) }));
+    promise.catch(() => {
+      if (competitions === promise) competitions = null;
+    });
+    competitions = promise;
+  }
+  return competitions;
+}
+
+// A career is kept once it is whole: one that failed, or came without solves the data has, is asked for again.
+const careers = new Map();
+/**
+ * What somebody did at their competitions, round by round: { visits, solves } as careerFrom (js/core/history.js)
+ * gives it, or null when the data has no round lists. `solves` says whether the rounds carry their solves: it is
+ * false where the data has none and where their file could not be read. Files of two builds reject with `error.stale`.
+ */
+export async function loadRounds(id, meta) {
+  if (!(meta.history && meta.history.files > 0 && meta.competitions)) return null;
+  if (!careers.has(id)) {
+    const key = bucketOf(id);
+    const promise = Promise.all([
+      load(`persons/${key}.history`, (raw) => prepareHistory(raw, key)),
+      loadCompetitions(),
+      meta.history.solves ? fetchBytes(solvesUrl(key, version)).catch(() => null) : null,
+    ]).then(([file, { index }, bytes]) => careerFrom(id, key, file, index, meta.history, bytes));
+    const forget = () => {
+      if (careers.get(id) === promise) careers.delete(id);
+    };
+    promise.then((career) => {
+      if (meta.history.solves && !career.solves) forget();
+    }, forget);
+    careers.set(id, promise);
+  }
+  return careers.get(id);
 }
 
 export const reasonOf = (error) => (error && error.status ? `HTTP ${error.status}` : (error && error.message) || 'no answer from the server');
@@ -136,16 +183,22 @@ export function showTable(head, rows) {
 
 // ───────────────────────── looking somebody up ─────────────────────────
 
+const MATCHES = 8;            // the matches the list under the field shows
+
 /**
  * Turn a text field and the list under it into the search for a competitor: by the words of a name, or by a
- * WCA id from its year on. onPick(id, name) is called with the one that was chosen.
+ * WCA id from its year on. onPick(id, name) is called with the one that was chosen. The arrow keys move a mark
+ * through the matches, Enter picks the marked one (the first when none is marked) and Escape clears the field
+ * and the list.
  */
 export function personPicker(input, list, meta, onPick) {
   let token = 0;
   let timer = 0;
   let rows = [];
+  let mark = -1;              // the match the arrow keys are on; -1 for none
   const draw = (text) => {
-    list.innerHTML = rows.slice(0, 8).map((row) => `<li class="finder-option" role="option" data-id="${esc(row.id)}" data-name="${esc(row.name)}">`
+    list.innerHTML = rows.slice(0, MATCHES).map((row, at) => `<li class="finder-option" role="option" aria-selected="${at === mark}" `
+      + `data-id="${esc(row.id)}" data-name="${esc(row.name)}">`
       + `<span class="finder-name">${esc(splitName(row.name)[0])}</span> <span class="finder-place">${esc(countryName(meta, row.country))}</span> `
       + `<span class="finder-date">${esc(row.id)}</span> <span class="finder-people">${esc(plural(row.competitions, 'competition'))}</span></li>`).join('')
       || (text ? `<li class="finder-none">${esc(text)}</li>` : '');
@@ -157,17 +210,19 @@ export function personPicker(input, list, meta, onPick) {
     const words = wordsOf(text);
     const lead = words.find((word) => word.length >= 2);
     rows = [];
+    mark = -1;
     if (!prefix && !lead) {
       draw(text ? 'Type at least 2 letters of a name, or a WCA ID.' : '');
       return;
     }
+    let found = [];
     try {
       if (prefix) {
-        rows = Array.from((await loadBucket(prefix)).values()).filter((person) => person.id.startsWith(prefix)).map((person) => ({
+        found = Array.from((await loadBucket(prefix)).values()).filter((person) => person.id.startsWith(prefix)).map((person) => ({
           id: person.id, name: person.name, country: person.countries[person.countries.length - 1], competitions: person.competitions.length,
         }));
       } else {
-        rows = searchFind(await load(`persons/find-${wordKey(lead)}`, (raw) => prepareFind(raw, wordKey(lead))), words);
+        found = searchFind(await load(`persons/find-${wordKey(lead)}`, (raw) => prepareFind(raw, wordKey(lead))), words);
       }
     } catch (error) {
       if (mine === token && error.status !== 404) {
@@ -175,13 +230,22 @@ export function personPicker(input, list, meta, onPick) {
         return;
       }
     }
-    if (mine === token) draw(rows.length ? '' : `No one found for “${text}”.`);
+    // An answer that arrives after the next search, or after a pick, is dropped: the keys act on what is listed.
+    if (mine !== token) return;
+    rows = found;
+    draw(rows.length ? '' : `No one found for “${text}”.`);
   };
-  const pick = (row) => {
+  // Empty the field and the list; a search that is under way is dropped.
+  const clear = () => {
     token++;
+    clearTimeout(timer);
     rows = [];
+    mark = -1;
     list.innerHTML = '';
     input.value = '';
+  };
+  const pick = (row) => {
+    clear();
     onPick(row.id, row.name);
   };
   input.addEventListener('input', () => {
@@ -189,9 +253,20 @@ export function personPicker(input, list, meta, onPick) {
     timer = setTimeout(search, 150);
   });
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && rows.length) {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const shown = Math.min(rows.length, MATCHES);
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && shown > 0) {
       event.preventDefault();
-      pick(rows[0]);
+      const down = event.key === 'ArrowDown';
+      mark = mark < 0 ? (down ? 0 : shown - 1) : (mark + (down ? 1 : shown - 1)) % shown;
+      draw('');
+      list.children[mark].scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter' && shown > 0) {
+      event.preventDefault();
+      pick(rows[Math.max(mark, 0)]);
+    } else if (event.key === 'Escape' && (input.value !== '' || list.childElementCount > 0)) {
+      event.preventDefault();
+      clear();
     }
   });
   list.addEventListener('mousedown', (event) => event.preventDefault());
@@ -199,6 +274,22 @@ export function personPicker(input, list, meta, onPick) {
     const option = event.target.closest('.finder-option');
     if (option) pick({ id: option.dataset.id, name: option.dataset.name });
   });
+}
+
+// ───────────────────────── copying ─────────────────────────
+
+/**
+ * Put a text on the clipboard: true when the clipboard took it. Where it did not, the text is shown in a prompt
+ * under the line `ask`, to be copied by hand, and the answer is false.
+ */
+export async function copy(text, ask) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    window.prompt(ask, text);
+    return false;
+  }
 }
 
 // What the pages need from the modules below this one, handed on so that they have one place to import from.

@@ -1751,6 +1751,8 @@ class StandardBuild(unittest.TestCase):
                           f"profiles count; {len(found)} of {len(found)} reference lists of rounds reproduced with "
                           f"js/core/history.js; the solves of {history['results']} rounds read from {len(solved)} files",
                           done.stdout)
+            # This build has no files of the statistics, so there is nothing to compare the solves with.
+            self.assertNotIn("lines of attempts", done.stdout)
         # ... and the next build without them takes the files away again.
         code, output = run_build("--zip", self.zip, "--out", out, "--cache", os.path.join(self.tmp, "cache"), "--top", TOP)
         self.assertEqual(code, 0, output)
@@ -1784,6 +1786,53 @@ class StandardBuild(unittest.TestCase):
         solves = solves_of(out, ANN[:6])
         self.assertEqual(solves["from"], [0, 7])
         self.assertEqual(solves["attempts"][:2], [[3, 203, 403, 603, 803], [3, 383, 403, 423, 983]])
+
+    @unittest.skipUnless(NODE, "node is not installed")
+    def test_check_engine_compares_the_attempts_of_the_statistics_and_of_the_rounds(self) -> None:
+        """The attempts are in the data twice: by event among the rows of the statistics, and by person next to
+        everybody's rounds. The browser code has to make the same lines of attempts of both."""
+        hal = "2011HOTE01"
+        tables = standard_tables()
+        # Ann's first round at Alpha Open a second time: the first row of the table, and the second place of the round.
+        # The list of her rounds has the two rows as the export does and the statistics have them by place, so her
+        # line of 3x3x3 begins with 10.10 in the one and with 10.00 in the other. Whoever has a round twice is left out.
+        tables["results"].insert(1, [15, 2, 1010, 1210, "AlphaOpen2010", "d", "333", "Ann Alfa", ANN, "a", "NULL", "NULL", "Poland"])
+        tables["result_attempts"] += [[value, number + 1, 15] for number, value in enumerate([1010, 1200, 1210, 1220, 1500])]
+        # Hal has two DNFs at Eta Open and nothing else: a row of the statistics, and no profile to compare it with.
+        tables["persons"].append(["Hal Hotel", "m", hal, 1, "USA"])
+        tables["results"].append([62, 2, -1, -1, "EtaOpen2011", "1", "333", "Hal Hotel", hal, "a", "NULL", "NULL", "USA"])
+        tables["result_attempts"] += [[-1, 1, 62], [-1, 2, 62], [-2, 3, 62]]
+        out, fixtures = os.path.join(self.tmp, "twice"), os.path.join(self.tmp, "twice.json")
+        code, output = run_build("--zip", write_export(os.path.join(self.tmp, "twice.zip"), tables), "--out", out,
+                                 "--cache", os.path.join(self.tmp, "cache-twice"), "--top", TOP, "--selftest", 60, "--seed", 7,
+                                 "--fixtures", fixtures, WITH_PERSONS, WITH_STATS)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(read_json(out, "stats", "index.json")["people"], 8)
+        self.assertEqual(read_json(out, "meta.json")["persons"]["count"], 7)
+        check = [NODE, CHECK_ENGINE, fixtures, out]
+        done = subprocess.run(check, capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        # The other six: 3x3x3 for everybody but Gus, 2x2x2 for him, and Magic for Dee, Eve and Fay.
+        self.assertIn("9 lines of attempts of 6 competitors are the same in the files of the statistics and in the files of "
+                      "their rounds; 1 left out for a round that the export has twice\n", done.stdout)
+        # One attempt of the statistics changed, where nothing else looks at it: Bob's 12.50 at Alpha Open, the second
+        # attempt of the third row of 3x3x3 (after Ann's two). It is written as 3 plus twice its distance from his
+        # best single of 11.00, and 2 more make it 12.51.
+        path = os.path.join(out, "stats", "333.attempts.bin")
+        with open(path, "rb") as handle:
+            columns = stat_columns.decode(handle.read())
+        name = columns.pop("stats")
+        self.assertEqual([columns[f"a{slot}"][2] for slot in range(1, 6)], [3, 303, 403, 503, 1003])
+        columns["a2"][2] += 2
+        with open(path, "wb") as handle:
+            handle.write(stat_columns.encode(name, build_data.SCHEMA_VERSION,
+                                             [(column, "i32", "planes", values) for column, values in columns.items()]))
+        done = subprocess.run(check, capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertEqual(done.stderr.count("MISMATCH"), 1, done.stderr)
+        self.assertIn(f"MISMATCH the attempts of {BOB} are not the same in the files of the statistics and in the files of "
+                      "their rounds\n  333: 15 attempts from the files of their rounds and 15 from the statistics; attempt 2 "
+                      "is 1250 and 1251\n", done.stderr)
 
     def test_a_competition_without_a_successful_result_counts(self) -> None:
         """A competition is somebody's with any row there. One with nothing but DNFs before the first result is the
@@ -6233,6 +6282,11 @@ class DualRounds(BuildCase):
         self.assertIn("files of the statistics unpack with js/core/columns.js and hold 34 rows", done.stdout)
         self.assertIn("7 of 7 reference lists of rounds reproduced with js/core/history.js; the solves of 34 rounds read "
                       "from 7 files", done.stdout)
+        # The attempts are in the files twice, by event for the statistics and by person next to the rounds, and
+        # both give the same lines: three of Ann - her 2x2x2 without the head-to-head final either way - two each
+        # of Dee, Eve and Fay, and one each of Bob, Cy and Gus.
+        self.assertIn("12 lines of attempts of 7 competitors are the same in the files of the statistics and in the files of "
+                      "their rounds\n", done.stdout)
         self.assertIn("all reproduced", done.stdout)
 
     def test_the_rows_of_the_statistics(self) -> None:

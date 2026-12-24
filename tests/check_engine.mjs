@@ -43,6 +43,14 @@
 // file has to unpack, every event has to have its files, and the rows have to add up to what meta.json says.
 // (scripts/stat.mjs --all then works every statistic out from them.)
 //
+// So the data has everybody's attempts twice: by event among those rows, and by person in the files of the
+// solves. A profile shows somebody's averages of many solves from the second (js/core/rolling.js) and ranks
+// them among everybody's from the first (js/stats/averages.js), so the two have to agree. For the people of
+// the reference lists of rounds and the 50 who were at the most competitions, the line of their attempts in
+// every event but Multi-Blind has to be the same from both, attempt by attempt, and in 3x3x3 and Fewest Moves
+// their best averages of 12, 50 and 100 as well. Whoever has the same round of an event twice at a competition
+// is left out: the statistics have the two rows by place and the list of rounds has them as the export does.
+//
 // A reference ranking row is
 //   [rank, WCA id, value, competition id, country id, record marker, solves]
 // (marker '' when the result carries none; solves only for the rows of an
@@ -67,8 +75,12 @@ import { prepareIndex, prepareCompetition, sheetOf } from '../js/core/psych.js';
 import { prepareEveryone, membersOf, placeOf, crossingDays } from '../js/core/lookup.js';
 import { prepareBucket, prepareFind, bucketOf, nameWords, wordKey, profileAt, competitionsBy, countryAt } from '../js/core/person.js';
 import { bestsOf, prepareFast } from '../js/core/statlib.js';
-import { prepareHistory, roundsOf, careerOf, prepareSolves, withSolves } from '../js/core/history.js';
+import { prepareHistory, roundsOf, careerOf, prepareSolves, withSolves, careerFrom } from '../js/core/history.js';
 import { readColumns } from '../js/core/columns.js';
+import { DNF, ROLLING_SIZES, scaleOf, lineOf, rollingOf } from '../js/core/rolling.js';
+import { Hub } from '../js/stats/data.js';
+import { attemptLines } from '../js/stats/lib.js';
+import { ranksOf } from '../js/stats/averages.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesPath = process.argv[2];
@@ -79,6 +91,11 @@ if (!fixturesPath) {
 }
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+/** A file as the ArrayBuffer that the site reads a file of columns from. */
+const readBytes = (path) => {
+  const file = readFileSync(path);
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+};
 const fixtures = readJson(fixturesPath);
 const meta = readJson(join(dataDir, 'meta.json'));
 const topN = fixtures.topN;
@@ -212,8 +229,7 @@ if (meta.stats) {
       fail(`the events of the statistics have ${statsRows} rows, their index says ${index.rows} and meta.json ${meta.stats.rows}`);
     }
     for (const name of names.filter((file) => file.endsWith('.bin'))) {
-      const file = readFileSync(join(folder, name));
-      const columns = await readColumns(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), name.slice(0, -'.bin'.length));
+      const columns = await readColumns(readBytes(join(folder, name)), name.slice(0, -'.bin'.length));
       const rows = new Map(index.events).get(name.split('.')[0]);
       if (name.endsWith('.best.bin') && columns.best.length !== rows) fail(`stats/${name} has ${columns.best.length} rows, the index says ${rows}`);
       statsChecked++;
@@ -657,10 +673,7 @@ if (personsMeta) {
   const solvesMeta = tables ? tables.solves : undefined;
   if (!solvesMeta && solveKeys.size) fail(`persons/ has ${solveKeys.size} files of solves that meta.json does not announce`);
   /** One of them, read the way the pages read it: together with the file of rounds it stands next to. */
-  const readSolves = async (key) => {
-    const file = readFileSync(join(folder, `${key}${SOLVES}`));
-    return prepareSolves(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), key, histories.get(key));
-  };
+  const readSolves = async (key) => prepareSolves(readBytes(join(folder, `${key}${SOLVES}`)), key, histories.get(key));
   if (tables || histories.size) {
     let index = null;
     try {
@@ -778,6 +791,122 @@ if (personsMeta) {
   }
 }
 
+// ───────────── the attempts, by event and by person ─────────────
+
+// The rows of the statistics have everybody's attempts by event, the files of the solves have them by person.
+// Both are read the way the profile reads them. It makes the line of somebody's attempts in an event of their
+// rounds (lineOf of js/core/rolling.js) and shows the best averages of that line, and it ranks those among
+// everybody's, which js/stats/averages.js works out from the lines of the statistics (attemptLines of
+// js/stats/lib.js). So for some people - those of the reference lists of rounds, and the ones who were at the
+// most competitions - the two lines have to be the same in every event that has averages, and in two events
+// the best averages that the profile shows have to be the ones it ranks. Somebody without a profile has no
+// rounds to compare. Somebody with the same round of an event twice at a competition is left out: the
+// statistics have those two rows by place and the list of rounds has them as the export does, so the lines
+// may differ without anything being wrong.
+const BUSIEST = 50;                 // how many of the people who were at the most competitions are compared
+const AVERAGED = ['333', '333fm'];  // the events whose best averages are compared as well
+let linesCompared = false;          // whether the data has the attempts twice
+let linesChecked = 0;               // the lines that are the same from both, and how many people they are of
+let linePeople = 0;
+let lineSkipped = 0;                // the people left out for a round that the export has twice
+/** Whether somebody has the same round of an event twice at one of their competitions. */
+const roundTwice = (visits) => visits.some((visit) => new Set(visit.rounds.map((round) => `${round.event} ${round.round}`)).size < visit.rounds.length);
+/** Attempt `at` of a line of `count` attempts, as a message names it. */
+const attemptText = (solves, count, at) => (at >= count ? 'missing' : solves[at] === DNF ? 'a DNF' : String(solves[at]));
+if (meta.stats && meta.history && meta.history.solves) {
+  try {
+    // The statistics of the files on disk, opened as scripts/stat.mjs opens them.
+    const list = readJson(competitionPath('index'));
+    const hub = new Hub({
+      meta, index: readJson(join(dataDir, 'stats', 'index.json')), competitions: list,
+      fetchBytes: async (name) => readBytes(join(dataDir, 'stats', `${name}.bin`)),
+    });
+    if (hub.hasAttempts) {
+      linesCompared = true;
+      const index = prepareIndex(list);
+      await hub.need(['names', 'visits']);
+      const d = hub.at(hub.lastDay);
+      // Who is compared, by their numbers in the statistics: of equally many competitions the lower number.
+      const chosen = new Set();
+      for (const sample of historySamples) {
+        const person = hub.numberOf(sample.id);
+        if (person < 0) fail(`${sample.id} has a list of rounds, but the statistics have nobody of that id`);
+        else chosen.add(person);
+      }
+      const visited = new Int32Array(d.people);
+      for (let i = 0; i < d.visits.rows; i++) visited[d.visits.person[i]]++;
+      for (const person of Array.from(visited.keys()).sort((a, b) => visited[b] - visited[a] || a - b).slice(0, BUSIEST)) chosen.add(person);
+      // The events with averages, each with its rows and the lines of everybody that the statistics make of them.
+      const events = [];
+      for (const event of d.events) {
+        if (event.format === 'multi') continue;
+        await hub.need(['person', 'attempts'], [event.id]);
+        const t = d.table(event.id);
+        events.push({ event, t, lines: attemptLines(d, t), scale: scaleOf(event.format) });
+      }
+      const theirs = { solves: new Int32Array(1024), count: 0 };
+      for (const person of chosen) {
+        const id = d.personId(person);
+        const key = bucketOf(id);
+        const file = histories.get(key);
+        if (!file || !file.people.has(id)) continue;
+        let visits;
+        try {
+          // The career as a page puts it together. A file of solves that cannot be read leaves it without them.
+          const career = await careerFrom(id, key, file, index, meta.history, readBytes(join(dataDir, 'persons', `${key}${SOLVES}`)));
+          if (!career.solves) throw new Error(`persons/${key}${SOLVES} cannot be used`);
+          visits = career.visits;
+        } catch (error) {
+          // To a page, files that do not go together are of different builds; here they are of one, which is wrong.
+          fail(`the attempts of ${id} cannot be compared: `
+            + (error.stale ? `persons/${key}${HISTORY}.json does not go with persons/${key}${SOLVES} or with the list of competitions` : error.message));
+          continue;
+        }
+        if (roundTwice(visits)) {
+          lineSkipped++;
+          continue;
+        }
+        const otherLines = [];          // for the messages: the events whose two lines differ, and the averages that do
+        const otherAverages = [];
+        let same = 0;
+        for (const { event, t, lines, scale } of events) {
+          const mine = lineOf(visits, event.id);
+          const { solves } = mine;
+          lines.fill(person, theirs);
+          const shared = Math.min(solves.length, theirs.count);
+          let at = 0;
+          while (at < shared && solves[at] === theirs.solves[at]) at++;
+          if (at < shared || solves.length !== theirs.count) {
+            otherLines.push(`${event.id}: ${solves.length} attempts from the files of their rounds and ${theirs.count} from the statistics; `
+              + `attempt ${at + 1} is ${attemptText(solves, solves.length, at)} and ${attemptText(theirs.solves, theirs.count, at)}`);
+            continue;
+          }
+          if (shared) same++;
+          // The best average of so many attempts as the profile shows it, and as it is ranked among everybody's.
+          for (const n of AVERAGED.includes(event.id) ? ROLLING_SIZES : []) {
+            const { value } = rollingOf(mine, [n], scale)[0].best;
+            const ranked = ranksOf(d, t, person, n);
+            if ((value > 0 ? value : null) !== (ranked ? ranked.value : null)) {
+              otherAverages.push(`${event.id}: the best average of ${n} is ${value > 0 ? value : 'none'} as the profile shows it `
+                + `and ${ranked ? ranked.value : 'none'} as it is ranked among everybody's`);
+            }
+          }
+        }
+        linesChecked += same;
+        if (same) linePeople++;
+        if (otherLines.length) {
+          const shown = otherLines.slice(0, 5);
+          if (otherLines.length > shown.length) shown.push(`and ${otherLines.length - shown.length} more events`);
+          fail(`the attempts of ${id} are not the same in the files of the statistics and in the files of their rounds`, shown);
+        }
+        if (otherAverages.length) fail(`the best averages of ${id} that the profile shows are not the ones that it ranks among everybody's`, otherAverages);
+      }
+    }
+  } catch (error) {
+    fail(`the attempts of the statistics cannot be compared with those of everybody's rounds: ${error.message}`);
+  }
+}
+
 // ───────────────────────── the fastest results (how often under a barrier) ─────────────────────────
 
 // Every fast file is read the way clubs.html reads it. Its results have to be in the order of their days and
@@ -892,6 +1021,10 @@ if (meta.history) {
 }
 if (fastChecked) console.log(`${fastChecked} files of the fastest results are in order and begin with the world's best`);
 if (meta.stats) console.log(`${statsChecked} files of the statistics unpack with js/core/columns.js and hold ${statsRows} rows`);
+if (linesCompared) {
+  console.log(`${linesChecked} lines of attempts of ${linePeople} competitors are the same in the files of the statistics and in the files of their rounds`
+    + (lineSkipped ? `; ${lineSkipped} left out for a round that the export has twice` : ''));
+}
 if (placeSamples.length || crossingSamples.length) {
   console.log(`${placesChecked} of ${placeSamples.length} reference places and ${crossingsChecked} of ${crossingSamples.length} `
     + `lists of the days a result was overtaken reproduced with js/core/lookup.js (from ${everyoneOpened} everyone files)`);

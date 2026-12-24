@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only this site's own scripts, styles and data, plus the icon font. No inline scripts or styles anywhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://cdn.cubing.net; font-src https://cdn.cubing.net; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+  <title>Cubing Time Machine – yearly recap</title>
+  <meta name="description" content="One competitor’s year in numbers, beside the year before.">
+  <meta property="og:title" content="Cubing Time Machine – yearly recap">
+  <meta property="og:description" content="One competitor’s year in numbers, beside the year before.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23fff'/%3E%3Cg fill='%23191919'%3E%3Crect x='2' y='2' width='8' height='8'/%3E%3Crect x='12' y='2' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='2' width='8' height='8'/%3E%3Crect x='2' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='12' y='12' width='8' height='8'/%3E%3Crect x='22' y='12' width='8' height='8' opacity='.35'/%3E%3Crect x='2' y='22' width='8' height='8'/%3E%3Crect x='12' y='22' width='8' height='8' opacity='.35'/%3E%3Crect x='22' y='22' width='8' height='8'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- The event icons (https://github.com/cubing/icons) are decorative; js/pages/recap.js adds their stylesheet
+       once the page is on screen, so a slow or blocked CDN can never hold the page up. -->
+  <link rel="preconnect" href="https://cdn.cubing.net">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/psych.css">
+  <link rel="stylesheet" href="css/person.css">
+  <link rel="stylesheet" href="css/stats.css">
+  <link rel="stylesheet" href="css/recap.css">
+
+  <script src="js/ui/theme.js"></script>
+  <script type="module" src="js/pages/recap.js"></script>
+</head>
+<body>
+
+  <header class="masthead">
+    <div class="wrap">
+      <div class="masthead-row">
+        <a class="home-link" href="https://twistytools.com/"><span aria-hidden="true">←</span> twistytools.com</a>
+        <button id="theme-toggle" class="plain-button" type="button">Dark mode</button>
+      </div>
+      <h1>
+        <a class="site-name" href="index.html">
+          <svg class="mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
+            <rect x="2" y="2" width="8" height="8"/><rect x="12" y="2" width="8" height="8" class="mark-dim"/><rect x="22" y="2" width="8" height="8"/>
+            <rect x="2" y="12" width="8" height="8" class="mark-dim"/><rect x="12" y="12" width="8" height="8"/><rect x="22" y="12" width="8" height="8" class="mark-dim"/>
+            <rect x="2" y="22" width="8" height="8"/><rect x="12" y="22" width="8" height="8" class="mark-dim"/><rect x="22" y="22" width="8" height="8"/>
+          </svg>
+          Cubing Time Machine
+        </a>
+      </h1>
+      <!-- The menu of the site: js/ui/menu.js holds its one line and writes it in as the page is read. -->
+      <nav class="menu" id="menu" aria-label="Site"></nav>
+      <script src="js/ui/menu.js"></script>
+      <p class="tagline">One competitor’s year in numbers, beside the year before.</p>
+    </div>
+  </header>
+
+
+  <main class="wrap psych person stat">
+    <noscript><div class="alert">This page needs JavaScript.</div></noscript>
+    <div id="alert" class="alert" role="alert" hidden></div>
+
+    <!-- The controls: one .field per control. js/pages/recap.js fills the lists and reads them. -->
+    <section id="controls" class="controls stat-controls" aria-label="What to show">
+      <div class="field stat-picker">
+        <label class="field-label" for="year-who">Competitor</label>
+        <input id="year-who" class="finder-input" type="text" placeholder="Name or WCA ID" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <ul id="year-who-list" class="finder-list" role="listbox"></ul>
+      </div>
+      <div class="field" id="year-date-field" hidden>
+        <label class="field-label" for="year-date">Up to</label>
+        <input id="year-date" class="date-input" type="date" required>
+      </div>
+    </section>
+
+    <section class="results sheet" id="results" aria-labelledby="results-title">
+      <header class="results-head">
+        <h2 id="results-title">Yearly recap</h2>
+        <p id="year-links" class="profile-links" hidden></p>
+        <p id="results-note" class="sheet-asof" aria-live="polite"></p>
+      </header>
+      <ul id="year-nav" class="jump" aria-label="Years"></ul>
+      <p id="year-lead" class="stat-lead"></p>
+      <p id="year-pending" class="notice" hidden></p>
+      <p id="year-solves" class="notice" hidden></p>
+      <div id="year-numbers" hidden><h3 class="stat-sub">The year in numbers</h3><div id="year-numbers-body"></div></div>
+      <div id="year-highlights" hidden><h3 class="stat-sub">Highlights</h3><div id="year-highlights-body"></div></div>
+      <div id="year-records" hidden><h3 class="stat-sub">Records</h3><div id="year-records-body"></div></div>
+      <div id="year-bests" hidden><h3 class="stat-sub">Personal bests</h3><div id="year-bests-body"></div></div>
+      <div id="year-events" hidden><h3 class="stat-sub">By event</h3><div id="year-events-body"></div></div>
+      <div id="year-competitions" hidden><h3 class="stat-sub">Competitions</h3><div id="year-competitions-body"></div></div>
+      <div id="year-places" hidden><h3 class="stat-sub">Places</h3><div id="year-places-body"></div></div>
+      <div id="year-chart" hidden><h3 class="stat-sub">One event through the year</h3><div id="year-chart-body"></div></div>
+      <div id="year-people" hidden><h3 class="stat-sub">People</h3><div id="year-people-body"></div></div>
+      <div id="year-rounds" hidden><h3 class="stat-sub">Rounds</h3><div id="year-rounds-body"></div></div>
+    </section>
+
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">How to read this</h2>
+      <ul>
+        <li><strong>The year</strong>: the competitions whose last day is in it. With a date, the year ends there and the year before ends 12 months earlier.</li>
+        <li><strong>Personal bests</strong>: a result better than every earlier one in the event, single and average apart. A first result is counted apart.</li>
+        <li><strong>%</strong>: the improvement as a part of the old result.</li>
+        <li><strong>Ranks</strong>: on the last day before the year and on its last day. NR is the rank in the country represented on that day.</li>
+        <li><strong>Records</strong>: results the WCA marked as records.</li>
+        <li><strong>People</strong>: two people have met if they both have a result at the same competition.</li>
+        <li><strong>cubing.com</strong>: it puts a competition in the year of its first day. It counts first results and ties as personal bests.</li>
+        <li>More on dates, regions and ties: <a href="about.html#counting">how results are counted</a>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p id="attribution">
+        This information is based on competition results owned and maintained by the World Cube Association, published at
+        <a href="https://worldcubeassociation.org/results">worldcubeassociation.org/results</a><span id="attribution-date"></span>.
+      </p>
+      <p>Cubing Time Machine is an unofficial fan project. It is not affiliated with or endorsed by the World Cube Association.</p>
+    </div>
+  </footer>
+</body>
+</html>

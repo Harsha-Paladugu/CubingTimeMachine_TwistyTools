@@ -64,9 +64,23 @@
 #honours,
 #peaks,
 #career,
+#rolling,
 #allround,
+#latest,
+#byevent,
+#yearly,
 #past {
   margin-top: 26px;
+}
+
+/* Averages of many solves: the choice of the event stands apart from the table above it, and the button for the
+   ranks from the table they go into. */
+#rolling .stat-controls {
+  margin-top: 18px;
+}
+
+#rolling-ranks {
+  margin-bottom: 12px;
 }
 
 /* Results by competition: one block per competition - a line that names it, then its rounds. */
@@ -95,6 +109,29 @@
     display: block;
     width: max-content;
     margin: 1px 0 2px auto;
+  }
+}
+
+/* Between a phone and a wide screen. css/psych.css brings the wide columns of a sheet back from 761 px, where
+   these tables have no room for theirs yet: the competition of a personal best and the solves of a round come in
+   at 1000 px, and the dates under the best averages at 900 px. The key names what is in sight. */
+@media screen and (min-width: 761px) and (max-width: 999px) {
+  #latest .c-wide,
+  .past-table .col-solves.c-wide {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 999px) {
+  .key-solves {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 899px) {
+  #rolling-body .since,
+  #rolling-body .key .c-mid {
+    display: none;
   }
 }
 
@@ -156,8 +193,70 @@
   padding-left: 26px;
 }
 
+/* Under a best rank: its result and its date with a dot between them, and under them where it was held. On a
+   wide screen the result and the date share a line, which may break at the dot. Below 1010 px each stands on a
+   line of its own, without the dot. */
+.peaks-table .col-wr {
+  width: auto;
+}
+
+.peaks-table .since {
+  white-space: normal;
+}
+
+.peaks-table .since span {
+  white-space: nowrap;
+}
+
+.peaks-table .since .dot {
+  white-space: normal;
+}
+
+.peaks-table .since .where {
+  display: block;
+}
+
+.peaks-table .since a {
+  color: inherit;
+}
+
+@media (max-width: 1009px) {
+  .peaks-table .col-wr {
+    width: 1%;
+  }
+
+  .peaks-table .since span {
+    display: block;
+  }
+
+  .peaks-table .since .dot {
+    display: none;
+  }
+}
+
+/* What a phone leaves out of the tables of a profile and of a yearly recap: a column, or the end of a cell. */
+@media (max-width: 600px) {
+  .c-mid {
+    display: none;
+  }
+}
+
+/* Ranks as places or as shares: a line with the two to choose from, the chosen one in bold. */
+.rank-mode {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.rank-mode .plain-button[aria-pressed="true"] {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* What can only be pressed is left off the paper: css/styles.css takes the buttons out, and the line around
+   them goes with them. */
 @media print {
-  .person-date {
+  .person-date,
+  .rank-mode {
     display: none;
   }
 }

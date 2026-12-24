@@ -16,7 +16,7 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
 
 - Choose any of the 17 current WCA events or the 4 retired ones (Feet, Magic,
   Master Magic, old-style Multi-Blind), **single** or **average**.
-- Choose the **world**, one of the 6 **continents** or one of 167
+- Choose the **world**, one of the 6 **continents** or one of 168
   **countries**: every region has its own top 100.
 - Choose **any date** from 1982 until the newest export: type it, use the
   calendar, step by day / week / month / year, drag across the chart, or press
@@ -54,10 +54,16 @@ files, no build step), so it can be hosted anywhere, including GitHub Pages.
   in every event, the day each of them counts from, and its place in the
   country, the continent and the world at the time. Every place links to the
   ranking of that day. Below that: the records they had set and held, the
-  best rank they ever had in each event and when they first had it, their
-  world rank through time with the barriers they broke, their sum of ranks,
-  and every competition they had been to, round by round - place, single and
-  average, with personal bests and records marked.
+  best rank they ever had in each event with its result and when they first
+  had it, their world rank through time with the barriers they broke, their
+  best and latest averages of 12, 50 and 100 attempts in a row, their sum of
+  ranks, their latest personal bests, their numbers by event and by year,
+  and every competition they had been to, round by round - place, single,
+  average and solves, with personal bests and records marked.
+- **Yearly recap** (`recap.html`): one competitor's year in numbers, beside
+  the year before - competitions, podiums, records, personal bests and their
+  ranks, every event and competition, and the people they met. Any year, up
+  to any date.
 - **All statistics** (`stats.html`): the statistics of the
   [WCA's statistics site](https://statistics.worldcubeassociation.org/), of
   [Jonatan Kłosko's WCA statistics](https://jonatanklosko.github.io/wca_statistics/)
@@ -154,7 +160,7 @@ once a day, and whenever you press **Run workflow**.
 Good to know:
 
 - The `data/` folder is **not** stored in the repository (it is listed in
-  `.gitignore`): it is about 36,000 files (some 830 MB) that change every
+  `.gitignore`): it is about 43,000 files (some 880 MB) that change every
   day, and the workflow generates them afresh for each deployment. You only
   need a copy of your own to run the site on your computer (see below).
 - If a check fails – for example because the WCA changed the format of its
@@ -180,7 +186,7 @@ If you would rather publish a fixed snapshot and update it by hand:
 
 1. Remove the line `data/` from `.gitignore` and delete
    `.github/workflows/deploy.yml`.
-2. Commit and push everything, including `data/` (about 830 MB; the options
+2. Commit and push everything, including `data/` (about 880 MB; the options
    `--deep`, `--no-everyone`, `--no-competitions`, `--no-persons` and `--no-stats` under
    [Rebuild the data](#rebuild-the-data) make it smaller).
 3. **Settings → Pages → Source: Deploy from a branch**, branch `main`, folder
@@ -220,7 +226,7 @@ python scripts/build_data.py
 ```
 
 This downloads the newest export (about 400 MB, kept in `.cache/`), reads all
-of it and rewrites `data/`. It takes about seven minutes and 3.5 GB of
+of it and rewrites `data/`. It takes about twelve minutes and 3.5 GB of
 memory; the competition files account for one to two minutes and 0.5 GB of
 that. `data/` and `.cache/` are managed by the script: use folders that are
 reserved for it.
@@ -231,7 +237,7 @@ reserved for it.
 | `--top N` | Size of the standard rankings (default 100). The site adapts by itself. |
 | `--deep M` | The longest list the data supports (default 1000): every region whose top M has results that its top N does not have gets a second, deeper file. `--deep 0` builds without these files; any other number has to be larger than `--top`. |
 | `--no-everyone` | Build without the everyone files, which hold everybody's personal bests through time and are what the place of any result is worked out from. |
-| `--no-persons` | Build without the files of the competitor profiles: everybody's personal bests through time, the lists a name is looked up in and what everybody did at their competitions round by round. The page `person.html` then says that this copy of the data has none. |
+| `--no-persons` | Build without the files of the competitor profiles: everybody's personal bests through time, the lists a name is looked up in and what everybody did at their competitions round by round with every solve. The page `person.html` then says that this copy of the data has none. |
 | `--no-competitions` | Build without the competition files, which hold the psych sheets of every competition: who took part, with the bests and world ranks they had before it began. A profile then has no list of competitions either, which names them by their place in the list of competitions. Everything else comes out exactly as it does with them. |
 | `--regions all\|continents\|world` | Which rankings to build: world, continents and countries (default), without the countries, or the world only. |
 | `--selftest N` | Also compare N random event / region / date combinations with a slow brute-force calculation. With the deeper files that adds N/5 rankings of a larger size; with the everyone files the places of 7 results on each of N/2 days and the days on which 6 results were beaten in each of N/6 regions; with the competition files N/3 psych sheets. |
@@ -287,7 +293,7 @@ Only numbers that mean the same are compared, so a build with another `--top`,
 competition files, is not taken for one that shrank, and neither is the first
 build with these files after one that had none.
 
-The log ends with how much each kind of file takes: about 830 MB in all. A
+The log ends with how much each kind of file takes: about 880 MB in all. A
 GitHub Pages site may be 1 GB at most; from 900 MB on the build warns that the
 data is getting close. `--no-stats` leaves out the files of `stats.html`
 (74 MB), and `--deep 0 --no-everyone --no-competitions` builds the standard
@@ -321,8 +327,8 @@ The reasoning holds for a list of any size, so longer lists get files of their
 own, built in exactly the same way for the top 1,000:
 `data/<event>/<region>.deep.json`. Such a file repeats the rows of the
 standard file, so that one file is enough for a list of any size up to 1,000,
-and it only exists where it has something to add. That is the case for 957 of
-the 2,598 standard files; for all the others the standard file already holds
+and it only exists where it has something to add. That is the case for 959 of
+the 2,600 standard files; for all the others the standard file already holds
 every result a longer list needs.
 
 What no list of the best can tell is where a result would have stood that is
@@ -343,16 +349,17 @@ record, in the top 10 or in the top 100.
 | `everyone.single.json`, `everyone.average.json` | everybody's personal bests of an event through time | 40 | 39 MB | 5.4 MB, 2 MB compressed |
 | `competitions/<id>.json` | the psych sheets of one competition | 18,482 | 173 MB | 0.4 MB, 190 KB compressed |
 | `competitions/index.json` | the list of these competitions | 1 | 1.7 MB | 0.5 MB compressed |
-| `persons/<year and two letters>.json` | the profiles of everybody whose WCA ID begins that way | 6,714 | 86 MB | 0.3 MB, 110 KB compressed |
+| `persons/<year and two letters>.json` | the profiles of everybody whose WCA ID begins that way | 6,714 | 86 MB | 0.3 MB, 125 KB compressed |
 | `persons/find-<two characters>.json` | the people with a name that has a word beginning that way | 574 | 36 MB | 1.3 MB, 0.45 MB compressed |
 | `persons/<year and two letters>.history.json` | what the same people did at their competitions, round by round | 6,714 | 68 MB | 0.24 MB, 0.15 MB compressed |
+| `persons/<year and two letters>.solves.bin` | the solves of those rounds, five to a round | 6,714 | 48 MB | 0.15 MB (stored compressed) |
 | `persons/ids.json` | the WCA IDs of everybody, for the sum of ranks | 1 | 3 MB | 0.8 MB compressed |
 | `owners.single.json`, `owners.average.json` | whose every part of an everyone file is | 40 | 13 MB | 1.9 MB, 0.8 MB compressed |
 | `fast.single.json`, `fast.average.json` | the 100,000 fastest results of an event, one by one | 40 | 40 MB | 1.7 MB, 0.6 MB compressed |
 | `stats/<event>.<part>.bin`, and five lists | the rows of the results table as columns, for the statistics of `stats.html` | 111 | 74 MB | 11.9 MB (the attempts of 3x3x3; these files are stored compressed) |
 
-Together with `meta.json` and `manifest.json` that is about 36,300 files and
-830 MB (as of December 2026).
+Together with `meta.json` and `manifest.json` that is about 43,000 files and
+880 MB (as of December 2026).
 
 ### Psych sheets of the past
 
@@ -428,6 +435,7 @@ data/competitions/<id>.json         one competition: its psych sheets
 data/persons/2009ZE.json            the profiles of everybody whose WCA ID begins with 2009ZE
 data/persons/find-ze.json           everybody with a name that has a word beginning with "ze"
 data/persons/2009ZE.history.json    what the same people did at their competitions, round by round
+data/persons/2009ZE.solves.bin      the solves of those rounds, five to a round
 data/persons/ids.json               the WCA IDs of everybody, in order
 data/<event>/owners.<kind>.json     whose every part of the everyone file is
 data/<event>/fast.<kind>.json       the 100,000 fastest results of the event, one by one
@@ -620,7 +628,8 @@ first six characters.
 The places in the country, the continent and the world are not in these
 files: the page works them out from the everyone files, exactly as "Rank a
 result" does, which takes one download per event the person has a result in.
-"Competitions" counts those the person has a successful result at.
+"Competitions" counts every competition the person has a result at,
+successful or not.
 
 The sum of ranks needs to tell people apart across the events, which the
 everyone files alone cannot: they name nobody. So `persons/ids.json` lists
@@ -646,10 +655,18 @@ the average, plus the record it was where it was one (in
 position in `competitions/index.json`, which is why a build without the
 competition files has no such lists. What the numbers stand for - the
 events, the round types in the order they are held, the markers of the
-records - is in `meta.json` under `history`. Listed are all rounds, those
-that ended in a DNF too, of the competitions the person has a successful
-result at: the same competitions the profile counts. Personal bests are not
-stored; the page marks them as it reads a career from its first round on.
+records - is in `meta.json` under `history`. Listed are all rounds of every
+competition the person has a result at, successful or not. The profile
+counts the same competitions. Personal bests are not stored; the page marks
+them as it reads a career from its first round on.
+
+The solves of those rounds are in a second file for the same people
+(`data/persons/2009ZE.solves.bin`). It has one row per round, in the order
+of the round list, with the first five attempts. It is written like the
+statistics files. A head-to-head final has more than five attempts. Its row
+is marked, and the file says how many of its attempts were solved and how
+many were DNFs. `meta.json` says under `history.solves` that these files are
+there.
 
 ### The statistics files
 
@@ -787,12 +804,15 @@ any of them as the page would show it, and `node scripts/stat.mjs --all` runs
 them all once.
 
 The competitor files are checked in the same way. The build works out the
-profiles of 24 people a second time on three days each, and the rounds of 16
-people straight from the rows of the results table (`profiles` and
-`histories` in the reference file). `check_engine.mjs` reads every file the
-way the page does, has to get these out of them, and holds the two kinds of
-file against each other: for every single competitor the competitions of
-their rounds have to be the competitions their profile counts, day for day.
+profiles of 24 people a second time on three or four days each, and the
+rounds of 16 people with their attempts straight from the tables of the
+export (`profiles` and `histories` in the reference file). `check_engine.mjs`
+reads every file the way the page does, has to get these out of them, and
+holds the two kinds of file against each other: for every single competitor
+the competitions of their rounds have to be the competitions their profile
+counts, day for day. It also holds the solves files against the attempts of
+the statistics files, for those 16 people and the 50 who were at the most
+competitions.
 
 ## Links you can share
 
@@ -834,8 +854,20 @@ And the competitor profiles (`person.html`):
 | --- | --- | --- |
 | `id` | a WCA ID: `2009ZEMD01` | none: the search |
 | `date` | `YYYY-MM-DD` | the newest date |
+| `ranks` | `share`: ranks as shares of everybody ranked | places |
 
 Example: `person.html?id=2009ZEMD01&date=2015-03-14`
+
+The yearly recap (`recap.html`):
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| `id` | a WCA ID: `2012PARK03` | none: the search |
+| `year` | a year: `2025` | the latest year with a competition |
+| `date` | `YYYY-MM-DD`: the year ends on that day | the whole year |
+| `ranks` | `share`: ranks as shares of everybody ranked | places |
+
+Example: `recap.html?id=2012PARK03&year=2025`
 
 ## What is in this folder
 
@@ -854,29 +886,32 @@ folders, and each folder only uses the ones above it in this list:
 
 | Path | What it is |
 | --- | --- |
-| `*.html` | The pages. `index.html` the front page · `about.html` about the site · `rankings.html` rankings · `stats.html` all statistics, and any one of them · `psych.html` psych sheets · `person.html` competitors · `versus.html` head-to-head · `whatif.html` your times · `clubs.html` sub-X clubs · `countries.html` country race · `sor.html` sum of ranks · `records.html` oldest records · `evolution.html` record evolution · `today.html` on this day · `map.html` world map. |
+| `*.html` | The pages. `index.html` the front page · `about.html` about the site · `rankings.html` rankings · `stats.html` all statistics, and any one of them · `psych.html` psych sheets · `person.html` competitors · `recap.html` yearly recap · `versus.html` head-to-head · `whatif.html` your times · `clubs.html` sub-X clubs · `countries.html` country race · `sor.html` sum of ranks · `records.html` oldest records · `evolution.html` record evolution · `today.html` on this day · `map.html` world map. |
 | `js/core/engine.js` | Rebuilds a ranking for a date from a data file. |
 | `js/core/stats.js` | Record histories, days at No. 1 and in the top 100, countries. |
 | `js/core/lookup.js` | Reads an everyone file: the place of any result on any day. |
 | `js/core/psych.js`, `js/core/psych-view.js` | Read the competition files (the psych sheet of any event at any competition), and the rules and sentences of the psych sheet page. |
 | `js/core/person.js` | Reads the files of the competitor profiles and the lists a name is looked up in. |
-| `js/core/history.js` | Reads what somebody did at their competitions round by round: their career, its personal bests and podiums. |
+| `js/core/history.js` | Reads what somebody did at their competitions round by round, with the solves of every round: their career, its personal bests and podiums. |
+| `js/core/rolling.js` | Averages of many consecutive attempts: the line of one person's attempts, its best and latest runs, and the arithmetic the list of `stats.html` shares. |
+| `js/core/recap.js` | The arithmetic of the yearly recap and of the profile's tables by event and by year. |
 | `js/core/statlib.js` | The arithmetic of the further statistics: head-to-head, clubs, sum of ranks, records, the recap of a competition, best ranks, record evolution. |
-| `js/core/columns.js` | Reads a file of `data/stats/`: the columns of the results table. |
-| `js/stats/` | The statistics of `stats.html`. `index.js` lists them, `data.js` is the results table up to a day as a statistic sees it, `lib.js` what statistics share, `run.js` runs one; every other file holds the statistics of one subject, each a small object with a `run` function. |
+| `js/core/columns.js` | Reads a file of columns: those of `data/stats/` and the solves files of `data/persons/`. |
+| `js/stats/` | The statistics of `stats.html`. `index.js` lists them, `data.js` is the results table up to a day as a statistic sees it, `lib.js` what statistics share, `run.js` runs one; every other file holds the statistics of one subject, each a small object with a `run` function. `averages.js` and `participation.js` also answer for one person. |
 | `js/core/lists.js`, `js/core/input.js`, `js/core/format.js`, `js/core/dates.js`, `js/core/text.js`, `js/core/url.js`, `js/core/axis.js` | Small helpers: the sizes a list can have, what may be typed into a field, how results, dates and numbers are written, the address of the rankings page, the ticks of an axis. |
 | `js/ui/menu.js` | The menu: one line, the same on every page. |
 | `js/ui/moved.js` | Sends an old address of the rankings on from the front page to `rankings.html`. |
 | `scripts/front_index.mjs` | Writes the index of the front page (every tool and every statistic) into `index.html`, and the subjects and the numbers of `about.html`, from `js/stats/index.js`. |
 | `js/ui/site.js` | What every page needs: links, the event strip, loading, the theme switch. |
-| `js/ui/kit.js` | What the pages of the further statistics share: how a page starts, its cached files, its controls, its address, the field somebody is looked up in. |
+| `js/ui/kit.js` | What the pages of the further statistics share: how a page starts, its cached files, its controls, its address, the field somebody is looked up in, a person's rounds, copying. |
 | `js/ui/plot.js`, `js/ui/chart.js` | A small line chart for the further statistics, and the timeline chart of the rankings (which doubles as the date slider). |
 | `js/ui/worldmap.js` | The outlines of the countries for the map: made by `scripts/make_map.py` from Natural Earth's 1:110m map (public domain). |
 | `js/ui/theme.js` | Light and dark, and the message when the scripts of a page cannot be loaded. |
 | `css/styles.css` | The look of everything, and the rankings page. |
 | `css/psych.css`, `css/person.css`, `css/stats.css` | What the psych sheets, the profiles and the further statistics add to it (each page loads the ones it needs, in this order). |
+| `css/recap.css` | What the yearly recap adds to those: the distances between its sentences and tables. |
 | `scripts/build_data.py` | Turns the WCA export into `data/`. |
-| `scripts/psych_sheets.py`, `scripts/person_profiles.py`, `scripts/person_history.py` | The parts of it that make the competition files, the files of the competitor profiles and those of everybody's rounds. |
+| `scripts/psych_sheets.py`, `scripts/person_profiles.py`, `scripts/person_history.py` | The parts of it that make the competition files, the files of the competitor profiles and those of everybody's rounds and solves. |
 | `scripts/stat_columns.py` | The part of it that writes the results table as columns for `stats.html` (`data/stats/`). |
 | `scripts/dual_rounds.py` | The part of it that finds the dual rounds (since April 2026) and ranks the two together. |
 | `scripts/stat.mjs` | Runs a statistic of `stats.html` on the command line, from the data on disk. |

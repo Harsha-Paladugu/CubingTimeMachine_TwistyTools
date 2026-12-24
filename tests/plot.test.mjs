@@ -195,6 +195,29 @@ test('round times for an axis of times', () => {
   assert.deepEqual(roundTimes(70, 4), []);
 });
 
+test('the axis of the values names two of them or more', () => {
+  const named = (markup) => Array.from(markup.matchAll(/text-anchor="end">([^<]*)</g), (found) => Number(found[1]));
+  // One round time lies between 11.3 and 19.9 seconds: the plain steps take over, and steps of 5 would name 15 alone.
+  assert.deepEqual(roundTimes(11.3, 19.9), [15]);
+  assert.deepEqual(named(one([[0, 11.3], [100, 19.9]], { yTicks: roundTimes })), [12, 14, 16, 18]);
+  assert.deepEqual(named(one([[0, 11.3], [100, 19.9]])), [12, 14, 16, 18]);
+  // Whatever the two ends: from two to six values between them, in their order.
+  let charts = 0;
+  for (const lowest of [0.03, 1, 4.2, 11.3, 96, 1234.5]) {
+    for (let span = 0.1; span < 5000; span *= 1.07) {
+      const found = named(one([[0, lowest], [100, lowest + span]]));
+      const where = `${lowest} to ${lowest + span}: ${found.join(' ')}`;
+      assert.ok(found.length >= 2 && found.length <= 6, where);
+      found.forEach((value, at) => {
+        assert.ok(value >= lowest - 1e-6 && value <= lowest + span + 1e-6, where);
+        assert.ok(at === 0 || value > found[at - 1], where);
+      });
+      charts += 1;
+    }
+  }
+  assert.ok(charts > 900, `${charts} charts`);
+});
+
 test('the days that the axis names: years, or the months of a chart of less than two years', () => {
   const ticks = (first, last, room) => dayTicks(isoToDay(first), isoToDay(last), room);
   const names = (first, last, room) => ticks(first, last, room).map((tick) => tick.text).join(' ');

@@ -90,12 +90,12 @@
 
 /* ───────────── the index ───────────── */
 
-/* The tools: two columns of lines, read downwards. */
+/* The tools: two columns of lines, read downwards. Seven rows are half of the thirteen tools, rounded up. */
 @media (min-width: 761px) {
   .tool-list {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(6, auto);
+    grid-template-rows: repeat(7, auto);
     grid-auto-columns: minmax(0, 1fr);
     column-gap: 44px;
   }

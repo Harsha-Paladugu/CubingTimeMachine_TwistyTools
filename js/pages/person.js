@@ -1,10 +1,12 @@
 // Cubing Time Machine – user interface of the competitor profiles (person.html).
 // Looks somebody up by name or WCA id, loads the file their profile is in and shows their personal bests
 // as they stood on any day, with the place each of them had in the country, the continent and the world.
+// Under them stands what their competitions tell, round by round and solve by solve.
 //   js/core/person.js   reads the files of the profiles and answers what a profile shows
 //   js/core/lookup.js   the place of a result on a day, from the everyone file of its event
-//   js/core/history.js  what somebody did at their competitions, round by round
-//   this file      wires both to the document, the network and the history of the browser
+//   js/core/history.js  what somebody did at their competitions, round by round, with the solves of every round
+//   js/stats/           where an average of many solves stands among everybody's, when that is asked for
+//   this file      wires them to the document, the network and the history of the browser
 
 import { number, plural, splitName } from '../core/text.js';
 import { formatResult } from '../core/format.js';
@@ -12,16 +14,21 @@ import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from '../core
 import { prepareEveryone, membersOf, placeOf, placesAt, crossingDays } from '../core/lookup.js';
 import { rankPoints, bestRanks } from '../core/statlib.js';
 import { countThrough } from '../core/engine.js';
-import { drawChart } from '../ui/plot.js';
+import { drawChart, roundTimes } from '../ui/plot.js';
 import { prepareIndex } from '../core/psych.js';
-import { historyUrl, prepareHistory, roundsOf, careerOf } from '../core/history.js';
-import { recordsHtml, barriersHtml, sumOfRanksHtml, pastParts } from './person-extras.js';
+import { historyUrl, solvesUrl, staleError, prepareHistory, careerFrom } from '../core/history.js';
+import { recapUrl, latestYear, setAt, ownRank, shareText } from '../core/recap.js';
+import { Hub } from '../stats/data.js';
+import { ranksOf } from '../stats/averages.js';
+import {
+  eventHtml, recordsHtml, barriersHtml, sumOfRanksHtml, rollingParts, latestParts, byEventHtml, yearsHtml, pastParts,
+} from './person-extras.js';
 import {
   WCA_ID, bucketOf, bucketUrl, findUrl, wordsOf, wordKey, idPrefix, prepareBucket, prepareFind, searchFind,
-  countryAt, competitionsBy, profileAt,
+  countryAt, competitionsBy, firstResultDay, bestAt, profileAt,
 } from '../core/person.js';
 import {
-  WCA, esc, SHORT_NAMES, ICON_CLASS, ICON_EVENTS, loadIconFont, wireThemeSwitch, startPage,
+  WCA, esc, loadIconFont, wireThemeSwitch, startPage,
   fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, exportDayOf, fillExportDate,
 } from '../ui/site.js';
 
@@ -30,6 +37,7 @@ const MORE = 30;              // ... and how many "Show more" adds
 const TYPING_MS = 150;        // typing has to pause this long before a search starts
 const WORKERS = 4;            // everyone files that are loaded at the same time
 const START_TITLE = 'Cubing Time Machine – competitor profiles on any day';
+const DOWNLOAD_NOTE = 'Downloads 22 MB for 3x3x3 and 5 to 14 MB for other events.';
 
 const $ = (id) => document.getElementById(id);
 const dom = {
@@ -51,6 +59,7 @@ const dom = {
   sheetAlert: $('sheet-alert'),
   panel: $('panel'),
   panelTitle: $('panel-title'),
+  rankMode: $('rank-mode'),
   tableWrap: document.querySelector('#panel .table-wrap'),
   head: $('table-head'),
   body: $('table-body'),
@@ -67,12 +76,30 @@ const dom = {
   peaks: $('peaks'),
   peaksHead: $('peaks-head'),
   peaksBody: $('peaks-body'),
+  peaksKeyOpen: $('peaks-key-open'),
+  peaksKeyIn: $('peaks-key-in'),
   honours: $('honours'),
   honoursBody: $('honours-body'),
+  rolling: $('rolling'),
+  rollingNote: $('rolling-note'),
+  rollingMain: $('rolling-main'),
+  rollingBody: $('rolling-body'),
+  rollingEvent: $('rolling-event'),
+  rollingPlot: $('rolling-plot'),
+  rollingRanks: $('rolling-ranks'),
+  rollingGo: $('rolling-go'),
+  rollingGoNote: $('rolling-go-note'),
   allround: $('allround'),
   allroundGo: $('allround-go'),
   allroundNote: $('allround-note'),
   allroundBody: $('allround-body'),
+  latest: $('latest'),
+  latestLead: $('latest-lead'),
+  latestBody: $('latest-body'),
+  byevent: $('byevent'),
+  byeventBody: $('byevent-body'),
+  yearly: $('yearly'),
+  yearlyBody: $('yearly-body'),
   past: $('past'),
   pastEvent: $('past-event'),
   pastNote: $('past-note'),
@@ -82,13 +109,16 @@ const dom = {
   pastMore: $('past-more'),
   status: $('status'),
   about: document.querySelector('.about'),
+  aboutPbs: $('about-pbs'),
+  aboutRolling: $('about-rolling'),
   dataNote: $('data-note'),
   attributionDate: $('attribution-date'),
   theme: $('theme-toggle'),
 };
 
-// What is asked for; the address says the same: ?id=2009ZEMD01&date=2015-03-14 (no date: the newest day).
-const state = { id: '', day: null };
+// What is asked for; the address says the same: ?id=2009ZEMD01&date=2015-03-14&ranks=share (no date: the newest
+// day; no ranks: places).
+const state = { id: '', day: null, share: false };
 let meta = null;
 let version = '';
 let eventsById = new Map();
@@ -97,12 +127,14 @@ let longest = 0;              // the longest list the rankings page can show
 const dayNow = () => (state.day === null ? meta.lastDay : Math.min(meta.lastDay, Math.max(meta.firstDay, state.day)));
 const reasonOf = (error) => (error && error.status ? `HTTP ${error.status}` : 'network error');
 const countryOf = (id) => (meta.countries && Object.hasOwn(meta.countries, id) ? meta.countries[id] : [id, '', '']);
+// The rounds of everybody's competitions are only there with the list of competitions that they name them by.
+const hasRounds = () => Boolean(meta.history && meta.history.files > 0 && meta.competitions);
 
 // ───────────────────────── files ─────────────────────────
 
 // Every file is asked for once and kept; a failed request is forgotten, so that the next try asks again.
 const kept = new Map();
-function load(url, prepare) {
+function load(url, prepare = (raw) => raw) {
   if (!kept.has(url)) {
     const promise = fetchJson(url).then(prepare);
     promise.catch(() => kept.delete(url));
@@ -115,7 +147,72 @@ const getFind = (key) => load(findUrl(key, version), (raw) => prepareFind(raw, k
 const getEveryone = (event, kind) => load(`data/${event}/everyone.${kind}.json?v=${version}`,
   (raw) => ({ everyone: prepareEveryone(raw), members: new Map() }));
 const getRounds = (key) => load(historyUrl(key, version), (raw) => prepareHistory(raw, key));
-const getCompetitions = () => load(`data/competitions/index.json?v=${version}`, prepareIndex);
+// The list of the competitions as js/core/psych.js reads it, with the file as it is (`raw`) for the statistics.
+const getCompetitions = () => load(`data/competitions/index.json?v=${version}`, (raw) => ({ ...prepareIndex(raw), raw }));
+
+/** A file as its bytes; an answer that is no success rejects with its HTTP status. */
+async function fetchBytes(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    const error = new Error(`HTTP ${response.status} for ${url}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.arrayBuffer();
+}
+
+// A career is kept once it is whole: one that failed, or came without solves the data has, is asked for again.
+const careers = new Map();
+/**
+ * What somebody did at their competitions, round by round: { visits, solves } as careerFrom (js/core/history.js)
+ * gives it. `solves` says whether the rounds carry their solves: it is false where the data has none and where
+ * their file could not be read. Files of two builds reject with `error.stale`.
+ */
+function getVisits(person) {
+  const { id } = person;
+  if (!careers.has(id)) {
+    const key = bucketOf(id);
+    const promise = Promise.all([
+      getRounds(key),
+      getCompetitions(),
+      meta.history.solves ? fetchBytes(solvesUrl(key, version)).catch(() => null) : null,
+    ]).then(([file, index, bytes]) => careerFrom(id, key, file, index, meta.history, bytes));
+    const forget = () => {
+      if (careers.get(id) === promise) careers.delete(id);
+    };
+    promise.then((career) => {
+      if (meta.history.solves && !career.solves) forget();
+    }, forget);
+    careers.set(id, promise);
+  }
+  return careers.get(id);
+}
+
+/** The visits of a career that was asked for (`career` is what getVisits gave, or null); null where there are none. */
+const visitsOf = (career) => (career ? career.then((found) => found.visits, () => null) : Promise.resolve(null));
+
+// The files of the statistics are opened when a rank among everybody is first asked for; a failure is forgotten.
+let hub = null;
+function getHub() {
+  if (!hub) {
+    const promise = Promise.all([load(`data/stats/index.json?v=${version}`), getCompetitions()]).then(([index, competitions]) => {
+      if (index.rows !== meta.stats.rows) throw staleError();
+      return new Hub({ meta, index, competitions: competitions.raw, fetchBytes: (name) => fetchBytes(`data/stats/${name}.bin?v=${version}`) });
+    });
+    promise.catch(() => {
+      if (hub === promise) hub = null;
+    });
+    hub = promise;
+  }
+  return hub;
+}
+
+/** What the page says when the statistics could not be had: the HTTP status, or what went wrong. A whole sentence stands as it is. */
+function statsFailure(error) {
+  if (error && error.status) return `Could not load the statistics (HTTP ${error.status}).`;
+  const message = (error && error.message) || 'network error';
+  return message.endsWith('.') ? message : `Could not load the statistics (${message}).`;
+}
 
 // ───────────────────────── address ─────────────────────────
 
@@ -123,6 +220,7 @@ function readAddress() {
   const params = new URLSearchParams(location.search);
   state.id = (params.get('id') || '').trim().toUpperCase().slice(0, 20);
   state.day = isoToDay(params.get('date'));
+  state.share = params.get('ranks') === 'share';
 }
 
 function writeAddress(push = false) {
@@ -130,6 +228,7 @@ function writeAddress(push = false) {
   if (state.id) {
     params.set('id', state.id);
     if (meta && dayNow() < meta.lastDay) params.set('date', dayToISO(dayNow()));
+    if (state.share) params.set('ranks', 'share');
   }
   const query = params.toString();
   try {
@@ -218,27 +317,33 @@ function openPerson(id) {
 let renderToken = 0;
 let shown = null;             // the person whose profile is on screen
 let cells = new Map();        // "event kind level" -> the cell of that rank
+let ranks = new Map();        // the same keys -> the rank that cell shows: { rank, total, job, region, day }
+let ranked = false;           // whether the table on screen has ranks
 
-function eventHtml(id) {
-  const icon = ICON_EVENTS.has(id) ? `<span class="cubing-icon ${ICON_CLASS[id] || `event-${id}`}" aria-hidden="true"></span>` : '';
-  const name = eventsById.get(id).name;
-  // The full name, and the short one for a narrow screen (the stylesheet shows one of the two).
-  return `${icon}<span class="event-long">${esc(name)}</span><span class="event-short">${esc(SHORT_NAMES[id] || name)}</span>`;
-}
-
-/** A place as the link to the ranking it is a place in - where the rankings page has a list that long. */
-function rankHtml(rank, job, region, day) {
-  if (rank > longest) return number(rank);
+/**
+ * A place as the link to the ranking it is a place in - where the rankings page has a list that long. With
+ * `total`, how many are ranked there, it reads as the share of them where ranks are asked for as shares.
+ */
+function rankHtml(rank, job, region, day, total = 0) {
+  const text = state.share && total > 0 ? esc(shareText(rank, total)) : number(rank);
+  if (rank > longest) return text;
   const params = new URLSearchParams({ event: job.event, type: job.kind });
   if (region !== 'world') params.set('region', region);
   params.set('date', dayToISO(day));
   if (rank > meta.topN) params.set('top', String(longest));
-  return `<a href="rankings.html?${esc(params.toString())}">${number(rank)}</a>`;
+  return `<a href="rankings.html?${esc(params.toString())}">${text}</a>`;
+}
+
+/** One rank of the personal records into its cell, as a place or as a share. */
+function writeRank(cell, { rank, total, job, region, day }) {
+  cell.innerHTML = rankHtml(rank, job, region, day, total);
+  cell.classList.toggle('is-first', rank === 1);      // the record of the region at the time
 }
 
 function showRanks(job, file, day, regions) {
   for (const [level, region] of regions) {
-    const cell = cells.get(`${job.event} ${job.kind} ${level}`);
+    const key = `${job.event} ${job.kind} ${level}`;
+    const cell = cells.get(key);
     if (!cell) continue;
     if (!region) {
       cell.textContent = '';
@@ -249,9 +354,10 @@ function showRanks(job, file, day, regions) {
       members = membersOf(file.everyone, meta, region);
       file.members.set(region, members);
     }
-    const rank = placeOf(file.everyone, members, day, job.value).better + 1;
-    cell.innerHTML = rankHtml(rank, job, region, day);
-    cell.classList.toggle('is-first', rank === 1);      // the record of the region at the time
+    // Kept with everybody it is a place among, so that it can be written again as a share and as a place.
+    const place = placeOf(file.everyone, members, day, job.value);
+    ranks.set(key, { rank: place.better + 1, total: place.total, job, region, day });
+    writeRank(cell, ranks.get(key));
   }
 }
 
@@ -274,6 +380,41 @@ async function fillRanks(jobs, token, day, regions) {
   if (token === renderToken) dom.results.setAttribute('aria-busy', 'false');
 }
 
+/** The key under the personal records: what stands under a result, and what the ranks are. */
+function drawKey() {
+  dom.key.innerHTML = '<span class="key-item">Under a result: the last day of its competition</span>'
+    + (ranked ? '<span class="key-item">NR, CR, WR: rank in the country, continent and world, with links to those rankings</span>' : '')
+    + (ranked && state.share ? '<span class="key-item">2.4%: in the top 2.4% of everybody with a single (or an average) in the event, in that region, by this date</span>' : '')
+    + '<span class="key-item key-links">The name opens the WCA profile in a new tab</span>';
+}
+
+/** The ways from here to the statistics that start from one person. The recap is that of their latest year by the day. */
+function drawLinks(person, day) {
+  const recap = hasRounds() ? `<a href="${esc(recapUrl(person.id, latestYear(person.competitions, day), day, meta.lastDay, state.share))}">Yearly recap</a> · ` : '';
+  dom.links.hidden = false;
+  dom.links.innerHTML = `${recap}<a href="versus.html?a=${encodeURIComponent(person.id)}">Compare with someone</a> · `
+    + `<a href="whatif.html?id=${encodeURIComponent(person.id)}">Current bests in past rankings</a>`;
+}
+
+/** Which of the two ways to read a rank is chosen: places, or shares of everybody ranked. */
+function markRankMode() {
+  for (const button of dom.rankMode.querySelectorAll('[data-ranks]')) {
+    button.setAttribute('aria-pressed', String((button.dataset.ranks === 'share') === state.share));
+  }
+}
+
+/** Places or shares were chosen: the ranks that are known are written again, with the key and the links that say which. */
+function setRankMode(share) {
+  if (share === state.share) return;
+  state.share = share;
+  writeAddress();
+  markRankMode();
+  for (const [key, found] of ranks) writeRank(cells.get(key), found);
+  drawKey();
+  drawLinks(shown, dayNow());
+  if (!dom.yearly.hidden) drawYearly();
+}
+
 function draw(token) {
   const person = shown;
   const day = dayNow();
@@ -281,7 +422,6 @@ function draw(token) {
   const [name, local] = splitName(person.name);
   const [countryName, countryKey, continentKey] = countryOf(countryAt(person, day));
   const competitions = competitionsBy(person, day);
-  const first = person.competitions[0];
 
   dom.title.innerHTML = `<a href="${WCA}/persons/${encodeURIComponent(person.id)}" target="_blank" rel="noopener">${esc(name)}</a>`
     + (local ? ` <span class="local-name">${esc(local)}</span>` : '');
@@ -289,12 +429,9 @@ function draw(token) {
   const fact = (label, value) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
   dom.place.hidden = false;
   dom.place.innerHTML = fact('Country', countryName) + fact('WCA ID', person.id)
-    + fact('Competitions', number(competitions)) + fact('First competition', formatMedium(first));
+    + fact('Competitions', number(competitions)) + fact('First competition', formatMedium(person.competitions[0]));
   dom.asOf.hidden = true;
-  // The ways from here to the statistics that start from one person.
-  dom.links.hidden = false;
-  dom.links.innerHTML = `<a href="versus.html?a=${encodeURIComponent(person.id)}">Compare with someone</a> · `
-    + `<a href="whatif.html?id=${encodeURIComponent(person.id)}">Current bests in past rankings</a>`;
+  drawLinks(person, day);
   dom.panelTitle.textContent = day === meta.lastDay ? 'Current Personal Records' : `Personal Records on ${formatLong(day)}`;
   document.title = `${name} on ${formatMedium(day)} – profile · Cubing Time Machine`;
   dom.date.value = dayToISO(day);
@@ -303,15 +440,25 @@ function draw(token) {
   dom.empty.hidden = rows.length > 0;
   dom.tableWrap.hidden = rows.length === 0;
   dom.key.hidden = rows.length === 0;
+  cells = new Map();
+  ranks = new Map();
   if (rows.length === 0) {
-    dom.empty.innerHTML = `<p class="empty-title">${esc(name)} had not competed yet on ${esc(formatLong(day))}</p>`
-      + `<p><button type="button" class="btn" data-day="first">Go to the first results (${esc(formatMedium(first))})</button></p>`;
-    dom.status.textContent = `${name} had not competed yet on ${formatLong(day)}.`;
+    // Nothing to show of this day: before the first competition, or between it and the first successful result.
+    const competed = competitions > 0;
+    dom.empty.innerHTML = (competed ? '<p class="empty-title">No successful result by this date.</p>'
+      : `<p class="empty-title">${esc(name)} had not competed yet on ${esc(formatLong(day))}</p>`)
+      + `<p><button type="button" class="btn" data-day="first">Go to the first results (${esc(formatMedium(firstResultDay(person) ?? person.competitions[0]))})</button></p>`;
+    dom.status.textContent = competed ? `${name} on ${formatLong(day)}: no successful result by this date.`
+      : `${name} had not competed yet on ${formatLong(day)}.`;
+    dom.rankMode.hidden = true;
     dom.career.hidden = true;
     dom.honours.hidden = true;
     dom.peaks.hidden = true;
     dom.allround.hidden = true;
-    dom.past.hidden = true;
+    for (const section of [dom.rolling, dom.latest, dom.byevent, dom.yearly]) section.hidden = true;
+    // The rounds they did have by then are listed all the same.
+    if (competed) showRounds(person, token, true);
+    else dom.past.hidden = true;
     return;
   }
 
@@ -332,25 +479,28 @@ function draw(token) {
     for (const [kind, best] of [['single', single], ['average', average]]) {
       if (best && info.everyone && Object.hasOwn(info.everyone, kind)) jobs.push({ event, kind, value: best.value });
     }
-    return `<tr data-key="${esc(event)}"><td class="col-name profile-event">${eventHtml(event)}</td>`
+    return `<tr data-key="${esc(event)}"><td class="col-name profile-event">${eventHtml(info)}</td>`
       + rankCell(event, 'single', 'nr', single) + rankCell(event, 'single', 'cr', single) + rankCell(event, 'single', 'wr', single)
       + valueCell(event, 'single', single, info.format) + valueCell(event, 'average', average, info.format)
       + rankCell(event, 'average', 'wr', average) + rankCell(event, 'average', 'cr', average) + rankCell(event, 'average', 'nr', average)
       + '</tr>';
   }).join('');
   cells = new Map(Array.from(dom.body.querySelectorAll('[data-cell]'), (cell) => [cell.dataset.cell, cell]));
-  dom.key.innerHTML = '<span class="key-item">Under a result: the last day of its competition</span>'
-    + (jobs.length ? '<span class="key-item">NR, CR, WR: rank in the country, continent and world, with links to those rankings</span>' : '')
-    + '<span class="key-item key-links">The name opens the WCA profile in a new tab</span>';
+  ranked = jobs.length > 0;
+  dom.rankMode.hidden = !ranked;
+  markRankMode();
+  drawKey();
   dom.status.textContent = `${name} on ${formatLong(day)}: personal bests in ${plural(rows.length, 'event')}.`;
 
   dom.results.setAttribute('aria-busy', String(jobs.length > 0));
   for (const job of jobs) for (const level of ['nr', 'cr', 'wr']) cells.get(`${job.event} ${job.kind} ${level}`).textContent = '…';
+  // The rounds of the career are asked for once: the best ranks, the records and the sections of showRounds read them.
+  const career = hasRounds() ? getVisits(person) : null;
   drawPeaks(jobs);
-  fillRanks(jobs, token, day, [['nr', countryKey], ['cr', continentKey], ['wr', 'world']]).then(() => fillPeaks(person, jobs, token, day));
+  fillRanks(jobs, token, day, [['nr', countryKey], ['cr', continentKey], ['wr', 'world']]).then(() => fillPeaks(person, jobs, token, day, career));
   showCareer(person);
-  showHonours(person, day, token, ['world', continentKey, countryKey]);
-  showPast(person, token);
+  showHonours(person, day, token, ['world', continentKey, countryKey], career);
+  showRounds(person, token);
 }
 
 // ───────────────────────── best ranks ─────────────────────────
@@ -361,19 +511,27 @@ let peakCells = new Map();    // "event kind level" -> the cell of that best ran
 /** The table of the best ranks, without its figures: they arrive event by event (fillPeaks). */
 function drawPeaks(jobs) {
   dom.peaks.hidden = jobs.length === 0;
+  dom.peaksKeyOpen.hidden = true;
+  dom.peaksKeyIn.hidden = true;
   const asked = new Set(jobs.map((job) => `${job.event} ${job.kind}`));
   const kinds = [['single', 'Single'], ['average', 'Average']];
   const gap = (kind, level) => (kind === 'average' && level === 'wr' ? ' col-gap' : '');
   dom.peaksHead.innerHTML = `<tr><th scope="col" class="col-name">Event</th>${kinds.map(([kind, label]) => LEVELS.map(([level, words]) => `<th scope="col" `
     + `class="col-num col-wr${gap(kind, level)}">${label} <abbr title="${label} ${words}">${level.toUpperCase()}</abbr></th>`).join('')).join('')}</tr>`;
-  dom.peaksBody.innerHTML = [...new Set(jobs.map((job) => job.event))].map((event) => `<tr><td class="col-name profile-event">${eventHtml(event)}</td>`
+  dom.peaksBody.innerHTML = [...new Set(jobs.map((job) => job.event))].map((event) => `<tr><td class="col-name profile-event">${eventHtml(eventsById.get(event))}</td>`
     + `${kinds.map(([kind]) => LEVELS.map(([level]) => `<td class="col-num col-wr${gap(kind, level)}"`
       + `${asked.has(`${event} ${kind}`) ? ` data-peak="${event} ${kind} ${level}">…` : '>'}</td>`).join('')).join('')}</tr>`).join('');
   peakCells = new Map(Array.from(dom.peaksBody.querySelectorAll('[data-peak]'), (cell) => [cell.dataset.peak, cell]));
 }
 
-/** Work out the best ranks. Each event takes a pass over everybody’s bests, so the page gets a breath before each. */
-async function fillPeaks(person, jobs, token, day) {
+/**
+ * Work out the best ranks. Each event takes a pass over everybody’s bests, so the page gets a breath before each.
+ * `career` is the career that was asked for (null for none): with its visits a result leads to its competition.
+ */
+async function fillPeaks(person, jobs, token, day, career) {
+  const visits = await visitsOf(career);
+  if (token !== renderToken) return;
+  const home = countryAt(person, day);          // the country on screen, which the ranks above are for
   for (const job of jobs) {
     let file = null;
     try {
@@ -382,21 +540,29 @@ async function fillPeaks(person, jobs, token, day) {
     await new Promise((resolve) => { setTimeout(resolve); });
     if (token !== renderToken) return;
     const points = file ? rankPoints(person, person.bests[job.event][job.kind === 'single' ? 0 : 1], day) : [];
-    const ranks = bestRanks(points, file ? placesAt(file.everyone, meta, points) : { world: [], continent: [], country: [] });
-    for (const [level, found] of [['wr', ranks.world], ['cr', ranks.continent], ['nr', ranks.country]]) {
+    const found = bestRanks(points, file ? placesAt(file.everyone, meta, points) : { world: [], continent: [], country: [] });
+    for (const [level, best] of [['wr', found.world], ['cr', found.continent], ['nr', found.country]]) {
       const cell = peakCells.get(`${job.event} ${job.kind} ${level}`);
       if (!cell) continue;
-      cell.classList.toggle('is-first', Boolean(found) && found.rank === 1);
-      if (!found) {
+      cell.classList.toggle('is-first', Boolean(best) && best.rank === 1);
+      if (!best) {
         cell.replaceChildren();
         continue;
       }
       // The place leads to the ranking it was a place in: that of the day, and of the region of that day.
-      const [countryName, countryKey, continentKey] = countryOf(found.country);
+      const [countryName, countryKey, continentKey] = countryOf(best.country);
       const region = level === 'wr' ? 'world' : level === 'cr' ? continentKey : countryKey;
-      const where = level === 'wr' ? '' : ` in ${level === 'cr' ? (meta.continents && meta.continents[continentKey]) || continentKey : countryName}`;
-      cell.title = `With ${formatResult(found.value, eventsById.get(job.event).format, job.kind)}${where}`;
-      cell.innerHTML = `${rankHtml(found.rank, job, region, found.day)}<div class="since">${esc(formatMedium(found.day))}</div>`;
+      // Under it: the result that held it and the day it was first reached, and on a line of its own the region
+      // where that is another one than today's.
+      const result = esc(formatResult(best.value, eventsById.get(job.event).format, job.kind));
+      const visit = visits ? setAt(visits, job.event, job.kind, best.value, best.day) : null;
+      const elsewhere = level === 'nr' ? best.country !== home : level === 'cr' && continentKey !== countryOf(home)[2];
+      const where = level === 'cr' ? (meta.continents && meta.continents[continentKey]) || continentKey : countryName;
+      cell.innerHTML = `${rankHtml(best.rank, job, region, best.day)}<div class="since">`
+        + `<span>${visit ? `<a href="psych.html?comp=${encodeURIComponent(visit.competition.id)}">${result}</a>` : result}</span>`
+        + `<span class="dot"> · </span><span>${esc(formatMedium(best.day))}</span>${elsewhere ? `<span class="where">in ${esc(where)}</span>` : ''}</div>`;
+      if (visit) dom.peaksKeyOpen.hidden = false;
+      if (elsewhere) dom.peaksKeyIn.hidden = false;
     }
   }
 }
@@ -404,17 +570,21 @@ async function fillPeaks(person, jobs, token, day) {
 // ───────────────────────── records and sum of ranks ─────────────────────────
 
 // What js/pages/person-extras.js needs of this page.
-const extras = () => ({ meta, version, eventsById, load, getEveryone, eventHtml });
+const extras = () => ({ meta, version, eventsById, load, getEveryone });
 let regionsShown = ['world', '', ''];     // the regions of the person on the day on screen
 
-/** The records of the person by that day (they arrive a moment later), and the offer to work out the sum of ranks. */
-function showHonours(person, day, token, regions) {
+/**
+ * The records of the person by that day (they arrive a moment later), and the offer to work out the sum of ranks.
+ * `career` is the career that was asked for (null for none): with its visits the records are counted on the rounds.
+ */
+function showHonours(person, day, token, regions, career) {
   regionsShown = regions;
   dom.honours.hidden = false;
   dom.honoursBody.innerHTML = '<p class="notice">Loading…</p>';
-  recordsHtml(extras(), person, day, regions).catch(() => '<p class="notice">Could not load the records.</p>').then((html) => {
-    if (token === renderToken) dom.honoursBody.innerHTML = html;
-  });
+  visitsOf(career).then((visits) => recordsHtml(extras(), person, day, regions, visits))
+    .catch(() => '<p class="notice">Could not load the records.</p>').then((html) => {
+      if (token === renderToken) dom.honoursBody.innerHTML = html;
+    });
   // The sum of ranks is only worked out when it is asked for: it takes the personal bests of every event.
   dom.allround.hidden = !(meta.persons && meta.persons.identities > 0);
   dom.allroundGo.hidden = false;
@@ -501,10 +671,159 @@ async function showCareer(person) {
   dom.careerBarriers.innerHTML = barriersHtml(extras(), file, person, event, kind);
 }
 
-// ───────────────────────── results by competition ─────────────────────────
+// ───────────────────────── what the rounds tell ─────────────────────────
 
-// The career on the page: whose it is, their competitions (null until they are loaded), and what of them is shown.
-const past = { id: '', visits: null, event: '', all: false };
+// The career on the page: whose it is, their competitions (null until they are loaded), whether the rounds carry
+// their solves, and what of the competitions is listed.
+const past = { id: '', visits: null, solves: false, event: '', all: false };
+// The averages of many solves: the event that was chosen, the one on screen with the sizes it has a best of, and
+// a count of the times the section was drawn, by which ranks that arrive late know that they are.
+const rolling = { event: '', shown: '', sizes: [], drawn: 0 };
+let latestDrawn = 0;          // the same count for the latest personal bests
+
+/** The averages of 12, 50 and 100 attempts in a row: a table of the events, and the chart and the ranks of one. */
+function drawRolling() {
+  rolling.drawn++;
+  if (!past.solves) {
+    // The data has no solves, or it has them and their file failed: then the section says so.
+    const failed = Boolean(meta.history.solves);
+    dom.rolling.hidden = !failed;
+    dom.rollingMain.hidden = true;
+    if (failed) dom.rollingNote.innerHTML = 'Could not load the solves. <button type="button" class="plain-button" id="rolling-retry">Try again</button>';
+    return;
+  }
+  const ranksThere = Boolean(meta.stats);
+  const parts = rollingParts(extras(), past.visits, dayNow(), rolling.event, ranksThere);
+  dom.rolling.hidden = !parts;
+  if (!parts) return;
+  const { event } = parts;
+  Object.assign(rolling, { shown: event.id, sizes: parts.sizes });
+  dom.rollingNote.textContent = '';
+  dom.rollingMain.hidden = false;
+  dom.rollingBody.innerHTML = parts.body;
+  dom.rollingEvent.innerHTML = parts.events.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
+  dom.rollingEvent.value = event.id;
+  const time = event.format === 'time';
+  drawChart(dom.rollingPlot, {
+    series: parts.series,
+    legend: 'only',
+    yPad: 0.04,
+    yFormat: time ? (seconds) => formatResult(Math.round(seconds * 100), 'time', 'average') : (amount) => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2)),
+    label: `Averages of the last 12, 50 and 100 attempts of ${splitName(shown.name)[0]} in ${event.name} over time`,
+    ...(time ? { yTicks: roundTimes } : {}),
+  });
+  dom.rollingRanks.innerHTML = parts.ranks;
+  // The ranks take the solves of everybody in the event: they are worked out when they are asked for.
+  const offered = ranksThere && parts.sizes.length > 0;
+  dom.rollingGo.hidden = !offered;
+  dom.rollingGoNote.textContent = offered ? DOWNLOAD_NOTE : '';
+}
+
+/** Where the best averages of the event on screen stand among everybody's: in the country, the continent and the world. */
+async function rankRolling() {
+  const person = shown;
+  const day = dayNow();
+  const event = rolling.shown;
+  const drawn = rolling.drawn;
+  const late = () => drawn !== rolling.drawn;         // the section was drawn again since: for another day, event or person
+  const say = (text) => {
+    dom.rollingGoNote.textContent = text;
+  };
+  dom.rollingGo.hidden = true;
+  say('Loading…');
+  try {
+    const found = await getHub();
+    if (late()) return;
+    if (!found.hasAttempts) {
+      say('The statistics of this copy of the data have no solves.');
+      return;
+    }
+    await found.need(['names', 'visits', 'person', 'best', 'attempts'], [event]);
+    if (late()) return;
+    const who = found.numberOf(person.id);
+    if (who < 0) {
+      say('This competitor is not in the statistics files.');
+      return;
+    }
+    const d = found.at(day, [event]);
+    for (const n of rolling.sizes) {
+      say(`Ranking Ao${n}…`);
+      await new Promise((resolve) => { setTimeout(resolve, 10); });       // let the page say so first
+      if (late()) return;
+      const places = ranksOf(d, d.table(event), who, n);
+      if (!places) continue;
+      for (const [level, place] of [['nr', places.country], ['cr', places.continent], ['wr', places.world]]) {
+        const cell = dom.rollingRanks.querySelector(`[data-rank="${n} ${level}"]`);
+        if (!cell || !place) continue;
+        // The place leads to the list it is a place in: that of the region, and of the day.
+        const params = new URLSearchParams({ id: 'average-of-n', event, n: String(n) });
+        if (place.key) params.set('region', place.key);
+        if (day !== meta.lastDay) params.set('date', dayToISO(day));
+        const link = `<a href="stats.html?${esc(params.toString())}">${number(place.rank)}</a>`;
+        cell.innerHTML = `${place.rank === 1 ? `<span class="is-first">${link}</span>` : link}<span class="c-mid"> of ${number(place.count)}</span>`;
+      }
+    }
+    say('Among everybody with such an average by this date. NR and CR count people by the country of their latest competition.');
+  } catch (error) {
+    if (late()) return;
+    say(statsFailure(error));
+    dom.rollingGo.hidden = false;
+  }
+}
+
+/** The newest personal bests; the world rank each had on its day arrives event by event. */
+function drawLatest() {
+  const drawn = ++latestDrawn;
+  const person = shown;
+  const parts = latestParts(extras(), past.visits, dayNow());
+  dom.latest.hidden = !parts;
+  if (!parts) return;
+  dom.latestLead.innerHTML = parts.lead;
+  dom.latestBody.innerHTML = parts.body;
+  const waiting = new Map();    // "event kind" -> the cells of its rows, each with its row
+  for (const cell of dom.latestBody.querySelectorAll('[data-latest]')) {
+    const row = parts.rows[Number(cell.dataset.latest)];
+    const key = `${row.event} ${row.kind}`;
+    if (!waiting.has(key)) waiting.set(key, []);
+    waiting.get(key).push({ cell, row });
+  }
+  const work = async () => {
+    for (const list of waiting.values()) {
+      const { event, kind } = list[0].row;
+      let file = null;
+      try {
+        file = await getEveryone(event, kind);
+      } catch { /* these rows stay without a rank */ }
+      if (drawn !== latestDrawn) return;
+      if (file && !file.members.has('world')) file.members.set('world', membersOf(file.everyone, meta, 'world'));
+      const bests = person.bests[event][kind === 'single' ? 0 : 1];
+      for (const { cell, row } of list) {
+        if (!file) {
+          cell.replaceChildren();
+          continue;
+        }
+        // A better result of their own from the same day is not ahead of it.
+        const held = bestAt(bests, row.day);
+        const rank = ownRank(placeOf(file.everyone, file.members.get('world'), row.day, row.value), row.value, held ? held.value : 0);
+        cell.textContent = number(rank);
+        cell.classList.toggle('is-first', rank === 1);
+      }
+    }
+  };
+  work();
+}
+
+function drawByEvent() {
+  const html = byEventHtml(extras(), past.visits, dayNow());
+  dom.byevent.hidden = html === '';
+  dom.byeventBody.innerHTML = html;
+}
+
+function drawYearly() {
+  const html = yearsHtml(extras(), shown, past.visits, dayNow(), state.share);
+  dom.yearly.hidden = html === '';
+  dom.yearlyBody.innerHTML = html;
+}
 
 function drawPast() {
   const parts = pastParts(extras(), past.visits, dayNow(), past);
@@ -514,41 +833,77 @@ function drawPast() {
   dom.pastEvent.value = parts.events.some(([id]) => id === past.event) ? past.event : '';
   dom.pastLead.innerHTML = parts.lead;
   dom.pastBody.innerHTML = parts.body;
+  // The boxes of the solves are as wide as the longest of them, so that they stand in columns.
+  dom.pastBody.querySelector('table')?.style.setProperty('--solve-ch', String(parts.chars));
   dom.pastMoreLine.hidden = parts.left === 0;
   dom.pastMore.textContent = `Show all ${plural(parts.total, 'competition')}`;
 }
 
-/** The competitions under the profile, round by round: loaded once for a person, drawn again for every day. */
-async function showPast(person, token) {
-  // Only where the data has these files, and the list of competitions that they name their competitions by.
-  const there = Boolean(meta.history && meta.history.files > 0 && meta.competitions);
-  dom.past.hidden = !there;
-  if (!there) return;
-  if (past.id !== person.id) Object.assign(past, { id: person.id, visits: null, event: '', all: false });
-  if (past.visits) {
-    drawPast();
-    return;
+/** Everything the rounds of the career fill, for the day on screen; `bare`: the list of the competitions alone. */
+function drawRounds(bare) {
+  if (!bare) {
+    drawRolling();
+    drawLatest();
+    drawByEvent();
+    drawYearly();
   }
-  dom.pastNote.textContent = 'Loading…';
-  dom.pastEvent.innerHTML = '<option value="">All events</option>';
-  dom.pastLead.innerHTML = '';
-  dom.pastBody.innerHTML = '';
-  dom.pastMoreLine.hidden = true;
-  let visits = null;
-  let stale = false;            // the two files are of different builds: the data was updated in between
-  try {
-    const [file, index] = await Promise.all([getRounds(bucketOf(person.id)), getCompetitions()]);
-    stale = file.competitions !== index.count;
-    if (!stale) visits = careerOf(roundsOf(file.people.get(person.id) || '', meta.history), index.competitions);
-  } catch { /* said below */ }
-  if (token !== renderToken) return;
-  if (!visits) {
-    dom.pastNote.textContent = stale ? 'The data was updated. Reload the page to see the competitions.'
-      : 'Could not load the competitions.';
-    return;
-  }
-  past.visits = visits;
   drawPast();
+}
+
+/**
+ * What the rounds of a career tell, under the profile: the averages of many solves, the latest personal bests,
+ * the numbers by event and by year, and the competitions round by round. Loaded once for a person, drawn again
+ * for every day. `bare`: only the competitions, for a day without a successful result.
+ */
+async function showRounds(person, token, bare = false) {
+  const further = [dom.rolling, dom.latest, dom.byevent, dom.yearly];
+  const there = hasRounds();
+  dom.past.hidden = !there;
+  if (!there || bare) for (const section of further) section.hidden = true;
+  if (!there) return;
+  if (past.id !== person.id) {
+    Object.assign(past, { id: person.id, visits: null, solves: false, event: '', all: false });
+    rolling.event = '';
+  }
+  if (past.visits) {
+    drawRounds(bare);
+  } else {
+    for (const section of further) section.hidden = true;
+    dom.pastNote.textContent = 'Loading…';
+    dom.pastEvent.innerHTML = '<option value="">All events</option>';
+    dom.pastLead.innerHTML = '';
+    dom.pastBody.innerHTML = '';
+    dom.pastMoreLine.hidden = true;
+  }
+  let career = null;
+  let failure = null;
+  try {
+    career = await getVisits(person);
+  } catch (error) {
+    failure = error;
+  }
+  if (token !== renderToken) return;
+  if (!career) {
+    // Two files of different builds say so themselves: the data was updated in between.
+    if (!past.visits) dom.pastNote.textContent = failure && failure.stale ? failure.message : 'Could not load the competitions.';
+    return;
+  }
+  if (career.visits === past.visits) return;        // on the page already
+  Object.assign(past, { visits: career.visits, solves: career.solves });
+  drawRounds(bare);
+}
+
+/** The file of the solves failed and is asked for again: with it everything the rounds fill is drawn anew. */
+async function retrySolves() {
+  const token = renderToken;
+  dom.rollingNote.textContent = 'Loading…';
+  let career = null;
+  try {
+    career = await getVisits(shown);
+  } catch { /* the page keeps what it has */ }
+  if (token !== renderToken) return;
+  if (career) Object.assign(past, { visits: career.visits, solves: career.solves });
+  drawRounds(false);
 }
 
 async function render() {
@@ -579,12 +934,9 @@ async function render() {
     draw(token);
     return;
   }
-  dom.panel.hidden = true;
-  dom.career.hidden = true;
-  dom.honours.hidden = true;
-  dom.peaks.hidden = true;
-  dom.allround.hidden = true;
-  dom.past.hidden = true;
+  for (const section of [dom.panel, dom.career, dom.honours, dom.peaks, dom.rolling, dom.allround, dom.latest, dom.byevent, dom.yearly, dom.past]) {
+    section.hidden = true;
+  }
   dom.links.hidden = true;
   dom.dateField.hidden = true;
   dom.place.hidden = true;
@@ -658,10 +1010,23 @@ function wire() {
     const button = event.target.closest('[data-years], [data-day]');
     if (!button || !meta || !shown) return;
     if (button.hasAttribute('data-years')) setDay(addMonths(dayNow(), 12 * Number(button.dataset.years)));
-    else setDay(button.dataset.day === 'first' ? shown.competitions[0] : meta.lastDay);
+    // The first results: the day of the first successful one, which may be later than the first competition.
+    else setDay(button.dataset.day === 'first' ? firstResultDay(shown) ?? shown.competitions[0] : meta.lastDay);
+  });
+  dom.rankMode.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-ranks]');
+    if (button && shown) setRankMode(button.dataset.ranks === 'share');
   });
 
   for (const select of [dom.careerEvent, dom.careerKind]) select.addEventListener('change', () => shown && showCareer(shown));
+  dom.rollingEvent.addEventListener('change', () => {
+    rolling.event = dom.rollingEvent.value;
+    if (shown && past.visits) drawRolling();
+  });
+  dom.rollingGo.addEventListener('click', () => shown && rankRolling());
+  dom.rollingNote.addEventListener('click', (event) => {
+    if (event.target.closest('#rolling-retry') && shown) retrySolves();
+  });
   dom.allroundGo.addEventListener('click', () => shown && workOutSumOfRanks());
   dom.pastEvent.addEventListener('change', () => {
     Object.assign(past, { event: dom.pastEvent.value, all: false });
@@ -710,6 +1075,9 @@ async function boot() {
   }
   dom.date.min = dayToISO(meta.firstDay);
   dom.date.max = dayToISO(meta.lastDay);
+  // What the small print says of sections that this copy of the data cannot fill is left out with them.
+  dom.aboutPbs.hidden = !hasRounds();
+  dom.aboutRolling.hidden = !(hasRounds() && meta.history.solves);
   const built = exportDayOf(meta);
   dom.dataNote.textContent = `${built === null ? 'From the WCA results export' : `From the WCA results export of ${formatMedium(built)}`}: `
     + `${number(meta.persons.count)} competitors.`;

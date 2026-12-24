@@ -76,6 +76,7 @@ export const PAGES = [
   { page: 'today.html', title: 'On this day', group: 'Records', about: 'Records set on this day in past years.' },
   { page: 'countries.html', title: 'Country race', group: 'Competitions and countries', about: 'Each country’s share of the world’s top 100.' },
   { page: 'map.html', title: 'World map', group: 'Competitions and countries', about: 'National records and top-ranked people on a map.' },
+  { page: 'recap.html', title: 'Yearly recap', group: 'Participation', about: 'One competitor’s year in numbers, beside the year before.' },
 ];
 
 /** Where a statistic is found elsewhere: [[name of the site, address], ...]. */

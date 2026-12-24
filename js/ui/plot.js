@@ -10,11 +10,12 @@ const MAX_SERIES = 8;
 // Round times for the axis, in seconds: 1, 2 and 5 times a power of ten would name 1:40 and 3:20.
 const ROUND_TIMES = [0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 420, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 14400];
 
+/** 1, 2 or 5 times a power of ten, and less than two of the `parts` of a span: an axis cut in four names two values or more. */
 function niceStep(span, parts) {
   const rough = span / parts;
   const power = 10 ** Math.floor(Math.log10(rough));
   const digit = rough / power;
-  return (digit > 5 ? 10 : digit > 2 ? 5 : digit > 1 ? 2 : 1) * power;
+  return (digit > 5 ? 10 : digit > 2.5 ? 5 : digit > 1 ? 2 : 1) * power;
 }
 
 function yTicks(lo, hi, log, whole) {
