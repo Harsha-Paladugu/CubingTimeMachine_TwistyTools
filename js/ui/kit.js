@@ -249,7 +249,9 @@ export function personPicker(input, list, meta, onPick) {
     onPick(row.id, row.name);
   };
   input.addEventListener('input', () => {
-    // The list on screen is of the earlier text now: the keys wait for the matches of this one. A click still picks.
+    // The list on screen is of the earlier text now: the keys wait for the matches of this one, and a search for
+    // an earlier text that is still under way is dropped. A click still picks.
+    token++;
     rows = [];
     mark = -1;
     clearTimeout(timer);

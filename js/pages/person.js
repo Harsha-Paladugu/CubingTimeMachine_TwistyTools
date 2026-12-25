@@ -28,7 +28,7 @@ import {
   countryAt, competitionsBy, firstResultDay, bestAt, profileAt,
 } from '../core/person.js';
 import {
-  WCA, esc, loadIconFont, wireThemeSwitch, startPage,
+  WCA, esc, loadIconFont, wireThemeSwitch, onLeave, startPage,
   fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert, exportDayOf, fillExportDate,
 } from '../ui/site.js';
 
@@ -390,12 +390,17 @@ function drawKey() {
     + '<span class="key-item key-links">The name opens the WCA profile in a new tab</span>';
 }
 
-/** The ways from here to the statistics that start from one person. The recap is that of their latest year by the day. */
+/**
+ * The ways from here to the statistics that start from one person. The recap is that of their latest year by the day.
+ * They are written again with every day: a link that has the focus hands it to the one that takes its place.
+ */
 function drawLinks(person, day) {
   const recap = hasRounds() ? `<a href="${esc(recapUrl(person.id, latestYear(person.competitions, day), day, meta.lastDay, state.share))}">Yearly recap</a> · ` : '';
+  const focused = Array.prototype.indexOf.call(dom.links.children, document.activeElement);
   dom.links.hidden = false;
   dom.links.innerHTML = `${recap}<a href="versus.html?a=${encodeURIComponent(person.id)}">Compare with someone</a> · `
     + `<a href="whatif.html?id=${encodeURIComponent(person.id)}">Current bests in past rankings</a>`;
+  if (focused >= 0) dom.links.children[focused]?.focus({ preventScroll: true });
 }
 
 /** Which of the two ways to read a rank is chosen: places, or shares of everybody ranked. */
@@ -436,7 +441,7 @@ function draw(token) {
   drawLinks(person, day);
   dom.panelTitle.textContent = day === meta.lastDay ? 'Current Personal Records' : `Personal Records on ${formatLong(day)}`;
   document.title = `${name} on ${formatMedium(day)} – profile · Cubing Time Machine`;
-  dom.date.value = dayToISO(day);
+  showDay();
   dom.panel.hidden = false;
 
   dom.empty.hidden = rows.length > 0;
@@ -626,7 +631,7 @@ async function showCareer(person) {
   const key = `${person.id} ${event ? event.id : ''} ${kind}`;
   if (key === careerKey) return;
   careerKey = key;
-  dom.careerPlot.innerHTML = '';
+  drawChart(dom.careerPlot, { series: [] });          // empties the box, also for a later change of its width
   dom.careerJumps.innerHTML = '';
   dom.careerBarriers.innerHTML = '';
   const list = event ? person.bests[event.id][kind === 'single' ? 0 : 1] : [];
@@ -964,9 +969,19 @@ async function render() {
   dom.status.textContent = 'Competitor not found.';
 }
 
+/**
+ * The date field names the day of the page. It does so as soon as that day is chosen, before the profile is
+ * drawn: what is read back from the field when it is left is then never the day of an earlier page.
+ */
+function showDay() {
+  const iso = dayToISO(dayNow());
+  if (dom.date.value !== iso) dom.date.value = iso;
+}
+
 function setDay(day) {
   const within = Math.min(meta.lastDay, Math.max(meta.firstDay, day));
   state.day = within >= meta.lastDay ? null : within;
+  showDay();
   writeAddress();
   render();
 }
@@ -1021,17 +1036,15 @@ function wire() {
     const typed = readTypedDate(dom.date.value, meta.firstDay, meta.lastDay);
     if (typed.day != null && typed.day !== dayNow()) setDay(typed.day);
   });
-  // Leaving the field, or Enter, settles what is still open: a date out of range becomes the nearest day that can
-  // be shown, and anything else goes back to the day on screen.
+  // Leaving the field, or Enter, settles what is still open: a real date that the page does not show yet is shown,
+  // one out of range as the nearest day that can be shown, and anything else goes back to the day on screen.
   const settleDate = () => {
     if (!meta) return;
     const typed = readTypedDate(dom.date.value, meta.firstDay, meta.lastDay);
     const day = typed.day ?? typed.settle;
     if (day != null && day !== dayNow()) setDay(day);
-    const iso = dayToISO(dayNow());
-    if (dom.date.value !== iso) dom.date.value = iso;
+    else showDay();
   };
-  dom.date.addEventListener('blur', settleDate);
   dom.date.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') settleDate();
   });
@@ -1042,6 +1055,9 @@ function wire() {
     // The first results: the day of the first successful one, which may be later than the first competition.
     else setDay(button.dataset.day === 'first' ? firstResultDay(shown) ?? shown.competitions[0] : meta.lastDay);
   });
+  // Wired after the click above: a press that leaves the field for one of those links has chosen its day by
+  // then, the field names it, and nothing typed is left to settle.
+  onLeave(dom.date, settleDate);
   dom.rankMode.addEventListener('click', (event) => {
     const button = event.target.closest('[data-ranks]');
     if (button && shown) setRankMode(button.dataset.ranks === 'share');
@@ -1068,6 +1084,7 @@ function wire() {
 
   window.addEventListener('popstate', () => {
     readAddress();
+    if (meta) showDay();
     render();
   });
   wireThemeSwitch(dom.theme);

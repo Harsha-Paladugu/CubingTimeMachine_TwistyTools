@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import * as site from '../js/ui/site.js';
 import {
   WCA, esc, personHtml, compLinkHtml, SHORT_NAMES, ICON_EVENTS, ICON_CLASS, eventCellHtml, loadIconFont,
-  wireThemeSwitch, startPage, fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert,
+  wireThemeSwitch, onLeave, startPage, fetchJson, checkMeta, dataVersion, loadErrorMessage, showAlert,
   exportDayOf, fillExportDate, pendingCompetitions,
 } from '../js/ui/site.js';
 import { SUPPORTED_SCHEMA } from '../js/core/engine.js';
@@ -730,6 +730,134 @@ test('the theme switch: the other theme by hand, back to what the system uses, a
     assert.deepEqual(old.now(), ['Dark mode', 'light', 'light', '#ffffff #ffffff']);
   });
   assert.deepEqual(nodeHas('document', 'window', 'localStorage'), untouched);
+});
+
+test('leaving a field: it is settled after the press that left it, and without a press once the focus has moved', async () => {
+  const untouched = nodeHas('document', 'setTimeout');
+  // As much of a browser as onLeave asks for: a document and a field that keep their listeners, and timers that
+  // wait until the test says that the browser has come to them.
+  const page = () => {
+    const listeners = [];         // [type, listener, in the capture phase] of the document
+    const timers = [];
+    const field = { listeners: {}, addEventListener(type, listener) { this.listeners[type] = listener; } };
+    const it = {
+      field,
+      other: {},                  // a button or a link of the page
+      settled: 0,
+      listeners,
+      globals: {
+        document: { addEventListener: (type, listener, capture = false) => listeners.push([type, listener, capture]) },
+        setTimeout: (callback, ms) => { assert.equal(ms, 0); timers.push(callback); },
+      },
+      // What the browser reports to the document, in this order, each about `target`.
+      report(target, ...types) {
+        for (const type of types) for (const [, listener] of listeners.filter((entry) => entry[0] === type)) listener({ type, target });
+      },
+      // The field loses the focus.
+      blur: () => field.listeners.blur(),
+      // The browser is done with what it was doing: the timers that were set have their turn.
+      later() {
+        for (const callback of timers.splice(0)) callback();
+      },
+    };
+    return it;
+  };
+  // Wire the field of such a page, and let `body` say what happens to it.
+  const leave = async (body) => {
+    const it = page();
+    await withGlobals(it.globals, () => {
+      onLeave(it.field, () => { it.settled++; });
+      body(it);
+    });
+    return it;
+  };
+
+  // A press of the mouse on a button: the focus leaves the field when the press begins, and the field is settled
+  // with the click, not before it. What is drawn anew by then cannot take the click away from the button.
+  const mouse = await leave((it) => {
+    it.report(it.other, 'pointerdown', 'mousedown');
+    it.blur();
+    assert.equal(it.settled, 0);
+    it.report(it.other, 'pointerup', 'mouseup');
+    assert.equal(it.settled, 0);
+    it.report(it.other, 'click');
+    assert.equal(it.settled, 1);
+    it.later();
+    assert.equal(it.settled, 1);                       // once, however many ends the press had
+  });
+  // The click is heard on its way up, after the listeners of the page below the document and before a link is
+  // followed. Where a press begins is heard on its way down: nothing can keep it from the document.
+  const phases = new Map(mouse.listeners.map(([type, , capture]) => [type, capture]));
+  assert.equal(phases.get('click'), false);
+  assert.equal(phases.get('pointerdown'), true);
+  assert.equal(phases.get('mousedown'), true);
+
+  // A press that gives no click: let go elsewhere, cancelled, dragged, or one that opens the menu of the browser.
+  for (const ends of [['pointerup', 'mouseup'], ['pointercancel'], ['pointercancel', 'dragend'], ['contextmenu']]) {
+    await leave((it) => {
+      it.report(it.other, 'pointerdown', 'mousedown');
+      it.blur();
+      it.report(it.other, ...ends);
+      assert.equal(it.settled, 0, ends.join(' '));
+      it.later();
+      assert.equal(it.settled, 1, ends.join(' '));
+    });
+  }
+
+  // A touch: its pointer events are over before its mouse events come, and the focus moves with those.
+  await leave((it) => {
+    it.report(it.other, 'pointerdown', 'pointerup');
+    it.later();
+    assert.equal(it.settled, 0);
+    it.report(it.other, 'mousedown');
+    it.blur();
+    it.report(it.other, 'mouseup');
+    assert.equal(it.settled, 0);
+    it.report(it.other, 'click');
+    assert.equal(it.settled, 1);
+    it.later();
+    assert.equal(it.settled, 1);
+  });
+
+  // Left with the keyboard, or for another window: settled once the focus has moved on, not while it moves.
+  await leave((it) => {
+    it.blur();
+    assert.equal(it.settled, 0);
+    it.later();
+    assert.equal(it.settled, 1);
+  });
+
+  // A press on the field itself, and a press on something that leaves the focus where it is: nothing to settle.
+  // Neither of them is taken for a press that is still under way when the keyboard leaves the field afterwards.
+  for (const target of ['field', 'other']) {
+    await leave((it) => {
+      it.report(it[target], 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click');
+      it.later();
+      assert.equal(it.settled, 0, target);
+      it.blur();
+      assert.equal(it.settled, 0, target);
+      it.later();
+      assert.equal(it.settled, 1, target);
+    });
+  }
+
+  // A press on the field that opens its calendar, which may keep the end of the press to itself. It is no press
+  // on something else: when the keyboard leaves the field afterwards, the field is settled.
+  await leave((it) => {
+    it.report(it.field, 'pointerdown', 'mousedown');
+    it.blur();
+    assert.equal(it.settled, 0);
+    it.later();
+    assert.equal(it.settled, 1);
+  });
+
+  // A click that the keyboard gives to a button, with no press before it, settles nothing.
+  await leave((it) => {
+    it.report(it.other, 'click');
+    it.later();
+    assert.equal(it.settled, 0);
+  });
+  assert.deepEqual(nodeHas('document', 'setTimeout'), untouched);
 });
 
 test('starting a page: it is marked as started, and a start that fails is said on the page', async () => {

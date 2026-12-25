@@ -347,8 +347,8 @@ function resultCell(value, format, kind, best, first, record) {
  * The solves of a round, one box each so that they line up as columns, as the rankings have them. The best and
  * the worst of five are bracketed where the round has an average, which is what leaves them out.
  * `measure` collects what the table needs to know: the longest text, of Multi-Blind (multi) and of every other
- * event (chars), and whether a solve is bracketed. A head-to-head final has more solves than the five the data
- * keeps of it: a line under them says how many more, so that the column stays as wide as five solves.
+ * event (chars), and whether a solve is bracketed. A head-to-head final can have more solves than the five the
+ * data keeps of it: a line under them says how many more, so that the column stays as wide as five solves.
  */
 function solvesCell(round, format, measure) {
   const length = format === 'multi' ? 'multi' : 'chars';

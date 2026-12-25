@@ -663,10 +663,10 @@ them as it reads a career from its first round on.
 The solves of those rounds are in a second file for the same people
 (`data/persons/2009ZE.solves.bin`). It has one row per round, in the order
 of the round list, with the first five attempts. It is written like the
-statistics files. A head-to-head final has more than five attempts. Its row
-is marked, and the file says how many of its attempts were solved and how
-many were DNFs. `meta.json` says under `history.solves` that these files are
-there.
+statistics files. A head-to-head final can have more than five attempts. Its
+row is marked, and for one with more than five the file says how many of its
+attempts were solved and how many were DNFs. `meta.json` says under
+`history.solves` that these files are there.
 
 ### The statistics files
 

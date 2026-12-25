@@ -30,7 +30,7 @@ import { lineOf, bestIn, scaleOf, ROLLING_SIZES } from '../core/rolling.js';
 import { Hub } from '../stats/data.js';
 import { metBy, standingIn } from '../stats/participation.js';
 import { drawChart, roundTimes } from '../ui/plot.js';
-import { pendingCompetitions } from '../ui/site.js';
+import { pendingCompetitions, onLeave } from '../ui/site.js';
 import { eventHtml, recordTag, visitsParts, roundsKey } from './person-extras.js';
 
 const WORKERS = 4;            // the files of everybody's bests that are on their way at a time
@@ -175,8 +175,8 @@ start(async (meta) => {
     };
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') settle();
-      else if (event.key === ' ' || event.altKey) typing = false;         // these open the calendar
-      else if (/^\d$/.test(event.key) || ['Backspace', 'Delete', 'ArrowUp', 'ArrowDown'].includes(event.key)) typing = true;
+      // Every key is typing, but for the three that open the calendar.
+      else typing = !(event.key === ' ' || event.key === 'F4' || (event.altKey && event.key === 'ArrowDown'));
     });
     input.addEventListener('pointerdown', () => {
       typing = false;
@@ -184,7 +184,9 @@ start(async (meta) => {
     input.addEventListener('change', () => {
       if (!typing) settle();
     });
-    input.addEventListener('blur', settle);
+    // Left by a press on a button or a link of the page: that press acts first. Places or shares are then
+    // chosen before the address is put together, and a link that was pressed is the page that opens.
+    onLeave(input, settle);
     // A page that Back takes out of the browser's cache has the field as it was left: it names the day of the page again.
     window.addEventListener('pageshow', (event) => {
       if (!event.persisted) return;
@@ -366,7 +368,7 @@ start(async (meta) => {
         + sizes.map((n) => td(line ? esc(formatResult(bestIn(line, n, span.from, span.to, scaleOf(event.format)).value, event.format, 'average')) : '', 'col-num c-mid')).join('')
         + '</tr>';
     }).join('');
-    // "Competitions" in two lengths: with the short one the columns that a phone keeps fit it.
+    // "Competitions" in two lengths: with the short one the columns that a phone keeps fit it from 375 px on.
     section('events', tableHtml(th('Event', 'col-name') + th('<span class="h-wide">Competitions</span><span class="h-narrow">Comps</span>', 'col-num')
       + th('Rounds', 'col-num') + th('Finals', 'col-num c-mid')
       + th('Podiums', 'col-num') + th('Best place', 'col-num c-mid')
@@ -407,7 +409,8 @@ start(async (meta) => {
 
   /**
    * One event through the year: the best average and the best single of each competition. Only for an event with
-   * a result at three competitions or more: fewer make no line.
+   * a successful result at three competitions or more: fewer make no line. Not for Multi-Blind: a result there
+   * is cubes and a time, not one value on an axis.
    */
   function drawChartOf(visits, tally) {
     const lines = meta.events.filter((event) => event.format !== 'multi' && tally.byEvent.has(event.id))
@@ -415,7 +418,8 @@ start(async (meta) => {
     if (lines.length === 0) return;
     section('chart', '<div class="stat-controls"><div class="field"><label class="field-label" for="year-chart-event">Event</label>'
       + '<select id="year-chart-event"></select></div></div><div id="year-plot" class="plot"></div>'
-      + '<p class="notice">Each competition’s best average and best single, for events with a result at three or more competitions.</p>');
+      + '<p class="notice">Each competition’s best average and best single. Only events with a successful result at three or more competitions are listed. '
+      + 'Multi-Blind is not listed.</p>');
     const select = $('year-chart-event');
     const most = lines.reduce((best, item) => (tally.byEvent.get(item.event.id).rounds > tally.byEvent.get(best.event.id).rounds ? item : best));
     fillSelect(select, lines.map((item) => [item.event.id, item.event.name]), most.event.id);

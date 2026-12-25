@@ -6333,10 +6333,10 @@ class DualRounds(BuildCase):
         self.assertIn("all reproduced", done.stdout)
 
     def test_the_self_test_is_told_which_rows_have_more_attempts(self) -> None:
-        # Up to two of the people whose rounds the self-test works out a second time have a row of more attempts
-        # than five (History.samples). The build says which rows those are: here Ann's final alone, with a solve
-        # and a DNF after its fifth attempt. Counted from 0 it is row 28 of the results table, after the 21 rows
-        # of the standard story and seven of this one.
+        # Up to two of the people whose rounds the self-test works out a second time are drawn from those with a
+        # row of more attempts than five (History.samples). The build says which rows those are: here Ann's final
+        # alone, with a solve and a DNF after its fifth attempt. Counted from 0 it is row 28 of the results table,
+        # after the 21 rows of the standard story and seven of this one.
         with mock.patch.object(person_history.History, "samples", autospec=True,
                                side_effect=person_history.History.samples) as draw:
             self.build_story(WITH_PERSONS, "--selftest", 60, "--seed", 1)

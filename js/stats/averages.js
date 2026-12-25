@@ -92,7 +92,7 @@ export default [
       { key: 'times', label: 'Attempts', type: 'list' },
     ],
     notes: [ATTEMPT_ORDER,
-      'The best and worst attempts are dropped: 1 each of 5 or 12, 2 of 25, 3 of 50, 5 of 100.',
+      'The best and worst attempts are dropped: 1 each of 5 or 12, 2 each of 25, 3 each of 50, 5 each of 100.',
       'A DNF is the worst attempt, and a run with more DNFs than are dropped has no average.',
       'Jonatan Kłosko’s lists order competitions by first day and check only the top 500 people by single, so a few entries differ.'],
     run(d, o) {

@@ -17,6 +17,7 @@
 //   eventCellHtml(id, name, retired)      one cell of the event strip: a radio button with icon and short name
 //   loadIconFont()                        fetch the icon font once the page is drawn, and say on <html> how that went
 //   wireThemeSwitch(button)               make the "Dark mode" button of the masthead work
+//   onLeave(field, settle)                call `settle` when a field is left, after the press that left it
 //   startPage(boot, fail)                 the last line of a page script: mark the page as started and run `boot`
 //   fetchJson(url, fresh)                 fetch a JSON file; the error of a refused request carries the HTTP status
 //   checkMeta(data, more)                 refuse a meta.json that does not look right
@@ -154,6 +155,40 @@ export function wireThemeSwitch(button) {
   });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => syncThemeButton(button));
   syncThemeButton(button);
+}
+
+// ───────────────────────── leaving a field ─────────────────────────
+
+/**
+ * Call `settle` once `field` has been left. A press on something else takes the focus at its start, and what
+ * `settle` then draws or opens would take the click away from what was pressed. So the call waits for that
+ * click, after the listeners below the document have had it and before a link is followed, or for the end of a
+ * press that gives no click. A field left with the keyboard is settled once the focus has moved on.
+ */
+export function onLeave(field, settle) {
+  let pressed = false;        // a press on something else is under way
+  let left = false;           // ... and it took the focus out of the field
+  const done = () => {
+    pressed = false;
+    if (!left) return;
+    left = false;
+    settle();
+  };
+  // A touch gives its mouse events after its pointer events, and the focus moves with the mouse ones.
+  for (const type of ['pointerdown', 'mousedown']) {
+    document.addEventListener(type, (event) => {
+      pressed = event.target !== field;
+    }, true);
+  }
+  document.addEventListener('click', done);
+  // A press without a click: let go elsewhere, dragged, cancelled, or one that opens the menu of the browser.
+  for (const type of ['pointerup', 'pointercancel', 'mouseup', 'dragend', 'contextmenu']) {
+    document.addEventListener(type, () => setTimeout(done, 0), true);
+  }
+  field.addEventListener('blur', () => {
+    if (pressed) left = true;
+    else setTimeout(settle, 0);
+  });
 }
 
 // ───────────────────────── start-up and data loading ─────────────────────────
