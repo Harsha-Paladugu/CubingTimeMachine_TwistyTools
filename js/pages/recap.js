@@ -122,8 +122,10 @@ start(async (meta) => {
   const yearEnd = Math.min(startOfYear(year + 1) - 1, meta.lastDay);      // the last day the year can have
   const cut = span !== null && !span.whole;
   const upTo = cut ? ` up to ${formatMedium(span.to)}` : '';
-  const profile = `person.html?id=${encodeURIComponent(person.id)}${span !== null && span.to < meta.lastDay ? `&date=${dayToISO(span.to)}` : ''}`;
   let share = query.share;
+  // The profile on the last day of the span, with the ranks as they are shown here.
+  const profileUrl = () => `person.html?id=${encodeURIComponent(person.id)}${span !== null && span.to < meta.lastDay ? `&date=${dayToISO(span.to)}` : ''}`
+    + (share ? '&ranks=share' : '');
   let summary = '';             // what "Copy summary" copies, once the career is there
   let run = 0;                  // every drawing of the year has a number: what arrives for an earlier one is dropped
   const ranks = new Map();      // "event kind column" -> { rank, total }, for the cells of the personal bests
@@ -139,7 +141,7 @@ start(async (meta) => {
     }).join('');
   };
   const drawLinks = (rest = '') => {
-    $('year-links').innerHTML = `<a href="${esc(profile)}">Profile</a>${rest}`;
+    $('year-links').innerHTML = `<a id="year-profile" href="${esc(profileUrl())}">Profile</a>${rest}`;
     $('year-links').hidden = false;
   };
   const writeRanks = () => {
@@ -160,11 +162,34 @@ start(async (meta) => {
     input.max = dayToISO(yearEnd);
     input.value = dayToISO(span.to);
     $('year-date-field').hidden = false;
-    input.addEventListener('change', () => {
+    // Another day opens the year again, cut at that day. A browser reports every key press in a date field, and
+    // a value written back into it throws away the digits typed so far: so while keys are pressed the field is
+    // left alone, and leaving it or Enter settles it. A day picked in the calendar goes at once.
+    let typing = false;
+    const settle = () => {
+      typing = false;
       const typed = isoToDay(input.value);
       const day = typed === null ? span.to : Math.min(yearEnd, Math.max(span.from, typed));
-      if (day === span.to) input.value = dayToISO(span.to);
-      else location.assign(recapUrl(person.id, year, day, meta.lastDay, share));
+      if (day !== span.to) location.assign(recapUrl(person.id, year, day, meta.lastDay, share));
+      else if (input.value !== dayToISO(span.to)) input.value = dayToISO(span.to);
+    };
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') settle();
+      else if (event.key === ' ' || event.altKey) typing = false;         // these open the calendar
+      else if (/^\d$/.test(event.key) || ['Backspace', 'Delete', 'ArrowUp', 'ArrowDown'].includes(event.key)) typing = true;
+    });
+    input.addEventListener('pointerdown', () => {
+      typing = false;
+    });
+    input.addEventListener('change', () => {
+      if (!typing) settle();
+    });
+    input.addEventListener('blur', settle);
+    // A page that Back takes out of the browser's cache has the field as it was left: it names the day of the page again.
+    window.addEventListener('pageshow', (event) => {
+      if (!event.persisted) return;
+      typing = false;
+      input.value = dayToISO(span.to);
     });
     const pending = pendingCompetitions(meta.pending, span.to, '. This recap can still change');
     $('year-pending').textContent = pending || '';
@@ -195,7 +220,7 @@ start(async (meta) => {
       cut ? `Up to ${formatMedium(span.to)}.` : '',
       `${plural(tally.competitions, 'competition')}${tally.countries > 0 ? ` in ${plural(tally.countries, 'country', 'countries')}` : ''}.`,
       `${plural(tally.rounds, 'round')} in ${plural(tally.events, 'event')}.`,
-      tally.competitions === 1 ? `On ${formatMonthDay(tally.firstDay)}.` : `From ${formatMonthDay(tally.firstDay)} to ${formatMonthDay(tally.lastDay)}.`,
+      tally.firstDay === tally.lastDay ? `On ${formatMonthDay(tally.firstDay)}.` : `From ${formatMonthDay(tally.firstDay)} to ${formatMonthDay(tally.lastDay)}.`,
     ].filter(Boolean).join(' '));
 
     // The links under the name: cubing.com puts a competition in the year of its first day, and has a page only
@@ -203,7 +228,7 @@ start(async (meta) => {
     const cubing = visits.some((visit) => yearOf(visit.competition.start) === year);
     drawLinks((cubing ? ` · <a href="https://cubing.com/summary/${year}/${encodeURIComponent(person.id)}?lang=en" target="_blank" rel="noopener">The same year on cubing.com</a>` : '')
       + ' · <button type="button" id="year-copy" class="plain-button">Copy summary</button> <span id="year-copy-note" aria-live="polite"></span>');
-    summary = `${name} in ${year}: ${[[tally.competitions, 'competition'], [tally.rounds, 'round'], [sum(tally.podiums), 'podium'],
+    summary = `${name} in ${yearWords}: ${[[tally.competitions, 'competition'], [tally.rounds, 'round'], [sum(tally.podiums), 'podium'],
       [tally.pbs, 'personal best'], [recordsOf(tally), 'record']].filter(([count]) => count > 0).map(([count, word]) => plural(count, word)).join(', ')}.`;
 
     if (meta.history.solves && !solves) showFailure($('year-solves'), 'Could not load the solves.', show);
@@ -341,7 +366,9 @@ start(async (meta) => {
         + sizes.map((n) => td(line ? esc(formatResult(bestIn(line, n, span.from, span.to, scaleOf(event.format)).value, event.format, 'average')) : '', 'col-num c-mid')).join('')
         + '</tr>';
     }).join('');
-    section('events', tableHtml(th('Event', 'col-name') + th('Competitions', 'col-num') + th('Rounds', 'col-num') + th('Finals', 'col-num c-mid')
+    // "Competitions" in two lengths: with the short one the columns that a phone keeps fit it.
+    section('events', tableHtml(th('Event', 'col-name') + th('<span class="h-wide">Competitions</span><span class="h-narrow">Comps</span>', 'col-num')
+      + th('Rounds', 'col-num') + th('Finals', 'col-num c-mid')
       + th('Podiums', 'col-num') + th('Best place', 'col-num c-mid')
       + (solves ? th('Solves', 'col-num') + th('DNF', 'col-num c-mid') + th('Time', 'col-num') : '')
       + sizes.map((n) => th(`Ao${n}`, 'col-num c-mid')).join(''), rows)
@@ -378,14 +405,17 @@ start(async (meta) => {
       + (held.some((visit) => !real(visit.competition.country)) ? '<p class="notice year-under">Competitions held in several countries at once are not counted here.</p>' : ''));
   }
 
-  /** One event through the year: the best average and the best single of each competition. */
+  /**
+   * One event through the year: the best average and the best single of each competition. Only for an event with
+   * a result at three competitions or more: fewer make no line.
+   */
   function drawChartOf(visits, tally) {
     const lines = meta.events.filter((event) => event.format !== 'multi' && tally.byEvent.has(event.id))
-      .map((event) => ({ event, line: eventLine(visits, span.from, span.to, event.id) })).filter((item) => item.line.length > 0);
+      .map((event) => ({ event, line: eventLine(visits, span.from, span.to, event.id) })).filter((item) => item.line.length >= 3);
     if (lines.length === 0) return;
     section('chart', '<div class="stat-controls"><div class="field"><label class="field-label" for="year-chart-event">Event</label>'
       + '<select id="year-chart-event"></select></div></div><div id="year-plot" class="plot"></div>'
-      + '<p class="notice">Each competition’s best average and best single.</p>');
+      + '<p class="notice">Each competition’s best average and best single, for events with a result at three or more competitions.</p>');
     const select = $('year-chart-event');
     const most = lines.reduce((best, item) => (tally.byEvent.get(item.event.id).rounds > tally.byEvent.get(best.event.id).rounds ? item : best));
     fillSelect(select, lines.map((item) => [item.event.id, item.event.name]), most.event.id);
@@ -570,6 +600,7 @@ start(async (meta) => {
     share = !share;
     writeAddress();
     drawNav();
+    $('year-profile').href = profileUrl();
     for (const one of $('year-bests').querySelectorAll('[data-ranks]')) one.setAttribute('aria-pressed', String((one.dataset.ranks === 'share') === share));
     writeRanks();
     for (const link of $('year-people-body').querySelectorAll('a[data-id]')) link.href = recapUrl(link.dataset.id, year, span.to, meta.lastDay, share);

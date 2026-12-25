@@ -114,6 +114,9 @@ test('average of n: the best run of consecutive attempts, across rounds, a DNF t
   const d = twelve.d;
   const one = statistic.run(d, { ...twelve.o, n: 5, limit: 1 });
   assert.deepEqual(one.map((row) => [row.rank, d.personName(row.person), row.value]), [[1, 'Ann Alpha', 900]]);
+  // A list of two is cut during the search, at the 10.00 in its second place. A list of three is cut when the search is over.
+  const names = (limit) => statistic.run(d, { ...twelve.o, n: 5, limit }).map((row) => d.personName(row.person));
+  assert.deepEqual([names(2), names(3)], [['Ann Alpha', 'Bob Beta'], ['Ann Alpha', 'Bob Beta', 'Cy Cyan']]);
 });
 
 // One competition whose final of 2x2x2 was held head to head: Ann's matches took seven attempts, Bob's three.
@@ -248,15 +251,18 @@ const T = '2012TTTT01';
 const U = '2012UUUU01';
 
 test('equal averages share a place, whatever they add up to, and who has no average is not counted', async () => {
-  // P: 10.00 10.00 10.00 make 10.00. Q: 10.00 10.00 10.01 make 10.00 as well. R: 10.02. S has two DNFs, T two attempts.
+  // Q: 10.00 10.00 10.00 make 10.00. P: 10.00 10.00 10.01 make 10.00 as well. R: 10.02. S has two DNFs, T two attempts.
   const hub = fixture({
     competitions: [['Tie2012', 'USA', '2012-01-07', '2012-01-07']],
     results: [
-      ['Tie2012', '333', 'f', 'a', 1, P, 'USA', 1000, 1000, [1000, 1000, 1000, 1001, 1000]],
-      ['Tie2012', '333', 'f', 'a', 2, Q, 'USA', 999, 1000, [1000, 1000, 1001, 1001, 999]],
+      ['Tie2012', '333', 'f', 'a', 1, Q, 'USA', 1000, 1000, [1000, 1000, 1000, 1001, 1000]],
+      ['Tie2012', '333', 'f', 'a', 2, P, 'USA', 999, 1000, [1000, 1000, 1001, 1001, 999]],
       ['Tie2012', '333', 'f', 'a', 3, R, 'Canada', 1002, 1002, [1002, 1002, 1002, 1002, 1002]],
       ['Tie2012', '333', 'f', 'a', 4, S, 'USA', 900, -1, [900, -1, -1, 1000, 1000]],
       ['Tie2012', '333', 'f', 'a', 5, T, 'Canada', 800, -1, [800, 900, -2, -2, -2]],
+      // 2x2x2: 10.00 10.00 10.00 make 10.00 for both, and Q has the better single
+      ['Tie2012', '222', 'f', 'a', 1, Q, 'USA', 999, 1000, [999, 1000, 1000, 1000, 1002]],
+      ['Tie2012', '222', 'f', 'a', 2, P, 'USA', 1000, 1000, [1000, 1000, 1000, 1000, 1001]],
     ],
   });
   const { d, t } = await viewOf(hub, '333');
@@ -265,8 +271,31 @@ test('equal averages share a place, whatever they add up to, and who has no aver
   assert.deepEqual(of(Q), [1000, [1, 3], ['north-america', 1, 3], ['US', 1, 2]]);
   assert.deepEqual(of(R), [1002, [3, 3], ['north-america', 3, 3], ['CA', 1, 1]]);
   assert.deepEqual([of(S), of(T)], [null, null]);
-  assert.deepEqual((await run(hub, find('average-of-n'))).table.map((row) => row.slice(0, 3)),
-    [[1, P, '10.00'], [1, Q, '10.00'], [3, R, '10.02']]);
+  // In the list those who share a place come by what their attempts add up to: Q with 30.00, then P with 30.01.
+  const statistic = find('average-of-n');
+  assert.deepEqual((await run(hub, statistic)).table.map((row) => row.slice(0, 3)),
+    [[1, Q, '10.00'], [1, P, '10.00'], [3, R, '10.02']]);
+  // With the same sum they come by their numbers: in 2x2x2 P comes before Q, though the search finds Q first.
+  assert.deepEqual((await run(hub, statistic, { event: '222' })).table.map((row) => row.slice(0, 3)),
+    [[1, P, '10.00'], [1, Q, '10.00']]);
+});
+
+test('a list at its limit has everybody who shares its last place, also somebody whose best single equals that average', async () => {
+  // P: 9.00 10.00 10.00 10.00 11.00 make 10.00. R: 9.50 11.00 11.00 11.00 12.00 make 11.00. Q: five times 10.00.
+  const hub = fixture({
+    competitions: [['Cut2012', 'USA', '2012-01-07', '2012-01-07']],
+    results: [
+      ['Cut2012', '333', 'f', 'a', 1, P, 'USA', 900, 1000, [900, 1000, 1000, 1000, 1100]],
+      ['Cut2012', '333', 'f', 'a', 2, Q, 'USA', 1000, 1000, [1000, 1000, 1000, 1000, 1000]],
+      ['Cut2012', '333', 'f', 'a', 3, R, 'USA', 950, 1100, [950, 1100, 1100, 1100, 1200]],
+    ],
+  });
+  const statistic = find('average-of-n');
+  const { d, o } = await run(hub, statistic);
+  // A list of one. The search goes by the best single: P, R, then Q. After P and R the list ends at P's 10.00.
+  // Q's best single is 10.00 as well: that does not end the search, and Q's average of 10.00 shares the place.
+  const one = statistic.run(d, { ...o, limit: 1 });
+  assert.deepEqual(one.map((row) => [row.rank, d.personName(row.person), row.value]), [[1, P, 1000], [1, Q, 1000]]);
 });
 
 test('somebody whose country belongs to no region has a place in the world alone', async () => {

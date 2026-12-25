@@ -10,7 +10,7 @@
 
 import { number, plural, splitName } from '../core/text.js';
 import { formatResult } from '../core/format.js';
-import { isoToDay, dayToISO, addMonths, formatLong, formatMedium } from '../core/dates.js';
+import { isoToDay, dayToISO, readTypedDate, addMonths, formatLong, formatMedium } from '../core/dates.js';
 import { prepareEveryone, membersOf, placeOf, placesAt, crossingDays } from '../core/lookup.js';
 import { rankPoints, bestRanks } from '../core/statlib.js';
 import { countThrough } from '../core/engine.js';
@@ -84,6 +84,7 @@ const dom = {
   rollingNote: $('rolling-note'),
   rollingMain: $('rolling-main'),
   rollingBody: $('rolling-body'),
+  rollingPick: $('rolling-pick'),
   rollingEvent: $('rolling-event'),
   rollingPlot: $('rolling-plot'),
   rollingRanks: $('rolling-ranks'),
@@ -238,7 +239,8 @@ function writeAddress(push = false) {
 
 // ───────────────────────── looking somebody up ─────────────────────────
 
-const finder = { rows: [], shown: MATCHES, mark: 0, note: '', token: 0, timer: 0 };
+// `stale`: the text in the field is newer than the matches listed, and the search for it has not begun.
+const finder = { rows: [], shown: MATCHES, mark: 0, note: '', token: 0, timer: 0, stale: false };
 
 function drawFinder() {
   dom.finderNote.textContent = finder.note;
@@ -259,7 +261,7 @@ function drawFinder() {
 function clearFinder() {
   finder.token++;
   clearTimeout(finder.timer);
-  Object.assign(finder, { rows: [], shown: MATCHES, mark: 0, note: '' });
+  Object.assign(finder, { rows: [], shown: MATCHES, mark: 0, note: '', stale: false });
   drawFinder();
 }
 
@@ -269,7 +271,7 @@ async function search() {
   const prefix = idPrefix(text);
   const words = wordsOf(text);
   const lead = words.find((word) => word.length >= 2);
-  Object.assign(finder, { rows: [], shown: MATCHES, mark: 0 });
+  Object.assign(finder, { rows: [], shown: MATCHES, mark: 0, stale: false });
   if (!meta || (!prefix && !lead)) {
     finder.note = text === '' ? '' : 'Type at least 2 Latin letters of a name, or the start of a WCA ID.';
     drawFinder();
@@ -697,10 +699,19 @@ function drawRolling() {
   dom.rolling.hidden = !parts;
   if (!parts) return;
   const { event } = parts;
-  Object.assign(rolling, { shown: event.id, sizes: parts.sizes });
+  Object.assign(rolling, { shown: event ? event.id : '', sizes: parts.sizes });
   dom.rollingNote.textContent = '';
   dom.rollingMain.hidden = false;
   dom.rollingBody.innerHTML = parts.body;
+  // Under the table: the chart and the ranks of one event, where an event has an average at all.
+  dom.rollingPick.hidden = !event;
+  if (!event) {
+    drawChart(dom.rollingPlot, { series: [] });         // empties the box, also for a later change of its width
+    dom.rollingRanks.innerHTML = '';
+    dom.rollingGo.hidden = true;
+    dom.rollingGoNote.textContent = '';
+    return;
+  }
   dom.rollingEvent.innerHTML = parts.events.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
   dom.rollingEvent.value = event.id;
   const time = event.format === 'time';
@@ -969,12 +980,14 @@ function wire() {
   });
 
   dom.finderInput.addEventListener('input', () => {
+    finder.stale = true;
     clearTimeout(finder.timer);
     finder.timer = setTimeout(search, TYPING_MS);
   });
   dom.finderInput.addEventListener('keydown', (event) => {
     if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const rows = Math.min(finder.rows.length, finder.shown);
+    // The arrows and Enter act on the matches of the text in the field: while it is newer than the list, they wait.
+    const rows = finder.stale ? 0 : Math.min(finder.rows.length, finder.shown);
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && rows > 0) {
       event.preventDefault();
       finder.mark = (finder.mark + (event.key === 'ArrowDown' ? 1 : rows - 1)) % rows;
@@ -1000,11 +1013,27 @@ function wire() {
     drawFinder();
   });
 
+  // Typing in the date field: the page follows as soon as the field holds a real date that can be shown. Until
+  // then the field is left alone: a browser reports every key press, and a value written back into a date field
+  // throws away the digits typed so far (a year could never be typed).
   dom.date.addEventListener('change', () => {
-    const day = isoToDay(dom.date.value);
     if (!meta) return;
-    if (day === null) dom.date.value = dayToISO(dayNow());
-    else setDay(day);
+    const typed = readTypedDate(dom.date.value, meta.firstDay, meta.lastDay);
+    if (typed.day != null && typed.day !== dayNow()) setDay(typed.day);
+  });
+  // Leaving the field, or Enter, settles what is still open: a date out of range becomes the nearest day that can
+  // be shown, and anything else goes back to the day on screen.
+  const settleDate = () => {
+    if (!meta) return;
+    const typed = readTypedDate(dom.date.value, meta.firstDay, meta.lastDay);
+    const day = typed.day ?? typed.settle;
+    if (day != null && day !== dayNow()) setDay(day);
+    const iso = dayToISO(dayNow());
+    if (dom.date.value !== iso) dom.date.value = iso;
+  };
+  dom.date.addEventListener('blur', settleDate);
+  dom.date.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') settleDate();
   });
   document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-years], [data-day]');

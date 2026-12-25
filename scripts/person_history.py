@@ -402,21 +402,32 @@ class History:
         return {"events": self.events, "rounds": self.rounds, "markers": self.markers,
                 "files": len(self.buckets), "people": len(self.texts), "results": self.results}
 
-    def samples(self, seed: int, count: int = 16, result_ids=None) -> list:
+    def samples(self, seed: int, count: int = 16, result_ids=None, more=()) -> list:
         """The rounds of some people, worked out a second time straight from the rows: for tests/check_engine.mjs.
 
-        `count` people picked at random; an entry is {"id": WCA id, "rounds": [...]} with every round as
+        `count` people picked at random (two of them with a listed round of more attempts than five, where
+        there are such); an entry is {"id": WCA id, "rounds": [...]} with every round as
           [competition id, event id, round type id, place, best single, average, marker of the single, of the average]
         and the rounds in ascending order of these lists. With `result_ids`, results.id of every row, a round
         has two more entries: 1 for a head-to-head final (0 for any other round), and results.id of its row,
-        by which build_data.py finds its attempts.
+        by which build_data.py finds its attempts. `more` has the rows with more attempts than five (`more` of
+        stat_columns.Attempts), and nothing where the attempts were not read.
         """
         rounds = self.source
         if rounds is None or not self.texts:
             return []
         rng = random.Random(seed)
         pool = [person for person, wca_id in enumerate(rounds.person_ids) if wca_id in self.texts]
-        chosen = set(rng.sample(pool, min(count, len(pool))))
+        # A row with more attempts than five is rare: among people drawn from everybody there would hardly ever
+        # be one, and what the files count for such a row would be checked against nothing.
+        owners = set()          # the people whose text lists such a row
+        for row in more:
+            person = rounds.person[row]
+            if row in self.order[self.first[person]:self.first[person + 1]]:
+                owners.add(person)
+        chosen = set(rng.sample(sorted(owners), min(2, count, len(owners))))
+        while len(chosen) < min(count, len(pool)):
+            chosen.add(rng.choice(pool))
         mine = {person: [] for person in chosen}
         for row, person in enumerate(rounds.person):
             if person in mine:

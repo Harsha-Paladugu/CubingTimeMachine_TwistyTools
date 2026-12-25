@@ -226,7 +226,7 @@ python scripts/build_data.py
 ```
 
 This downloads the newest export (about 400 MB, kept in `.cache/`), reads all
-of it and rewrites `data/`. It takes about twelve minutes and 3.5 GB of
+of it and rewrites `data/`. It takes about ten minutes and 4.5 GB of
 memory; the competition files account for one to two minutes and 0.5 GB of
 that. `data/` and `.cache/` are managed by the script: use folders that are
 reserved for it.
@@ -238,7 +238,7 @@ reserved for it.
 | `--deep M` | The longest list the data supports (default 1000): every region whose top M has results that its top N does not have gets a second, deeper file. `--deep 0` builds without these files; any other number has to be larger than `--top`. |
 | `--no-everyone` | Build without the everyone files, which hold everybody's personal bests through time and are what the place of any result is worked out from. |
 | `--no-persons` | Build without the files of the competitor profiles: everybody's personal bests through time, the lists a name is looked up in and what everybody did at their competitions round by round with every solve. The page `person.html` then says that this copy of the data has none. |
-| `--no-competitions` | Build without the competition files, which hold the psych sheets of every competition: who took part, with the bests and world ranks they had before it began. A profile then has no list of competitions either, which names them by their place in the list of competitions. Everything else comes out exactly as it does with them. |
+| `--no-competitions` | Build without the competition files, which hold the psych sheets of every competition: who took part, with the bests and world ranks they had before it began. A profile then has no list of competitions either, which names them by their place in the list of competitions, and the files of `stats.html` are left out too. Everything else comes out exactly as it does with them. |
 | `--regions all\|continents\|world` | Which rankings to build: world, continents and countries (default), without the countries, or the world only. |
 | `--selftest N` | Also compare N random event / region / date combinations with a slow brute-force calculation. With the deeper files that adds N/5 rankings of a larger size; with the everyone files the places of 7 results on each of N/2 days and the days on which 6 results were beaten in each of N/6 regions; with the competition files N/3 psych sheets. |
 | `--seed NUMBER` | Which random combinations `--selftest` picks. By default the seed is today's date, so a daily build tests other days every time; it is printed, so a failure can be repeated. |
@@ -296,8 +296,8 @@ build with these files after one that had none.
 The log ends with how much each kind of file takes: about 880 MB in all. A
 GitHub Pages site may be 1 GB at most; from 900 MB on the build warns that the
 data is getting close. `--no-stats` leaves out the files of `stats.html`
-(74 MB), and `--deep 0 --no-everyone --no-competitions` builds the standard
-files alone, a sixth of the size.
+(74 MB), and `--deep 0 --no-everyone --no-competitions --no-persons` builds the
+standard files and the records alone, a tenth of the size.
 
 ## How it works
 

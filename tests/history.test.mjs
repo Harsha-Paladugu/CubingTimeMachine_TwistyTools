@@ -207,6 +207,8 @@ const SOLVED = {
 // The file of their solves has a row per round, in the order of those texts: its first five attempts, here with
 // the best single they are written from. Ann's final of 2x2x2 was held head to head and took seven attempts,
 // 5.00 and a DNF after these five; Cal's took three.
+// The last row is Cal's other round, which was no such final. The file counts two more DNFs for it than these
+// five show: the totals go by the row of the file, and that is another number than the round has among Cal's.
 const ROWS = [
   [[1000, 1300, 1150, 1250, 1200], 1000],
   [[900, -1, -1, 1100, -2], 900],
@@ -218,7 +220,7 @@ const solvesColumns = () => [
   ['from', 'i32', 'delta', [0, 3, 3, 5]],
   ['attempts', 'i32', 'planes', ROWS.flatMap(([attempts, best]) => written(attempts, best))],
   ['apart', 'u8', 'plain', [0, 0, 1, 1, 0]],
-  ['more', 'json', 'plain', [[2, 5, 2]]],
+  ['more', 'json', 'plain', [[2, 5, 2], [4, 0, 4]]],
 ];
 /** That file. `changed` gives other columns for some of its own, { name: [type, code, values] }, or null to leave one out. */
 const solvesFile = (changed = {}) => container('2009ZE.solves', solvesColumns()
@@ -236,7 +238,7 @@ test('the solves of a file are set on the rounds of its people', async () => {
   assert.ok(solves.attempts instanceof Int32Array && solves.attempts.length === 25);
   assert.deepEqual([...solves.attempts.subarray(10, 15)], [203, 1, 403, 303, 243]);        // as the file writes them
   assert.deepEqual([...solves.apart], [0, 0, 1, 1, 0]);
-  assert.deepEqual(Array.from(solves.more), [[2, [5, 2]]]);
+  assert.deepEqual(Array.from(solves.more), [[2, [5, 2]], [4, [0, 4]]]);
   const rounds = roundsOf(file.people.get(ANN), TABLES);
   assert.equal(withSolves(rounds, solves, ANN), rounds);
   assert.deepEqual(rounds.map((item) => [item.attempts, item.solved, item.dnf, item.apart]), [
@@ -253,7 +255,7 @@ test('the solves of a file are set on the rounds of its people', async () => {
   const visits = careerOf(later, COMPETITIONS);
   withSolves(later, solves, CAL);
   assert.deepEqual(visits.map((visit) => [visit.competition.id, ...visit.rounds.map((item) => [item.attempts, item.solved, item.dnf, item.apart])]), [
-    ['Short2011', [[-1, -1, -2, -2, -2], 0, 2, false]],
+    ['Short2011', [[-1, -1, -2, -2, -2], 0, 4, false]],           // row 4 of the file and Cal's second round: four DNFs
     ['Long2011', [[610, 620, 630, 0, 0], 3, 0, true]],            // head to head in three attempts: nothing beyond the fifth
   ]);
   // A file of people who all have no rounds still has its four columns.

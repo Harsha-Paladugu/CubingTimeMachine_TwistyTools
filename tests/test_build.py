@@ -2721,13 +2721,14 @@ class Attempts(BuildCase):
                 with zipfile.ZipFile(self.export(name="variant.zip", raw={"result_attempts": text})) as zf:
                     found = log_of(build_data.load_attempts, zf, KEPT_AVERAGES | {4, 410, 999})
                 self.assertEqual(found, ((expected, 0), ""))
-        # And whole builds: the data files come out the same, byte for byte.
-        reference = self.data_files(self.export())
+        # And whole builds: the data files come out the same, byte for byte. Those of the competitors and of the
+        # statistics are among them, for which the table is read a second time, every line of it.
+        reference = self.data_files(self.export(), WITH_PERSONS, WITH_STATS)
         self.assertEqual(json.loads(reference["333/PL.json"]), FILE_333_PL)
         for name in ("CRLF, no final newline", "a fourth column, CRLF, no final newline", "columns reversed"):
             with self.subTest(build_with=name):
                 export = self.export(name="variant.zip", raw={"result_attempts": variants[name]})
-                self.assertEqual(self.data_files(export), reference)
+                self.assertEqual(self.data_files(export, WITH_PERSONS, WITH_STATS), reference)
 
     def test_line_ends_of_every_table(self) -> None:
         reference = self.data_files(self.export())
@@ -5686,7 +5687,7 @@ class Pieces(BuildCase):
             ("Two2020", "333", abe, "1", "a", 1200, -1, [1200, -1, -1, -2]),
             ("One2020", "444", abe, "f", "1", 5000, 0, [5000]),
             ("One2020", "333", zed, "f", "a", 1300, 1400, [1300, 1400, 1500, 1600, 1700]),
-            ("One2020", "222", cal, "f", "h", 400, 0, [500, -1, 450, 600, -2, 400, -1]),
+            ("One2020", "222", cal, "f", "h", 400, 0, [500, -1, 450, 600, -2, 400, 420, -1, -2]),
             ("One2020", "222", abe, "1", "a", -5, 0, [700]),
         ]
         rounds = person_history.Rounds({"One2020": 0, "Two2020": 1, "Gone2020": 2})
@@ -5697,7 +5698,20 @@ class Pieces(BuildCase):
             ["One2020", "Two2020", "Gone2020"], {row[0]: (row[3], row[2], row[1]) for row in ROUND_TYPES[1:]}, 2)
         ids = list(range(10, 10 + len(table)))          # results.id of the rows
         lines = [f"{value}\t{number}\t{result}\n" for result, row in zip(ids, table) for number, value in enumerate(row[-1], 1)]
+        # Two lines that are no attempt of a row: one of a result that the table does not have, one without a number.
+        lines += ["999\t1\t5\n", "888\t0\t10\n"]
         attempts = stat_columns.Attempts(lines, {"value": 0, "attempt_number": 1, "result_id": 2}, ids)
+        # The same lines in another layout, which is read cell by cell: a column in front, the three in reverse
+        # order, and CRLF.
+        turned = ["x\t" + "\t".join(reversed(line.split())) + "\r\n" for line in lines]
+        other = stat_columns.Attempts(turned, {"id": 0, "result_id": 1, "attempt_number": 2, "value": 3}, ids)
+        # Read either way, a row has its first five attempts, with 0 where there is none. Cal's final has four
+        # more, which are not kept: two solves and a DNF are counted, a DNS is not. The two lines of no row are
+        # passed over.
+        kept = [value for row in table for value in (row[-1] + [0] * 5)[:5]]
+        for layout, read in (("the three columns of the export", attempts), ("another layout", other)):
+            with self.subTest(layout=layout):
+                self.assertEqual((list(read.values), read.more, read.skipped), (kept, {6: [2, 1]}, 2))
         # A best single of -5 stands for nothing: a failed check of the build, and "no result" in the text and here.
         self.assertEqual(len(history.problems), 1)
         self.assertIn("1 result(s) below -2 (DNS), which stands for nothing", history.problems[0])
@@ -5718,7 +5732,9 @@ class Pieces(BuildCase):
             [1, 1, 0, 0, 0],                # Cal's two DNFs
             [203, 1, 103, 403, 2]])         # his head-to-head final, beside the 4.00 of its sixth attempt
         self.assertEqual(list(found["apart"]), [0, 0, 0, 0, 1])
-        self.assertEqual(found["more"], [[4, 4, 2]])        # the row of the file, with all seven attempts: 4 solved, 2 DNFs
+        self.assertEqual(found["more"], [[4, 5, 2]])        # the row of the file, with all nine attempts: 5 solved, 2 DNFs
+        # The statistics take the same two counts for every row of the table. Cal's final is row 6 there.
+        self.assertEqual([list(column) for column in attempts.counts()], [[5, 5, 0, 1, 1, 5, 5, 1], [0, 0, 2, 2, 0, 0, 2, 0]])
         # A file whose people all have no round has the same four columns, and nothing in three of them.
         head = json.loads(files["2020AB.solves"].partition(b"\n")[0])
         self.assertEqual((head["schema"], head["stats"]), (2, "2020AB.solves"))
@@ -5740,10 +5756,37 @@ class Pieces(BuildCase):
         self.assertEqual(build_data.reference_rounds({"histories": history.samples(1, result_ids=ids)}), {10, 12, 13, 16, 17})
         self.assertEqual(build_data.reference_rounds({"histories": history.samples(1)}), set())
         self.assertEqual(build_data.reference_rounds({}), set())
+        # A row with more attempts than five is rare, so up to two of the people are drawn from those whose text
+        # lists such a row. Here that is Cal alone: one person drawn is Cal, whatever the seed.
+        drawn = [[sample["id"] for sample in history.samples(seed, 1, more=attempts.more)] for seed in range(8)]
+        self.assertEqual(drawn, [[cal]] * 8)
+        # A row that no text lists draws nobody. Were Bea's row, Abe's of 4x4x4 and Zed's the ones with more
+        # attempts, the draw would be the one without any.
+        unlisted = {1: [1, 0], 4: [1, 0], 5: [1, 0]}
+        self.assertEqual([history.samples(seed, 1, more=unlisted) for seed in range(8)],
+                         [history.samples(seed, 1) for seed in range(8)])
         # Once the rows are let go of, the texts are all that is left: the files of the rounds are written from them.
         history.release()
         self.assertEqual((history.source, history.order, history.first), (None, None, None))
         self.assertEqual([name for name, _text in history.files()], ["2020AA.history", "2020AB.history"])
+
+    def test_two_people_of_the_self_test_have_a_row_of_more_attempts(self) -> None:
+        # Six people with one round each. The rounds of the third and of the fifth took more attempts than five.
+        people = [f"2020AAA{letter}01" for letter in "ABCDEF"]
+        rounds = person_history.Rounds({"One2020": 0})
+        for person in people:
+            rounds.add("One2020", "222", person, "f", "1", 400, 0, "", "", "h")
+        history = person_history.History(rounds, {"2020AA": people}, ["222"], [0], ["One2020"],
+                                         {row[0]: (row[3], row[2], row[1]) for row in ROUND_TYPES[1:]}, 2)
+        more, owners = {2: [1, 0], 4: [0, 2]}, {people[2], people[4]}
+        for seed in range(8):
+            with self.subTest(seed=seed):
+                # Of three people drawn two are these, and three it stays. One person drawn is one of the two.
+                three = [sample["id"] for sample in history.samples(seed, 3, more=more)]
+                self.assertEqual((len(three), owners & set(three)), (3, owners))
+                one = [sample["id"] for sample in history.samples(seed, 1, more=more)]
+                self.assertEqual(len(one), 1)
+                self.assertIn(one[0], owners)
 
     def test_megabytes(self) -> None:
         show = build_data.megabytes
@@ -6288,6 +6331,17 @@ class DualRounds(BuildCase):
         self.assertIn("12 lines of attempts of 7 competitors are the same in the files of the statistics and in the files of "
                       "their rounds\n", done.stdout)
         self.assertIn("all reproduced", done.stdout)
+
+    def test_the_self_test_is_told_which_rows_have_more_attempts(self) -> None:
+        # Up to two of the people whose rounds the self-test works out a second time have a row of more attempts
+        # than five (History.samples). The build says which rows those are: here Ann's final alone, with a solve
+        # and a DNF after its fifth attempt. Counted from 0 it is row 28 of the results table, after the 21 rows
+        # of the standard story and seven of this one.
+        with mock.patch.object(person_history.History, "samples", autospec=True,
+                               side_effect=person_history.History.samples) as draw:
+            self.build_story(WITH_PERSONS, "--selftest", 60, "--seed", 1)
+        self.assertEqual(draw.call_count, 1)
+        self.assertEqual(draw.call_args.kwargs.get("more"), {28: [1, 1]})
 
     def test_the_rows_of_the_statistics(self) -> None:
         output = self.build_story(WITH_STATS)

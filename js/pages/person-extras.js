@@ -182,13 +182,15 @@ const runHtml = (run) => (run.from === run.to ? compHtml(run.from.competition) :
  * ranks are wanted, and `ranked` says whether the ranks can be had: without, their columns are left out.
  * Returns null when no event has that many attempts, else the parts for person.js to put in place:
  *   { events, event, body, series, ranks, sizes }
- *     events   what there is to choose from: [event id, name] of those events, in the order of the site
- *     event    the chosen one as meta.json has it - the first of them where `chosen` is none of them
- *     body     the table of all of them, with its key
+ *     events   what there is to choose from: [event id, name] of the events with an average, in the order of the
+ *              site. An event whose runs all have too many DNFs has its row in the table and nothing more to show
+ *     event    the chosen one as meta.json has it - the first of them where `chosen` is none of them, and null
+ *              where there is none to choose from: then series and sizes are empty and ranks is ''
+ *     body     the table of all the events, with its key
  *     series   the chart of the chosen event: [{ name, points }] with the average of the latest attempts after
  *              every competition, in seconds or in moves; null where those attempts have none
  *     ranks    the table of the best averages of the chosen event, with an empty cell for every rank:
- *              data-rank="12 nr", "12 cr", "12 wr", ...; '' where the event has no average
+ *              data-rank="12 nr", "12 cr", "12 wr", ...
  *     sizes    the sizes that table has a row for
  */
 export function rollingParts(ctx, visits, day, chosen, ranked) {
@@ -214,17 +216,20 @@ export function rollingParts(ctx, visits, day, chosen, ranked) {
     + (bests.includes(-1) ? '<span class="key-item">DNF: every run has too many DNFs</span>' : '')
     + '<span class="key-item">Last: the latest attempts by this date</span></p>';
 
-  const { event, runs } = rows.find((row) => row.event.id === chosen) || rows[0];
+  // Under the table stands one event: only an event with an average has something to show there.
+  const offered = rows.filter((row) => row.runs.some((run) => run.best.value > 0));
+  if (offered.length === 0) return { events: [], event: null, body, series: [], ranks: '', sizes: [] };
+  const { event, runs } = offered.find((row) => row.event.id === chosen) || offered[0];
   const series = runs.map((run) => ({ name: `Ao${run.n}`, points: run.series.map(([when, value]) => [when, value === null ? null : value / 100]) }));
   const made = runs.filter((run) => run.best.value > 0);
-  const ranks = made.length === 0 ? '' : `${TABLE}<thead><tr><th scope="col">Best</th><th scope="col" class="col-num">Result</th>`
+  const ranks = `${TABLE}<thead><tr><th scope="col">Best</th><th scope="col" class="col-num">Result</th>`
     + '<th scope="col" class="wrap-cell">Run</th>'
     + `${ranked ? rankHead('NR', 'National rank') + rankHead('CR', 'Continental rank') + rankHead('WR', 'World rank') : ''}</tr></thead><tbody>`
     + made.map(({ n, best }) => `<tr><td>Ao${n}</td><td class="col-num"><strong>${text(best.value, event)}</strong></td>`
       + `<td class="wrap-cell">${runHtml(best)}</td>`
       + `${ranked ? ['nr', 'cr', 'wr'].map((level) => `<td class="col-num col-wr" data-rank="${n} ${level}"></td>`).join('') : ''}</tr>`).join('')
     + '</tbody></table></div>';
-  return { events: rows.map((row) => [row.event.id, row.event.name]), event, body, series, ranks, sizes: made.map((run) => run.n) };
+  return { events: offered.map((row) => [row.event.id, row.event.name]), event, body, series, ranks, sizes: made.map((run) => run.n) };
 }
 
 // ───────────────────────── latest personal bests ─────────────────────────
@@ -342,7 +347,8 @@ function resultCell(value, format, kind, best, first, record) {
  * The solves of a round, one box each so that they line up as columns, as the rankings have them. The best and
  * the worst of five are bracketed where the round has an average, which is what leaves them out.
  * `measure` collects what the table needs to know: the longest text, of Multi-Blind (multi) and of every other
- * event (chars), and whether a solve is bracketed.
+ * event (chars), and whether a solve is bracketed. A head-to-head final has more solves than the five the data
+ * keeps of it: a line under them says how many more, so that the column stays as wide as five solves.
  */
 function solvesCell(round, format, measure) {
   const length = format === 'multi' ? 'multi' : 'chars';
@@ -352,7 +358,8 @@ function solvesCell(round, format, measure) {
     measure.dropped = true;
     return `<span class="solve dropped">(${esc(attempt.text)}<span class="paren">)</span></span>`;
   });
-  return `<td class="col-solves c-wide solves">${boxes.join(' ')}</td>`;
+  const more = round.solved + round.dnf - round.attempts.filter((value) => value > 0 || value === -1).length;
+  return `<td class="col-solves c-wide solves">${boxes.join(' ')}${more > 0 ? `<div class="quiet">and ${number(more)} more</div>` : ''}</td>`;
 }
 
 /** One competition: a line that names it, then its rounds - of one event, or of all of them. */

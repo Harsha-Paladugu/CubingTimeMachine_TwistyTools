@@ -17,8 +17,8 @@ Usage
 -----
     python scripts/build_data.py                  # download the latest export, build ./data
     python scripts/build_data.py --zip FILE.zip   # use an export zip you already have
-    python scripts/build_data.py --deep 0 --no-everyone --no-competitions
-                                                  # the standard files only: a sixth of the size
+    python scripts/build_data.py --deep 0 --no-everyone --no-competitions --no-persons
+                                                  # the standard files and the records only: a tenth of the size
     python scripts/build_data.py --selftest 120   # additionally brute-force check 120 random samples
     python scripts/build_data.py --fixtures F.json --selftest 120
                                                   # ...and save those checks for tests/check_engine.mjs
@@ -3326,7 +3326,8 @@ def main(argv: list[str] | None = None) -> int:
         solves = []         # (name, bytes) of the files of the solves of everybody's rounds
         if history is not None:
             if reference is not None:
-                reference["histories"] = history.samples(seed, result_ids=export.result_ids if tried is not None else None)
+                reference["histories"] = history.samples(seed, result_ids=export.result_ids if tried is not None else None,
+                                                         more=tried.more if tried is not None else ())
             if tried is not None:
                 log("Putting together the solves of everybody's rounds")
                 solves = list(history.solves(tried))

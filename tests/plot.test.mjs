@@ -294,4 +294,12 @@ test('a chart names the days its axis has room for', () => {
   const long = [{ name: 'A', points: [[isoToDay('2003-01-01'), 10], [isoToDay('2026-12-16'), 20]] }];
   assert.deepEqual(texts(draw(700, { series: long })), ['2004', '2006', '2008', '2010', '2012', '2014', '2016', '2018', '2020', '2022', '2024', '2026']);
   assert.deepEqual(texts(draw(375, { series: long })), ['2005', '2010', '2015', '2020', '2025']);
+  // Less than a month, with no first day of a month in it: the day the chart begins with is named in full,
+  // under the left end of the axis. One value alone is such a chart too.
+  const weeks = [{ name: 'A', points: [[isoToDay('2025-03-10'), 10], [isoToDay('2025-03-25'), 20]] }];
+  assert.deepEqual(texts(draw(375, { series: weeks })), ['Mar 10, 2025']);
+  assert.match(draw(375, { series: weeks }), /<text class="plot-tick" x="54\.0" y="222" text-anchor="middle">Mar 10, 2025</);
+  assert.deepEqual(texts(draw(700, { series: [{ name: 'A', points: [[isoToDay('2019-12-14'), 25.27]] }] })), ['Dec 14, 2019']);
+  // A month that begins within the chart is still named alone.
+  assert.match(texts(draw(375, { series: [{ name: 'A', points: [[isoToDay('2025-03-01'), 10], [isoToDay('2025-03-25'), 20]] }] })).join(' '), /^Mar$/);
 });

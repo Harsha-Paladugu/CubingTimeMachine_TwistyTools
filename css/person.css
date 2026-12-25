@@ -83,6 +83,11 @@
   margin-bottom: 12px;
 }
 
+/* The sentence about the chart goes with it where the event has nothing to draw. */
+#rolling-plot:empty + .notice {
+  display: none;
+}
+
 /* Results by competition: one block per competition - a line that names it, then its rounds. */
 .past-table .past-comp th {
   padding-top: 16px;
@@ -252,11 +257,15 @@
   text-decoration: none;
 }
 
-/* What can only be pressed is left off the paper: css/styles.css takes the buttons out, and the line around
-   them goes with them. */
+/* What can only be pressed is left off the paper: css/styles.css takes the plain buttons out, and the line around
+   them goes with them. The buttons that work something out go here, the first with the note on what it downloads:
+   once the ranks are there, the note says of whom they are, and stays. */
 @media print {
   .person-date,
-  .rank-mode {
+  .rank-mode,
+  #rolling-go,
+  #rolling-go:not([hidden]) + #rolling-go-note,
+  #allround-go {
     display: none;
   }
 }

@@ -149,7 +149,10 @@ function addRound(part, round) {
  *     byEvent                     Map(event id -> { competitions, rounds, finals, podiums, bestPlace, pbs, firsts,
  *                                 records, solved, dnf }), the same for each event, where `bestPlace` is the best
  *                                 of the places in the last round reached at each competition, among those with
- *                                 a result (0 for none)
+ *                                 a result (0 for none). Of two dual rounds that end with the final, the round
+ *                                 the medal is won in counts as the last. Two dual rounds before a final cannot
+ *                                 be told from other rounds here: their place is left out where the second of
+ *                                 them has no result
  */
 export function tallyOf(visits, from, to, real) {
   const tally = { competitions: 0, ...counts(), events: 0, countries: 0, cities: 0, firstDay: null, lastDay: null, byEvent: new Map() };
@@ -166,12 +169,12 @@ export function tallyOf(visits, from, to, real) {
       const city = cityOf(competition);
       if (city) cities.add(`${competition.country}\n${city}`);
     }
-    const last = new Map();     // event -> the last round of it here
+    const last = new Map();     // event -> the last round of it here; a round that medals are won in stays the last
     for (const round of visit.rounds) {
       if (!tally.byEvent.has(round.event)) tally.byEvent.set(round.event, { competitions: 0, ...counts(), bestPlace: 0 });
       const event = tally.byEvent.get(round.event);
       if (!last.has(round.event)) event.competitions++;
-      last.set(round.event, round);
+      if (round.final || !last.has(round.event) || !last.get(round.event).final) last.set(round.event, round);
       addRound(tally, round);
       addRound(event, round);
       if (!round.attempts) solves = false;

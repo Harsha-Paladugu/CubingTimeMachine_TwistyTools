@@ -148,7 +148,10 @@ export function drawChart(box, options) {
         + `<text class="plot-tick" x="${frame.left - 8}" y="${(y(tick) + 4).toFixed(1)}" text-anchor="end">${esc(yFormat(tick))}</text>`;
     }
     const room = Math.max(2, Math.floor((width - frame.left - frame.right) / 36));
-    for (const tick of dayTicks(firstDay, lastDay, room)) {
+    const named = dayTicks(firstDay, lastDay, room);
+    // A chart of less than a month may have no first day of a month to name: it names the day it begins with.
+    if (named.length === 0) named.push({ day: firstDay, text: formatMedium(firstDay) });
+    for (const tick of named) {
       const at = x(tick.day);
       svg += `<line class="plot-axis" x1="${at.toFixed(1)}" x2="${at.toFixed(1)}" y1="${height - frame.bottom}" y2="${height - frame.bottom + 4}"/>`
         + `<text class="plot-tick" x="${at.toFixed(1)}" y="${height - 8}" text-anchor="middle">${esc(tick.text)}</text>`;

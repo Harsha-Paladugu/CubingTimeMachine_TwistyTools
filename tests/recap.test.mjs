@@ -28,7 +28,7 @@ function pack(number) {
 
 const TABLES = {
   events: ['333', '222', '333fm', '333bf'],
-  rounds: [['1', 'First round', 0], ['f', 'Final', 1]],
+  rounds: [['1', 'First round', 0], ['f', 'Final', 1], ['1', 'First round', 1], ['f', 'Final', 0], ['2', 'Second round', 0]],
   markers: ['', 'NR', 'ER', 'WR'],
 };
 const EVENTS = [
@@ -49,6 +49,13 @@ const round = (event, type, place, best, average, marks) => [
   TABLES.events.indexOf(event) * 32 + TABLES.rounds.findIndex((entry) => entry[0] === type) * 2 + (marks ? 1 : 0),
   place, best + 2, average + 2, ...(marks || []).map((marker) => TABLES.markers.indexOf(marker)),
 ];
+
+/**
+ * One of two dual rounds: the round type is named by its position in TABLES.rounds, as round() finds only the first
+ * type with an id. Where the two end with the final and the better result is from the first round, the first round is
+ * type 2, a round that medals are won in, and the final is type 3, one that they are not (scripts/person_history.py).
+ */
+const dual = (event, type, place, best, average) => [TABLES.events.indexOf(event) * 32 + type * 2, place, best + 2, average + 2];
 
 /** A competition as prepareIndex (js/core/psych.js) lists it; "XE" stands for several countries of Europe at once. */
 const held = (id, start, end, city, country) => ({
@@ -222,6 +229,8 @@ test('the years somebody competed in, and the latest of them', () => {
   // Before the first competition, and without any: the year of the day itself.
   assert.equal(latestYear(days, day('2022-06-01')), 2022);
   assert.equal(latestYear([], day('2019-06-01')), 2019);
+  // One competition is the latest one.
+  assert.equal(latestYear(days.slice(0, 1), day('2024-06-01')), 2023);
 });
 
 test('the numbers of a span', () => {
@@ -266,6 +275,24 @@ test('the numbers of a span', () => {
   assert.equal(tallyOf(visits, ...year(2022), real).byEvent.size, 0);
   // Where no country is real, there are none to count.
   assert.deepEqual([tallyOf(visits, ...EVER, () => false).countries, tallyOf(visits, ...EVER, () => false).cities], [0, 0]);
+});
+
+test('of two dual rounds that end with the final, the one the medal is won in gives the best place', () => {
+  const solves = [0, 0, 0, 0, 0];
+  // Blindfolded was held as two dual rounds: both have the place of the two together, and the better result is from
+  // the first. The two rounds of 3x3x3 are usual ones, and no final was reached.
+  const visits = career([[held('PortoOpen2026', '2026-03-07', '2026-03-08', 'Porto', 'Portugal'), [
+    [round('333', '1', 9, 1500, 1700), solves], [round('333', '2', 4, 1400, 1600), solves],
+    [dual('333bf', 2, 1, 34714, -1), solves], [dual('333bf', 3, 1, -1, -1), solves],
+  ]], [held('PortoOpen2027', '2027-03-06', '2027-03-06', 'Porto', 'Portugal'), [
+    [round('333', '1', 0, 1300, 1500), solves],           // a result that the export gives no place for
+  ]]]);
+  assert.deepEqual(visits[0].rounds.map((item) => [item.event, item.name, item.final]),
+    [['333', 'First round', false], ['333', 'Second round', false], ['333bf', 'First round', true], ['333bf', 'Final', false]]);
+  // The win counts as one final, one podium and the best place, although the round after it has no result. Where no
+  // round is one that medals are won in, the later round is the last. A round without a place leaves the best place.
+  assert.deepEqual(Array.from(tallyOf(visits, ...EVER, real).byEvent, ([event, part]) => [event, part.finals, part.podiums, part.bestPlace]),
+    [['333', 0, [0, 0, 0], 4], ['333bf', 1, [1, 0, 0], 1]]);
 });
 
 test('a first result is no personal best, and neither is a tie', () => {
@@ -329,12 +356,20 @@ test('where the bests stood before a span and at its end', () => {
     ['333', 'single', ['2024-09-15', 990], ['2025-07-06', 980], true, true],
     ['333', 'average', ['2024-09-15', 1100], ['2025-01-01', 1090], true, true],
   ]);
-  // A year cut short: the best by its last day.
-  assert.deepEqual(dates(progressOf(visits, day('2024-01-01'), day('2024-02-10'), ['333', '222'])), [
+  // A year cut short: the best by its last day. That day counts, and the results of Fewest Moves are from it.
+  assert.deepEqual(dates(progressOf(visits, day('2024-01-01'), day('2024-02-10'), ['333', '222', '333fm'])), [
     ['333', 'single', ['2023-03-05', 1400], ['2024-01-21', 1250], true, true],
     ['333', 'average', ['2023-06-11', 1600], ['2024-01-21', 1450], true, true],
     ['222', 'single', null, ['2024-01-21', 400], false, true],
     ['222', 'average', null, ['2024-01-21', 500], false, true],
+    ['333fm', 'single', null, ['2024-02-10', 30], false, true],
+    ['333fm', 'average', null, ['2024-02-10', 3233], false, true],
+  ]);
+  // The first day of a span counts as well: the round of the competition that ended on 1 January 2025 is one of the
+  // span, with a better average and no better single.
+  assert.deepEqual(dates(progressOf(visits, day('2025-01-01'), day('2025-06-30'), ['333'])), [
+    ['333', 'single', ['2024-09-15', 990], ['2024-09-15', 990], false, true],
+    ['333', 'average', ['2024-09-15', 1100], ['2025-01-01', 1090], true, true],
   ]);
   assert.deepEqual(progressOf(visits, ...year(2022), ['333', '222']), []);
 });
@@ -413,6 +448,14 @@ test('the highlights of a year come in one order', () => {
     { what: 'barrier', event: '333', kind: 'single', barrier: 1300, day: '2024-01-21' },
     { what: 'barrier', event: '333', kind: 'average', barrier: 1500, day: '2024-01-21' },
   ]);
+  // The last day of a span counts: a year cut on the day the competition in Madrid ended has the barriers of that day.
+  assert.deepEqual(of(day('2024-01-01'), day('2024-01-21')), [
+    { what: 'win', visit: 'MadridOpen2024', round: '333 Final' },
+    { what: 'events', events: ['222'] },
+    { what: 'countries', countries: [{ id: 'Spain', name: 'Spain' }] },
+    { what: 'barrier', event: '333', kind: 'single', barrier: 1300, day: '2024-01-21' },
+    { what: 'barrier', event: '333', kind: 'average', barrier: 1500, day: '2024-01-21' },
+  ]);
   // The whole career is nobody's year: nothing is an event or a country to have come to after the others.
   assert.deepEqual(of(...EVER).map((item) => item.what), ['debut', 'win', 'podium', 'final', 'barrier', 'barrier', 'barrier', 'barrier']);
   assert.deepEqual(of(...year(2022)), []);
@@ -435,6 +478,11 @@ test('a round is named once among the highlights', () => {
   assert.deepEqual(once([[first, [[round('333', 'f', 1, -1, -1), solves]]]]),
     [{ what: 'debut', visit: 'First2022' }, { what: 'final', visit: 'First2022', round: '333 Final' }]);
   assert.deepEqual(once([[first, [[round('333', '1', 1, 1000, 1200), solves]]]]), [{ what: 'debut', visit: 'First2022' }]);
+  // A first competition over New Year is a first of the year of its last day, and nothing of the year before.
+  const turn = career([[held('NewYear2022', '2021-12-31', '2022-01-01', 'Porto', 'Portugal'), [[round('333', 'f', 1, 1000, 1200), solves]]]]);
+  assert.deepEqual(highlightsOf(turn, {}, ...year(2022), real, EVENTS).map(plain),
+    [{ what: 'debut', visit: 'NewYear2022' }, { what: 'win', visit: 'NewYear2022', round: '333 Final' }]);
+  assert.deepEqual(highlightsOf(turn, {}, ...year(2021), real, EVENTS), []);
   // Second in the first final and first in the next one: the win comes first, and the final is the round of the podium.
   assert.deepEqual(once([[first, [[round('333', 'f', 2, 1000, 1200), solves]]], [second, [[round('333', 'f', 1, 900, 1100), solves]]]]), [
     { what: 'debut', visit: 'First2022' },
@@ -582,6 +630,13 @@ test('of equal months the earliest is the busiest, and competitions that share a
   // A later month with more competitions is the busiest.
   assert.deepEqual(rhythmOf(weekly(['2022-03-05', '2022-03-12', '2022-05-07', '2022-05-14', '2022-05-21', '2022-06-04', '2022-06-11']), ...EVER),
     { most: null, month: { day: day('2022-05-01'), competitions: 3 }, gap: { days: 56, from: day('2022-03-12'), to: day('2022-05-07') } });
+  // A competition counts for the month of its last day: one from 31 January to 1 February makes February the busiest.
+  // The gap before it still ends on its first day.
+  const winter = career([['2022-01-08', '2022-01-08'], ['2022-01-31', '2022-02-01'], ['2022-02-12', '2022-02-12']].map(([start, end], at) => [
+    held(`Winter${at + 1}`, start, end, 'Porto', 'Portugal'), [[round('333', '1', 9, 2000, 2200), [0, 0, 0, 0, 0]]],
+  ]));
+  assert.deepEqual(rhythmOf(winter, ...EVER),
+    { most: null, month: { day: day('2022-02-01'), competitions: 2 }, gap: { days: 23, from: day('2022-01-08'), to: day('2022-01-31') } });
 });
 
 test('where somebody competed: countries and cities, and which of them for the first time', () => {
@@ -618,6 +673,12 @@ test('where somebody competed: countries and cities, and which of them for the f
       { city: 'Lisbon', country: 'Portugal', countryName: 'Portugal', competitions: 1, isNew: true },
       { city: 'Porto', country: 'Portugal', countryName: 'Portugal', competitions: 1, isNew: true },
     ],
+  });
+  // The last day of a span counts: a year cut on the day the competition in Madrid ended has that competition.
+  assert.deepEqual(placesIn(visits, day('2024-01-01'), day('2024-01-21'), real), {
+    before: true,
+    countries: [{ id: 'Spain', name: 'Spain', competitions: 1, isNew: true }],
+    cities: [{ city: 'Madrid', country: 'Spain', countryName: 'Spain', competitions: 1, isNew: true }],
   });
   assert.deepEqual(placesIn(visits, ...year(2022), real), { before: false, countries: [], cities: [] });
   assert.deepEqual(placesIn(visits, ...year(2026), real), { before: true, countries: [], cities: [] });
@@ -727,6 +788,11 @@ test('one event through a span, and the competition a result is from', () => {
   assert.deepEqual(points(eventLine(visits, ...EVER, '333bf')), [['2025-07-06', 'BostonOpen2025', 5000, null]]);
   assert.deepEqual(eventLine(visits, ...year(2024), '333bf'), []);
   assert.deepEqual(eventLine(visits, ...EVER, '444'), []);
+  // The best need not be from the last round: 9.00 and 10.00 in the first round, 9.50 and 11.00 in the final.
+  const slower = career([[held('PortoOpen2022', '2022-03-05', '2022-03-05', 'Porto', 'Portugal'), [
+    [round('333', '1', 1, 900, 1000), [0, 0, 0, 0, 0]], [round('333', 'f', 2, 950, 1100), [0, 0, 0, 0, 0]],
+  ]]]);
+  assert.deepEqual(points(eventLine(slower, ...EVER, '333')), [['2022-03-05', 'PortoOpen2022', 900, 1000]]);
 
   // 14.00 was a single twice: the first competition that had it by the day is the one.
   assert.equal(idOf(setAt(visits, '333', 'single', 1400, Infinity)), 'LisbonOpen2023');
@@ -752,6 +818,13 @@ test('year by year, the newest first', () => {
   assert.deepEqual(cut.map((row) => [row.year, dayToISO(row.from), dayToISO(row.to), row.tally.competitions, row.tally.solved]), [
     [2024, '2024-01-01', '2024-02-10', 2, 17],
     [2023, '2023-01-01', '2023-12-31', 2, 13],
+  ]);
+  // A competition counts for the year of its last day, and from that day on: on 1 January 2025 that year has a row,
+  // with the competition that began in 2024 and ended that day.
+  assert.deepEqual(yearRows(visits, day('2025-01-01'), real).map((row) => [row.year, dayToISO(row.from), dayToISO(row.to), row.tally.competitions]), [
+    [2025, '2025-01-01', '2025-01-01', 1],
+    [2024, '2024-01-01', '2024-12-31', 4],
+    [2023, '2023-01-01', '2023-12-31', 2],
   ]);
   assert.deepEqual(yearRows(visits, day('2023-03-04'), real), []);
   assert.deepEqual(yearRows([], Infinity, real), []);
@@ -782,6 +855,7 @@ test('a rank as a share is rounded up', () => {
   assert.equal(shareText(293383, 293383), '100%');
   assert.equal(shareText(5, 4), '100%');
   assert.equal(shareText(1, 0), '');
+  assert.equal(shareText(0, 1000), '');
 });
 
 test('an improvement as a part of the old result', () => {
@@ -796,5 +870,6 @@ test('an improvement as a part of the old result', () => {
   // No result on one side: nothing to compare.
   assert.equal(improved(0, 500), null);
   assert.equal(improved(500, -1), null);
+  assert.equal(improved(500, 0), null);
   assert.equal(improvedText(null), '');
 });

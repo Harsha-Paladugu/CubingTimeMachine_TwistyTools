@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { DNF, ROLLING_SIZES, dropped, bestWindow, scaleOf, averageOf, lineOf, visitOf, rollingOf, bestIn } from '../js/core/rolling.js';
 
 const round = (event, attempts, apart = false) => ({ event, attempts, apart });
-const visit = (position, id, end, rounds) => ({ position, competition: { id, start: end, end }, rounds });
+// A competition lasts one day unless it is given a first day of its own.
+const visit = (position, id, end, rounds, start = end) => ({ position, competition: { id, start, end }, rounds });
 
-// Four competitions. In 3x3x3 the attempts in a row are
+// Four competitions, each with its last day: what it adds counts from then on. C began on day 295, the others
+// lasted one day. In 3x3x3 the attempts in a row are
 //   A (day 100)   10.00 11.00 12.00 13.00 14.00 | 9.00 DNF 10.00 11.00 10.00
 //   B (day 200)   none: its final was held head to head
 //   S (day 250)   none: two attempts that were not started
@@ -19,7 +21,7 @@ const A = visit(0, 'A', 100, [
 ]);
 const B = visit(1, 'B', 200, [round('333', [500, 500, 500, 500, 500], true), round('222', [200, 200, 200, 200, 200])]);
 const S = visit(2, 'S', 250, [round('333', [-2, -2, 0, 0, 0])]);
-const C = visit(3, 'C', 300, [round('333', [950, 800, -2, 900, 850]), round('333fm', [27, 30, 29, 0, 0]), round('333fm', [25, 24, 0, 0, 0])]);
+const C = visit(3, 'C', 300, [round('333', [950, 800, -2, 900, 850]), round('333fm', [27, 30, 29, 0, 0]), round('333fm', [25, 24, 0, 0, 0])], 295);
 const CAREER = [A, B, S, C];
 const LINE = [1000, 1100, 1200, 1300, 1400, 900, DNF, 1000, 1100, 1000, 950, 800, 900, 850];
 
@@ -47,6 +49,8 @@ test('the line of an event: attempt after attempt, a DNF kept, a DNS and a head-
   assert.deepEqual([...lineOf(CAREER, '333', 250).solves], LINE.slice(0, 10));
   assert.deepEqual(lineOf(CAREER, '333', 250).visits, [A]);
   assert.deepEqual([lineOf(CAREER, '333', 300).solves.length, lineOf(CAREER, '333', 99).solves.length], [14, 0]);
+  // C began on day 295 and ended on day 300: before its last day it adds nothing.
+  assert.equal(lineOf(CAREER, '333', 299).solves.length, 10);
   assert.deepEqual([...lineOf(CAREER, '222').solves], [300, 300, 300, 300, 300, 200, 200, 200, 200, 200]);
   assert.deepEqual(lineOf(CAREER, '444'), { solves: new Int32Array(0), visits: [], ends: new Int32Array(0) });
   // The visits are taken in the order they are given in.
@@ -64,6 +68,7 @@ test('the best and the latest averages of a line, and the latest after every com
   // Five: 10.00 9.50 8.00 9.00 8.50 goes from the last attempt of A into C, and these are the last five as well.
   assert.deepEqual(five.best, { value: 900, start: 9, from: A, to: C });
   assert.deepEqual(five.last, { value: 900, start: 9, from: A, to: C, solved: 5 });
+  // A point stands on the last day of its competition: that of C on day 300, though C began on day 295.
   assert.deepEqual(five.series, [[100, 1033], [300, 900]]);     // after A: 9.00 DNF 10.00 11.00 10.00
   // Twelve: the last twelve are the only ones without the 10.00 and the 11.00 the line begins with. Their DNF is the
   // worst and their 8.00 the best, and the other ten add up to 106.00.
@@ -119,6 +124,7 @@ test('the best run that ended in a span of days', () => {
   assert.deepEqual(bestIn(line, 5, 301, 400, 1), NONE);
   assert.deepEqual(bestIn(line, 5, 100, 100, 1), { value: 1033, start: 5, from: A, to: A });     // both days count
   assert.deepEqual(bestIn(line, 5, 300, 300, 1), { value: 900, start: 9, from: A, to: C });
+  assert.deepEqual(bestIn(line, 5, 295, 299, 1), NONE);         // C began in these days and ended after them
   assert.deepEqual(bestIn(line, 5, 300, 250, 1), NONE);         // no day at all
   assert.deepEqual(bestIn(line, 12, 50, 150, 1), NONE);         // ten attempts by the end of A
   assert.deepEqual(bestIn(line, 12, 250, 350, 1), { value: 1060, start: 2, from: A, to: C });
